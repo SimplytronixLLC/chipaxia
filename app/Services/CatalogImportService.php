@@ -95,18 +95,21 @@ class CatalogImportService
             throw new RuntimeException('part_number and manufacturer are required.');
         }
 
-        $lifecycle = strtolower((string) ($row['lifecycle_status'] ?? 'active'));
-        if (! in_array($lifecycle, ['active', 'nrnd', 'eol', 'obsolete'], true)) {
-            $lifecycle = 'active';
+        $existing = Part::where('manufacturer', $mfr)->where('part_number', $mpn)->first();
+
+        $lifecycle = strtolower((string) ($row['lifecycle_status'] ?? ''));
+        if (! in_array($lifecycle, ['active', 'nrnd', 'eol', 'obsolete', 'hard_to_find'], true)) {
+            $lifecycle = $existing->lifecycle_status ?? 'active';
         }
 
         $now = now();
 
+        // Blank CSV cells keep what is already stored.
         return [
             'part_number' => $mpn,
-            'slug' => Str::slug($mfr.'-'.$mpn),
             'manufacturer' => $mfr,
-            'category' => ($row['category'] ?? '') !== '' ? $row['category'] : null,
+            'category' => ($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'),
+            'description' => ($row['description'] ?? '') ?: ($existing->description ?? ''),
             'lifecycle_status' => $lifecycle,
             'created_at' => $now,
             'updated_at' => $now,
@@ -127,12 +130,26 @@ class CatalogImportService
             throw new RuntimeException('quantity must be >= 1.');
         }
 
+        $lotCode = (string) ($row['lot_code'] ?? '');
+        $supplierCode = (string) ($row['supplier_code'] ?? '');
+        $sourceType = strtolower((string) ($row['source_type'] ?? ''));
+
+        if ($lotCode === '' || $supplierCode === '') {
+            throw new RuntimeException('lot_code and supplier_code are required.');
+        }
+        if (! in_array($sourceType, StockOffer::SOURCE_TYPES, true)) {
+            throw new RuntimeException('source_type must be one of: '.implode(', ', StockOffer::SOURCE_TYPES).'.');
+        }
+
         $now = now();
 
         return [
             'part_id' => $partId,
-            'lot_code' => (string) ($row['lot_code'] ?? ''),
-            'supplier_code' => (string) ($row['supplier_code'] ?? ''),
+            'lot_code' => $lotCode,
+            'supplier_code' => $supplierCode,
+            'source_type' => $sourceType,
+            'is_verified' => false,
+            'verification_level' => 'unverified',
             'quantity' => $qty,
             'unit_price' => is_numeric($row['unit_price'] ?? null) ? (float) $row['unit_price'] : 0,
             'date_code' => ($row['date_code'] ?? '') !== '' ? $row['date_code'] : null,
@@ -159,8 +176,8 @@ class CatalogImportService
             'original_part_id' => $origId,
             'replacement_part_id' => $replId,
             'compatibility' => ($row['compatibility'] ?? '') !== '' ? $row['compatibility'] : 'form_fit_function',
-            'confidence' => ($row['confidence'] ?? '') !== '' ? $row['confidence'] : 'unverified',
-            'summary' => ($row['summary'] ?? '') !== '' ? $row['summary'] : null,
+            'confidence' => ($row['confidence'] ?? '') !== '' ? $row['confidence'] : 'candidate',
+            'summary' => (string) ($row['summary'] ?? ''),
             'technical_notes' => ($row['technical_notes'] ?? '') !== '' ? $row['technical_notes'] : null,
             'verified_by' => ($row['verified_by'] ?? '') !== '' ? $row['verified_by'] : null,
             'created_at' => $now,
@@ -174,14 +191,19 @@ class CatalogImportService
             if ($type === 'parts') {
                 Part::upsert(
                     $batch,
-                    ['slug'],
-                    ['part_number', 'manufacturer', 'category', 'lifecycle_status', 'updated_at']
+                    ['manufacturer', 'part_number'],
+                    ['category', 'description', 'lifecycle_status', 'updated_at']
                 );
                 return count($batch);
             }
 
             if ($type === 'surplus') {
-                StockOffer::insert($batch);
+                // Re-uploading a lot updates it without changing its review state.
+                StockOffer::upsert(
+                    $batch,
+                    ['lot_code'],
+                    ['part_id', 'supplier_code', 'source_type', 'quantity', 'unit_price', 'date_code', 'updated_at']
+                );
                 return count($batch);
             }
 

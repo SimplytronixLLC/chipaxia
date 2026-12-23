@@ -10,6 +10,7 @@ interface PartRow {
     slug?: string | null;
     manufacturer: string;
     category?: string | null;
+    description?: string | null;
     lifecycle_status?: string | null;
     stock_offers_count?: number;
     replacements_count?: number;
@@ -53,6 +54,7 @@ const form = useForm({
     part_number: '',
     manufacturer: '',
     category: '',
+    description: '',
     lifecycle_status: 'active',
 });
 
@@ -70,6 +72,7 @@ const openEdit = (part: PartRow) => {
     form.part_number = part.part_number;
     form.manufacturer = part.manufacturer;
     form.category = part.category ?? '';
+    form.description = part.description ?? '';
     form.lifecycle_status = part.lifecycle_status ?? 'active';
     modalOpen.value = true;
 };
@@ -256,6 +259,16 @@ const badgeClass = (status?: string | null) => {
                         <p v-if="form.errors.manufacturer" class="mt-1 text-xs text-red-600">{{ form.errors.manufacturer }}</p>
                     </div>
 
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700">Description</label>
+                        <input
+                            v-model="form.description"
+                            type="text"
+                            maxlength="255"
+                            class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
+                        />
+                    </div>
+
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700">Category</label>
@@ -276,6 +289,7 @@ const badgeClass = (status?: string | null) => {
                                 <option value="nrnd">NRND</option>
                                 <option value="eol">EOL</option>
                                 <option value="obsolete">Obsolete</option>
+                                <option value="hard_to_find">Hard to Find</option>
                             </select>
                         </div>
                     </div>

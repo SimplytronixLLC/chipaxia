@@ -126,9 +126,10 @@ const needsExternalSourcing = (rfq: RfqRow): boolean => {
             >
                 <option value="all">All statuses</option>
                 <option value="open">Open</option>
+                <option value="sourcing">Sourcing</option>
                 <option value="quoted">Quoted</option>
-                <option value="sourced">Sourced</option>
-                <option value="closed">Closed</option>
+                <option value="fulfilled">Fulfilled</option>
+                <option value="cancelled">Cancelled</option>
             </select>
         </div>
 
@@ -170,9 +171,10 @@ const needsExternalSourcing = (rfq: RfqRow): boolean => {
                                     class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-900"
                                 >
                                     <option value="open">open</option>
+                                    <option value="sourcing">sourcing</option>
                                     <option value="quoted">quoted</option>
-                                    <option value="sourced">sourced</option>
-                                    <option value="closed">closed</option>
+                                    <option value="fulfilled">fulfilled</option>
+                                    <option value="cancelled">cancelled</option>
                                 </select>
                                 <span
                                     v-if="needsExternalSourcing(rfq)"

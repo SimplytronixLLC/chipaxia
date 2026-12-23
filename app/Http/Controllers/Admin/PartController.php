@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Services\MarketCheckContextService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,5 +42,49 @@ class PartController extends Controller
             'recentLogsByPart' => $context['recentLogsByPart'],
             'alternatesByPart' => $context['alternatesByPart'],
         ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Part::create($this->validated($request));
+
+        return back()->with('success', 'Part added.');
+    }
+
+    public function update(Request $request, Part $part): RedirectResponse
+    {
+        $part->update($this->validated($request, $part));
+
+        return back()->with('success', 'Part updated.');
+    }
+
+    public function destroy(Part $part): RedirectResponse
+    {
+        $part->delete();
+
+        return back()->with('success', 'Part removed.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?Part $part = null): array
+    {
+        $request->merge(['part_number' => strtoupper(trim((string) $request->input('part_number')))]);
+
+        $data = $request->validate([
+            'part_number' => [
+                'required', 'string', 'max:120',
+                Rule::unique('parts')->where('manufacturer', $request->input('manufacturer'))->ignore($part),
+            ],
+            'manufacturer' => ['required', 'string', 'max:120'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'lifecycle_status' => ['required', 'in:active,nrnd,eol,obsolete,hard_to_find'],
+        ]);
+
+        // These columns are NOT NULL in the database.
+        $data['category'] = $data['category'] ?? $part?->category ?? 'Uncategorized';
+        $data['description'] = $data['description'] ?? '';
+
+        return $data;
     }
 }

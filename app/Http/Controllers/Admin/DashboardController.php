@@ -17,13 +17,13 @@ class DashboardController extends Controller
         return Inertia::render('Admin/Dashboard', [
             'stats' => [
                 'tracked_parts' => Part::count(),
-                'verified_lots' => StockOffer::count(),
+                'verified_lots' => StockOffer::active()->verified()->count(),
                 'verified_replacements' => Replacement::count(),
                 'open_rfqs' => SourcingRequest::where('status', 'open')->count(),
             ],
             'recent_rfqs' => SourcingRequest::latest()
                 ->take(8)
-                ->get(['id', 'mpn', 'manufacturer', 'quantity', 'target_price', 'status', 'created_at']),
+                ->get(['id', 'part_number as mpn', 'manufacturer', 'quantity', 'target_price', 'status', 'created_at']),
             'recent_lots' => StockOffer::with('part:id,part_number,manufacturer')
                 ->latest()
                 ->take(6)

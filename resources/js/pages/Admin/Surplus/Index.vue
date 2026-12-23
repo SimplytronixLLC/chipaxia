@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import { formatMoney, formatNumber } from '@/lib/labels';
+import { formatMoney, formatNumber, sourceTypeLabels } from '@/lib/labels';
 
 interface PartOption {
     id: number;
@@ -18,6 +18,9 @@ interface StockOfferRow {
     quantity: number;
     unit_price: string;
     date_code: string | null;
+    source_type: string;
+    is_verified: boolean;
+    is_active: boolean;
     part: PartOption | null;
 }
 
@@ -51,6 +54,9 @@ const form = useForm({
     quantity: 1,
     unit_price: '',
     date_code: '',
+    source_type: '',
+    is_verified: false,
+    is_active: true,
 });
 
 const openCreate = () => {
@@ -69,6 +75,9 @@ const openEdit = (offer: StockOfferRow) => {
     form.quantity = offer.quantity;
     form.unit_price = offer.unit_price;
     form.date_code = offer.date_code ?? '';
+    form.source_type = offer.source_type;
+    form.is_verified = offer.is_verified;
+    form.is_active = offer.is_active;
     modalOpen.value = true;
 };
 
@@ -181,6 +190,18 @@ const removeOffer = (offer: StockOfferRow) => {
                             <input v-model="form.date_code" type="text" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950" />
                         </div>
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700">Source Type</label>
+                        <select v-model="form.source_type" required class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950">
+                            <option value="" disabled>Select a source type...</option>
+                            <option v-for="(label, value) in sourceTypeLabels" :key="value" :value="value">{{ label }}</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-6 text-xs text-slate-700">
+                        <label class="flex items-center gap-2"><input v-model="form.is_verified" type="checkbox" /> Verified</label>
+                        <label class="flex items-center gap-2"><input v-model="form.is_active" type="checkbox" /> Visible on the public site</label>
+                    </div>
+                    <p v-if="Object.keys(form.errors).length" class="text-xs text-red-600">{{ Object.values(form.errors)[0] }}</p>
                     <div class="flex justify-end gap-3 pt-2">
                         <button type="button" @click="modalOpen = false" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
                         <button type="submit" :disabled="form.processing" class="rounded-md bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400">{{ editingId ? 'Save Changes' : 'Create Lot' }}</button>

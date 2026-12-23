@@ -7,6 +7,7 @@ use App\Models\Part;
 use App\Models\Replacement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,13 +38,22 @@ class ReplacementController extends Controller
     {
         $validated = $request->validate([
             'original_part_id' => ['required', 'exists:parts,id'],
-            'replacement_part_id' => ['required', 'exists:parts,id', 'different:original_part_id'],
+            'replacement_part_id' => [
+                'required', 'exists:parts,id', 'different:original_part_id',
+                Rule::unique('replacements')->where('original_part_id', $request->input('original_part_id')),
+            ],
             'compatibility' => ['nullable', 'string', 'max:100'],
             'confidence' => ['nullable', 'string', 'max:100'],
             'summary' => ['nullable', 'string', 'max:255'],
             'technical_notes' => ['nullable', 'string'],
             'verified_by' => ['nullable', 'string', 'max:120'],
         ]);
+
+        // These columns are NOT NULL in the database.
+        $validated['compatibility'] ??= 'form_fit_function';
+        $validated['confidence'] ??= 'candidate';
+        $validated['summary'] ??= '';
+        $validated['verified_at'] = $validated['confidence'] === 'verified' ? now() : null;
 
         Replacement::create($validated);
 

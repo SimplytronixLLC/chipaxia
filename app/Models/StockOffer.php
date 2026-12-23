@@ -7,6 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockOffer extends Model
 {
+    public const SOURCE_TYPES = ['oem_excess', 'factory_surplus', 'verified_broker', 'authorized_channel'];
+
+    /** New lots are unverified until someone checks them. */
+    protected $attributes = [
+        'is_verified' => false,
+        'verification_level' => 'unverified',
+    ];
+
     protected $fillable = [
         'part_id',
         'lot_code',

@@ -41,7 +41,7 @@ class SurplusController extends Controller
         return Inertia::render('Surplus/Index', [
             'offers' => $offers,
             'source_types' => StockOffer::active()->distinct()->orderBy('source_type')->pluck('source_type')->all(),
-            'regions' => StockOffer::active()->distinct()->orderBy('region')->pluck('region')->all(),
+            'regions' => StockOffer::active()->whereNotNull('region')->distinct()->orderBy('region')->pluck('region')->all(),
             'filters' => [
                 'q' => $filters['q'] ?? '',
                 'source_type' => $filters['source_type'] ?? '',
@@ -58,6 +58,8 @@ class SurplusController extends Controller
 
     public function show(StockOffer $offer): Response
     {
+        abort_unless($offer->is_active, 404);
+
         $offer->load('part.activeStockOffers');
 
         $otherLots = StockOffer::active()

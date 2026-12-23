@@ -47,7 +47,7 @@ const form = useForm({
     original_part_id: '' as number | '',
     replacement_part_id: '' as number | '',
     compatibility: 'form_fit_function',
-    confidence: 'verified',
+    confidence: 'candidate',
     summary: '',
     technical_notes: '',
     verified_by: '',

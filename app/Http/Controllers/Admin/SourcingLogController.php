@@ -8,6 +8,7 @@ use App\Models\StockOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class SourcingLogController extends Controller
 {
@@ -20,7 +21,7 @@ class SourcingLogController extends Controller
             'channel' => ['required', 'string', 'in:distributor,broker_call,manual_web'],
             'status' => ['required', 'string', 'in:found,rfq_sent,lead_time_only,no_stock'],
             'quoted_qty' => ['nullable', 'integer', 'min:0'],
-            'unit_price' => ['nullable', 'numeric', 'min:0'],
+            'unit_price' => ['nullable', 'required_if_accepted:promote_to_surplus', 'numeric', 'min:0'],
             'lead_time_days' => ['nullable', 'integer', 'min:0'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'promote_to_surplus' => ['sometimes', 'boolean'],
@@ -47,10 +48,13 @@ class SourcingLogController extends Controller
             ) {
                 StockOffer::create([
                     'part_id' => $validated['part_id'],
-                    'lot_code' => 'MKT-' . now()->format('Ymd-His'),
-                    'supplier_code' => strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $validated['vendor_name']), 0, 12)),
+                    'lot_code' => 'MKT-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+                    // Never derived from the vendor name: supplier codes are public.
+                    'supplier_code' => 'SRC-'.Str::upper(Str::random(6)),
+                    'source_type' => 'unclassified',
+                    'is_active' => false,
                     'quantity' => (int) $validated['quoted_qty'],
-                    'unit_price' => (float) ($validated['unit_price'] ?? 0),
+                    'unit_price' => (float) $validated['unit_price'],
                     'date_code' => null,
                 ]);
             }

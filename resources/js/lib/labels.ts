@@ -47,6 +47,7 @@ export const sourceTypeLabels: Record<string, string> = {
     factory_surplus: 'Factory Surplus',
     authorized_channel: 'Authorized Channel',
     verified_broker: 'Verified Broker',
+    unclassified: 'Unclassified',
 };
 
 export const urgencyLabels: Record<string, string> = {
@@ -67,6 +68,7 @@ export const verificationLabels: Record<string, string> = {
     authenticated: 'Fully Authenticated',
     screened: 'Screened',
     standard: 'Standard',
+    unverified: 'Unverified',
 };
 
 export function formatMoney(value?: number | string | null): string {

@@ -7,6 +7,7 @@ use App\Models\Part;
 use App\Models\StockOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,34 +39,42 @@ class StockOfferController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'part_id' => ['required', 'exists:parts,id'],
-            'lot_code' => ['required', 'string', 'max:100'],
-            'supplier_code' => ['required', 'string', 'max:100'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-            'date_code' => ['nullable', 'string', 'max:50'],
-        ]);
-
-        StockOffer::create($validated);
+        StockOffer::create($this->validated($request));
 
         return back()->with('success', 'Surplus lot added.');
     }
 
     public function update(Request $request, StockOffer $stockOffer): RedirectResponse
     {
-        $validated = $request->validate([
+        $stockOffer->update($this->validated($request, $stockOffer));
+
+        return back()->with('success', 'Surplus lot updated.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?StockOffer $offer = null): array
+    {
+        $data = $request->validate([
             'part_id' => ['required', 'exists:parts,id'],
-            'lot_code' => ['required', 'string', 'max:100'],
+            'lot_code' => ['required', 'string', 'max:100', Rule::unique('stock_offers')->ignore($offer)],
             'supplier_code' => ['required', 'string', 'max:100'],
+            'source_type' => ['required', Rule::in([...StockOffer::SOURCE_TYPES, 'unclassified'])],
             'quantity' => ['required', 'integer', 'min:1'],
             'unit_price' => ['required', 'numeric', 'min:0'],
             'date_code' => ['nullable', 'string', 'max:50'],
+            'is_verified' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $stockOffer->update($validated);
+        if (array_key_exists('is_verified', $data)) {
+            $verified = (bool) $data['is_verified'];
+            $level = $offer?->verification_level;
+            $data['verification_level'] = $verified
+                ? ($level && $level !== 'unverified' ? $level : 'screened')
+                : 'unverified';
+        }
 
-        return back()->with('success', 'Surplus lot updated.');
+        return $data;
     }
 
     public function destroy(StockOffer $stockOffer): RedirectResponse

@@ -8,6 +8,8 @@ use App\Models\SourcingRequest;
 use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,7 +72,14 @@ class SourcingRequestController extends Controller
             'status' => 'open',
         ]);
 
-        return redirect()->route('rfq.confirmation', ['reference' => $sourcingRequest->reference])
+        // Signed so that sequential references cannot be guessed or enumerated.
+        $confirmationUrl = URL::temporarySignedRoute(
+            'rfq.confirmation',
+            now()->addDay(),
+            ['reference' => $sourcingRequest->reference],
+        );
+
+        return redirect()->to($confirmationUrl)
             ->with('toast', ['type' => 'success', 'message' => "Sourcing request {$sourcingRequest->reference} submitted."]);
     }
 
@@ -85,7 +94,11 @@ class SourcingRequestController extends Controller
             : [];
 
         return Inertia::render('Rfq/Confirmation', [
-            'request' => ChipaxiaPresenter::sourcingRequest($sourcingRequest),
+            // Only what the page displays: no contact details, notes or quotes.
+            'request' => Arr::only(ChipaxiaPresenter::sourcingRequest($sourcingRequest), [
+                'reference', 'company', 'part_number', 'manufacturer',
+                'quantity', 'target_price', 'needed_by', 'status',
+            ]),
             'replacements' => $replacements,
         ]);
     }

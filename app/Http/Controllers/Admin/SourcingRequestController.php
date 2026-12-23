@@ -48,7 +48,7 @@ class SourcingRequestController extends Controller
     public function update(Request $request, SourcingRequest $rfq): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'string', Rule::in(['open', 'quoted', 'sourced', 'closed'])],
+            'status' => ['required', 'string', Rule::in(['open', 'sourcing', 'quoted', 'fulfilled', 'cancelled'])],
         ]);
 
         $rfq->update([
