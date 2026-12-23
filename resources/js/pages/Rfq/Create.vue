@@ -24,7 +24,7 @@ type PartItem = {
 };
 
 const props = defineProps<{
-    prefill: { part_number: string; manufacturer: string; quantity: string | number | null };
+    prefill: { part_number: string; manufacturer: string; quantity: string | number | null; notes: string };
     matched_part: PartItem | null;
     lifecycle_needs: string[];
     urgencies: string[];
@@ -43,7 +43,7 @@ const form = useForm({
     needed_by: '',
     urgency: 'standard',
     lifecycle_need: 'eol',
-    notes: '',
+    notes: props.prefill.notes,
 });
 
 const submit = () => {
@@ -255,7 +255,7 @@ const submit = () => {
                 </div>
                 <p class="mt-4 text-sm text-muted-foreground">{{ props.matched_part.description }}</p>
                 <div class="mt-4 flex justify-between border-t border-brand/25 pt-4 text-xs">
-                    <span class="text-muted-foreground">Standing verified stock</span>
+                    <span class="text-muted-foreground">Standing listed stock</span>
                     <span class="font-semibold tabular-nums text-foreground">{{ props.matched_part.total_stock }} pcs</span>
                 </div>
                 <Link

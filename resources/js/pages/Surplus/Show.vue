@@ -71,10 +71,9 @@ const conditionLabels: Record<string, string> = {
                         <div class="flex flex-wrap items-center gap-2">
                             <StatusPill kind="source" :value="props.offer.source_type" />
                             <StatusPill
-                                v-if="props.offer.is_verified"
                                 kind="verification"
                                 :value="props.offer.verification_level"
-                                tone="emerald"
+                                :tone="props.offer.is_verified ? 'emerald' : 'amber'"
                             />
                             <span class="font-mono text-xs text-muted-foreground">
                                 Lot {{ props.offer.lot_code }}
@@ -84,7 +83,7 @@ const conditionLabels: Record<string, string> = {
                             {{ props.offer.part?.part_number ?? props.offer.lot_code }}
                         </h1>
                         <p class="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-                            {{ props.offer.part?.description ?? 'Verified brokerage lot — full part metadata pending.' }}
+                            {{ props.offer.part?.description ?? 'Brokerage lot — full part metadata pending.' }}
                         </p>
                         <p class="mt-1 text-xs text-muted-foreground">
                             {{ props.offer.part?.manufacturer ?? 'Manufacturer TBD' }}
@@ -103,7 +102,7 @@ const conditionLabels: Record<string, string> = {
                         </div>
                         <Link
                             v-if="props.offer.part"
-                            :href="`/rfq?part=${encodeURIComponent(props.offer.part.part_number)}&qty=${props.offer.moq}`"
+                            :href="`/rfq?part=${encodeURIComponent(props.offer.part.part_number)}&qty=${props.offer.moq}&lot=${encodeURIComponent(props.offer.lot_code)}`"
                             class="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2.5 text-xs font-semibold text-brand-foreground transition hover:brightness-95"
                         >
                             Request allocation on this lot
@@ -183,7 +182,7 @@ const conditionLabels: Record<string, string> = {
 
                 <section v-if="props.other_lots.length">
                     <h2 class="text-lg font-semibold text-foreground">
-                        Other verified lots for {{ props.offer.part?.part_number ?? props.offer.lot_code }}
+                        Other lots for {{ props.offer.part?.part_number ?? props.offer.lot_code }}
                     </h2>
                     <div class="mt-4 space-y-3">
                         <Link
@@ -225,17 +224,20 @@ const conditionLabels: Record<string, string> = {
                     </p>
                     <Link
                         v-if="props.offer.part"
-                        :href="`/rfq?part=${encodeURIComponent(props.offer.part.part_number)}&qty=${props.offer.moq}`"
+                        :href="`/rfq?part=${encodeURIComponent(props.offer.part.part_number)}&qty=${props.offer.moq}&lot=${encodeURIComponent(props.offer.lot_code)}`"
                         class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground transition hover:brightness-95"
                     >
                         Inquire under NDA
                         <ArrowUpRight class="size-4" />
                     </Link>
                     <div class="mt-5 space-y-2 border-t border-slate-700 pt-4 text-xs text-slate-200">
-                        <p class="flex items-center gap-2"><ShieldCheck class="size-4 text-brand" /> Counterfeit-mitigated handling</p>
-                        <p class="flex items-center gap-2"><CalendarClock class="size-4 text-brand" /> Date-code verified prior to release</p>
+                        <template v-if="props.offer.is_verified">
+                            <p class="flex items-center gap-2"><ShieldCheck class="size-4 text-brand" /> Counterfeit-mitigated handling</p>
+                            <p class="flex items-center gap-2"><CalendarClock class="size-4 text-brand" /> Date-code verified prior to release</p>
+                        </template>
+                        <p v-else class="flex items-center gap-2"><ShieldCheck class="size-4 text-brand" /> Not yet verified</p>
                         <p class="flex items-center gap-2">
-                            <Truck class="size-4 text-brand" /> Shipped from {{ props.offer.region ?? 'verified hub' }}
+                            <Truck class="size-4 text-brand" /> Shipped from {{ props.offer.region ?? 'location on request' }}
                         </p>
                     </div>
                 </div>
@@ -243,7 +245,7 @@ const conditionLabels: Record<string, string> = {
                 <div class="rounded-xl border border-border bg-card p-5 text-card-foreground">
                     <h3 class="text-sm font-semibold text-foreground">Zero-inventory commitment</h3>
                     <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                        This lot is not owned by Chipaxia. We broker verified excess directly between
+                        This lot is not owned by Chipaxia. We broker excess directly between
                         the originating factory or authorized channel and your organization.
                     </p>
                     <Link href="/model" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-foreground transition hover:text-brand">

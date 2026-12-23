@@ -25,9 +25,10 @@ class SurplusController extends Controller
             ->active()
             ->with('part')
             ->when($term, function ($query) use ($term) {
-                $query->where('lot_code', 'like', "%{$term}%")
+                // Grouped so the OR cannot escape the active() filter.
+                $query->where(fn ($q) => $q->where('lot_code', 'like', "%{$term}%")
                     ->orWhere('supplier_code', 'like', "%{$term}%")
-                    ->orWhereHas('part', fn ($q) => $q->search($term));
+                    ->orWhereHas('part', fn ($p) => $p->search($term)));
             })
             ->when(filled($filters['source_type'] ?? null), fn ($q) => $q->where('source_type', $filters['source_type']))
             ->when(filled($filters['verification'] ?? null), fn ($q) => $q->where('verification_level', $filters['verification']))

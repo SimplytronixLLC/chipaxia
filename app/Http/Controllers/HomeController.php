@@ -33,10 +33,10 @@ class HomeController extends Controller
             'stats' => [
                 'tracked_parts' => Part::count(),
                 'verified_lots' => StockOffer::active()->verified()->count(),
-                'available_units' => StockOffer::active()->sum('quantity'),
+                'available_units' => StockOffer::active()->verified()->sum('quantity'),
                 'verified_replacements' => Replacement::where('confidence', 'verified')->count(),
                 'sourcing_requests' => SourcingRequest::count(),
-                'anonymous_suppliers' => StockOffer::active()->distinct()->count('supplier_code'),
+                'anonymous_suppliers' => StockOffer::active()->verified()->distinct()->count('supplier_code'),
             ],
             'featured_parts' => $featured->map(fn (Part $part) => ChipaxiaPresenter::part($part))->all(),
             'recent_lots' => $recentLots,

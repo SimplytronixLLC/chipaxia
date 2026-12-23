@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SourcingLogController as AdminSourcingLogControll
 use App\Http\Controllers\Admin\SourcingRequestController as AdminSourcingRequestController;
 use App\Http\Controllers\Admin\StockOfferController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelController;
 use App\Http\Controllers\PartController;
@@ -31,6 +32,9 @@ Route::get('/replacements', [ReplacementController::class, 'index'])->name('repl
 Route::get('/surplus', [SurplusController::class, 'index'])->name('surplus.index');
 Route::get('/surplus/{offer}', [SurplusController::class, 'show'])->name('surplus.show');
 Route::get('/model', [ModelController::class, 'index'])->name('model');
+
+Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1,contact')->name('contact.store');
 
 // Public RFQ intake & confirmation
 Route::get('/rfq', [SourcingRequestController::class, 'create'])->name('rfq.create');

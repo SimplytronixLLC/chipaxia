@@ -12,6 +12,7 @@ const nav = [
     { label: 'Drop-In Replacements', href: '/replacements' },
     { label: 'OEM Surplus', href: '/surplus' },
     { label: 'Our Model', href: '/model' },
+    { label: 'Contact', href: '/contact' },
 ];
 </script>
 

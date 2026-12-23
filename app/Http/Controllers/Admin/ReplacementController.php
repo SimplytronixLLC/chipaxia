@@ -57,13 +57,17 @@ class ReplacementController extends Controller
 
         Replacement::create($validated);
 
-        return back()->with('success', 'Cross-reference added.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cross-reference added.']);
+
+        return back();
     }
 
     public function destroy(Replacement $replacement): RedirectResponse
     {
         $replacement->delete();
 
-        return back()->with('success', 'Cross-reference removed.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cross-reference removed.']);
+
+        return back();
     }
 }

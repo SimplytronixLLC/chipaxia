@@ -48,21 +48,27 @@ class PartController extends Controller
     {
         Part::create($this->validated($request));
 
-        return back()->with('success', 'Part added.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Part added.']);
+
+        return back();
     }
 
     public function update(Request $request, Part $part): RedirectResponse
     {
         $part->update($this->validated($request, $part));
 
-        return back()->with('success', 'Part updated.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Part updated.']);
+
+        return back();
     }
 
     public function destroy(Part $part): RedirectResponse
     {
         $part->delete();
 
-        return back()->with('success', 'Part removed.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Part removed.']);
+
+        return back();
     }
 
     /** @return array<string, mixed> */

@@ -150,8 +150,7 @@ const props = defineProps<{
                                         <StatusPill kind="source" :value="quote.source_type" />
                                         <StatusPill
                                             v-if="quote.is_verified"
-                                            kind="verification"
-                                            :value="'authenticated'"
+                                            label="Verified"
                                             tone="emerald"
                                         />
                                     </div>
@@ -182,7 +181,7 @@ const props = defineProps<{
                 <section v-if="props.matching_lots.length" class="rounded-xl border border-border bg-card">
                     <div class="flex items-center gap-2 border-b border-border px-5 py-4">
                         <Boxes class="size-4 text-brand" />
-                        <h2 class="text-sm font-semibold">Standing Verified Lots for {{ props.request.part_number }}</h2>
+                        <h2 class="text-sm font-semibold">Standing Lots for {{ props.request.part_number }}</h2>
                     </div>
                     <div class="divide-y divide-border">
                         <Link
@@ -223,7 +222,7 @@ const props = defineProps<{
                 <div v-if="props.replacements.length" class="rounded-xl border border-border bg-card p-5">
                     <h3 class="flex items-center gap-2 text-sm font-semibold">
                         <GitCompareArrows class="size-4 text-brand" />
-                        Verified Drop-In Options
+                        Cross-Reference Options
                     </h3>
                     <div class="mt-4 space-y-3">
                         <div

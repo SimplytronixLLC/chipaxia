@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\InquiryMail;
 use App\Models\Part;
 use App\Models\Replacement;
 use App\Models\SourcingRequest;
+use App\Models\StockOffer;
 use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,11 +25,14 @@ class SourcingRequestController extends Controller
             ? Part::where('part_number', 'like', $partNumber)->first()
             : null;
 
+        $lot = StockOffer::active()->where('lot_code', (string) $request->query('lot', ''))->first();
+
         return Inertia::render('Rfq/Create', [
             'prefill' => [
                 'part_number' => $part?->part_number ?? $partNumber,
                 'manufacturer' => $part?->manufacturer ?? '',
                 'quantity' => $request->query('qty'),
+                'notes' => $lot ? "Regarding lot {$lot->lot_code}." : '',
             ],
             'matched_part' => $part ? ChipaxiaPresenter::part($part, $request->user()?->id) : null,
             'lifecycle_needs' => ['eol', 'obsolete', 'hard_to_find', 'excess_recovery', 'cost_reduction'],
@@ -73,14 +79,31 @@ class SourcingRequestController extends Controller
         ]);
 
         // Signed so that sequential references cannot be guessed or enumerated.
+        // A mail outage must not lose a request that is already saved.
+        rescue(fn () => Mail::to(config('chipaxia.rfq_email'))->send(new InquiryMail(
+            "New RFQ {$sourcingRequest->reference}: {$sourcingRequest->part_number}",
+            implode("\n", [
+                "Reference: {$sourcingRequest->reference}",
+                "Part: {$sourcingRequest->part_number} {$sourcingRequest->manufacturer}",
+                "Quantity: {$sourcingRequest->quantity}",
+                "Urgency: {$sourcingRequest->urgency}",
+                "Contact: {$sourcingRequest->contact_name}, {$sourcingRequest->company}",
+                "Email: {$sourcingRequest->contact_email}",
+                '',
+                (string) $sourcingRequest->notes,
+            ]),
+            $sourcingRequest->contact_email,
+        )));
+
         $confirmationUrl = URL::temporarySignedRoute(
             'rfq.confirmation',
             now()->addDay(),
             ['reference' => $sourcingRequest->reference],
         );
 
-        return redirect()->to($confirmationUrl)
-            ->with('toast', ['type' => 'success', 'message' => "Sourcing request {$sourcingRequest->reference} submitted."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Sourcing request {$sourcingRequest->reference} submitted."]);
+
+        return redirect()->to($confirmationUrl);
     }
 
     public function confirmation(string $reference): Response

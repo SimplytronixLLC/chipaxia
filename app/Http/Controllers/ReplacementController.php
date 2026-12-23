@@ -26,8 +26,9 @@ class ReplacementController extends Controller
                 'replacementPart.activeStockOffers',
             ])
             ->when($term, function ($query) use ($term) {
-                $query->whereHas('originalPart', fn ($q) => $q->search($term))
-                    ->orWhereHas('replacementPart', fn ($q) => $q->search($term));
+                $query->where(fn ($group) => $group
+                    ->whereHas('originalPart', fn ($q) => $q->search($term))
+                    ->orWhereHas('replacementPart', fn ($q) => $q->search($term)));
             })
             ->when(filled($filters['compatibility'] ?? null), fn ($q) => $q->where('compatibility', $filters['compatibility']))
             ->when(filled($filters['confidence'] ?? null), fn ($q) => $q->where('confidence', $filters['confidence']))

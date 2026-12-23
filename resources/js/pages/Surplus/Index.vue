@@ -77,14 +77,14 @@ const reset = () => {
                     Anonymous OEM excess, surfaced without the supply-chain noise.
                 </h1>
                 <p class="mt-4 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                    Every lot is offered under an anonymized supplier code. Buyers evaluate verified
+                    Every lot is offered under an anonymized supplier code. Buyers evaluate
                     date codes, certifications, and pricing first; supplier identity is disclosed only
                     under mutual NDA or at purchase order. Chipaxia never takes title to inventory.
                 </p>
                 <div class="mt-8 flex flex-wrap gap-8 text-sm">
                     <div>
                         <p class="text-2xl font-semibold tabular-nums text-amber-400">{{ props.stats.lots }}</p>
-                        <p class="text-xs text-slate-400">active verified lots</p>
+                        <p class="text-xs text-slate-400">active lots</p>
                     </div>
                     <div>
                         <p class="text-2xl font-semibold tabular-nums text-white">{{ formatNumber(props.stats.units) }}</p>
@@ -119,7 +119,7 @@ const reset = () => {
                     >
                         <option value="">All source types</option>
                         <option v-for="type in props.source_types" :key="type" :value="type">
-                            {{ type.replace('_', ' ').toUpperCase() }}
+                            {{ type.replaceAll('_', ' ').toUpperCase() }}
                         </option>
                     </select>
                     <select
@@ -199,10 +199,9 @@ const reset = () => {
                     <div class="mt-4 flex flex-wrap gap-1.5">
                         <StatusPill kind="source" :value="offer.source_type" />
                         <StatusPill
-                            v-if="offer.is_verified"
                             kind="verification"
                             :value="offer.verification_level"
-                            tone="emerald"
+                            :tone="offer.is_verified ? 'emerald' : 'amber'"
                         />
                     </div>
 
@@ -251,7 +250,7 @@ const reset = () => {
                             </Link>
                             <Link
                                 v-if="offer.part"
-                                :href="`/rfq?part=${encodeURIComponent(offer.part.part_number)}&qty=${offer.moq}`"
+                                :href="`/rfq?part=${encodeURIComponent(offer.part.part_number)}&qty=${offer.moq}&lot=${encodeURIComponent(offer.lot_code)}`"
                                 class="rounded-md bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
                             >
                                 Inquire

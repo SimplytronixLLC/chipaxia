@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'contactEmail' => config('chipaxia.info_email'),
             'auth' => [
                 'user' => $request->user(),
             ],

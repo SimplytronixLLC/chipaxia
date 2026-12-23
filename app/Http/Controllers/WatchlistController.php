@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Part;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class WatchlistController extends Controller
 {
@@ -20,6 +21,8 @@ class WatchlistController extends Controller
             $message = "Added {$part->part_number} to your watchlist.";
         }
 
-        return back()->with('toast', ['type' => 'success', 'message' => $message]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
     }
 }

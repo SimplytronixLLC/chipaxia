@@ -41,14 +41,18 @@ class StockOfferController extends Controller
     {
         StockOffer::create($this->validated($request));
 
-        return back()->with('success', 'Surplus lot added.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Surplus lot added.']);
+
+        return back();
     }
 
     public function update(Request $request, StockOffer $stockOffer): RedirectResponse
     {
         $stockOffer->update($this->validated($request, $stockOffer));
 
-        return back()->with('success', 'Surplus lot updated.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Surplus lot updated.']);
+
+        return back();
     }
 
     /** @return array<string, mixed> */
@@ -81,6 +85,8 @@ class StockOfferController extends Controller
     {
         $stockOffer->delete();
 
-        return back()->with('success', 'Surplus lot removed.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Surplus lot removed.']);
+
+        return back();
     }
 }

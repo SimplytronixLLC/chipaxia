@@ -7,6 +7,7 @@ use App\Models\SourcingLog;
 use App\Models\StockOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -60,6 +61,8 @@ class SourcingLogController extends Controller
             }
         });
 
-        return back()->with('success', 'Market check logged.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Market check logged.']);
+
+        return back();
     }
 }

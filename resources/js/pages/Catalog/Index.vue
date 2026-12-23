@@ -94,13 +94,12 @@ const watch = (part: PartItem) => {
                 Sourcing Catalog
             </h1>
             <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Search by manufacturer part number, lifecycle status, or category. Every lot shown is
-                screened OEM excess, factory surplus, or authorized-channel supply — listed under
-                anonymized supplier codes with zero owned inventory.
+                Search by manufacturer part number, lifecycle status, or category. Lots are listed under
+                anonymized supplier codes, each showing its own verification status.
             </p>
             <div class="mt-6 flex flex-wrap gap-6 text-xs text-muted-foreground">
                 <span class="flex items-center gap-1.5"><ShieldCheck class="size-4 text-brand" /> {{ props.parts.length }} tracked parts</span>
-                <span class="flex items-center gap-1.5"><PackageSearch class="size-4 text-brand" /> {{ props.parts.filter((p) => p.offer_count > 0).length }} with verified lots</span>
+                <span class="flex items-center gap-1.5"><PackageSearch class="size-4 text-brand" /> {{ props.parts.filter((p) => p.offer_count > 0).length }} with listed lots</span>
                 <span class="flex items-center gap-1.5"><GitCompareArrows class="size-4 text-brand" /> {{ props.parts.filter((p) => p.replacement_count > 0).length }} with drop-in options</span>
             </div>
         </div>
@@ -136,7 +135,7 @@ const watch = (part: PartItem) => {
                 >
                     <option value="">All lifecycles</option>
                     <option v-for="status in props.statuses" :key="status" :value="status">
-                        {{ status.replace('_', ' ').toUpperCase() }}
+                        {{ status.replaceAll('_', ' ').toUpperCase() }}
                     </option>
                 </select>
                 <select
@@ -163,7 +162,7 @@ const watch = (part: PartItem) => {
                 <div class="flex flex-wrap gap-5 text-sm">
                     <label class="inline-flex cursor-pointer items-center gap-2">
                         <input v-model="form.in_stock" type="checkbox" class="size-4 accent-amber-500" />
-                        <span>Verified stock available</span>
+                        <span>Listed stock available</span>
                     </label>
                     <label class="inline-flex cursor-pointer items-center gap-2">
                         <input v-model="form.has_replacement" type="checkbox" class="size-4 accent-amber-500" />

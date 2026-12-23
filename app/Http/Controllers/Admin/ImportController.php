@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\CatalogImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Illuminate\Support\Facades\Storage;
 
 class ImportController extends Controller
@@ -32,8 +33,12 @@ class ImportController extends Controller
             $summary['skipped']
         );
 
-        return back()
-            ->with('success', $message)
-            ->with('import_errors', $summary['errors']);
+        if ($summary['errors'] !== []) {
+            $message .= ' First problem: '.$summary['errors'][0];
+        }
+
+        Inertia::flash('toast', ['type' => $summary['skipped'] ? 'warning' : 'success', 'message' => $message]);
+
+        return back();
     }
 }

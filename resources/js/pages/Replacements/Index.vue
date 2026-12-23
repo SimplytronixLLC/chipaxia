@@ -64,7 +64,7 @@ const reset = () => {
                 Drop-In Replacement Finder
             </h1>
             <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Verified alternatives for EOL, obsolete, and NRND semiconductors. Each pairing
+                Alternatives for EOL, obsolete, and NRND semiconductors. Each pairing
                 documents fit level, verification status, and the electrical or layout deltas your
                 engineering team needs to review.
             </p>
@@ -133,7 +133,7 @@ const reset = () => {
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         <StatusPill kind="confidence" :value="item.confidence" />
-                        <StatusPill :label="item.compatibility.replace('_', ' ')" tone="neutral" />
+                        <StatusPill :label="item.compatibility.replaceAll('_', ' ')" tone="neutral" />
                         <span v-if="item.verified_at" class="text-[11px] text-muted-foreground">
                             Verified {{ item.verified_at }} · {{ item.verified_by }}
                         </span>

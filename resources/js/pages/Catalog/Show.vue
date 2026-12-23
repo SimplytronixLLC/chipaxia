@@ -150,7 +150,7 @@ const toggleWatch = () => {
 
             <div class="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-lg border border-border bg-card p-4">
-                    <p class="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Verified stock</p>
+                    <p class="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Listed stock</p>
                     <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">
                         {{ formatNumber(props.part.total_stock) }} <span class="text-xs font-normal text-muted-foreground">pcs</span>
                     </p>
@@ -164,7 +164,7 @@ const toggleWatch = () => {
                 <div class="rounded-lg border border-border bg-card p-4">
                     <p class="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">Anonymous lots</p>
                     <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">
-                        {{ props.part.verified_offer_count }}
+                        {{ props.part.offer_count }}
                     </p>
                 </div>
                 <div class="rounded-lg border border-border bg-card p-4">
@@ -226,7 +226,7 @@ const toggleWatch = () => {
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
                         <Layers class="size-5 text-brand" />
-                        Anonymous Verified Lots ({{ props.offers.length }})
+                        Anonymous Lots ({{ props.offers.length }})
                     </h2>
                     <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         <LockIcon /> Supplier identity released under NDA
@@ -250,10 +250,9 @@ const toggleWatch = () => {
                                     </Link>
                                     <StatusPill kind="source" :value="offer.source_type" />
                                     <StatusPill
-                                        v-if="offer.is_verified"
                                         kind="verification"
                                         :value="offer.verification_level"
-                                        tone="emerald"
+                                        :tone="offer.is_verified ? 'emerald' : 'amber'"
                                     />
                                 </div>
                                 <p class="mt-2 font-mono text-xs text-muted-foreground">
@@ -282,7 +281,7 @@ const toggleWatch = () => {
                                 </span>
                             </div>
                             <Link
-                                :href="`/rfq?part=${encodeURIComponent(props.part.part_number)}&qty=${offer.moq}`"
+                                :href="`/rfq?part=${encodeURIComponent(props.part.part_number)}&qty=${offer.moq}&lot=${encodeURIComponent(offer.lot_code)}`"
                                 class="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:text-brand"
                             >
                                 Inquire on this lot
@@ -307,7 +306,7 @@ const toggleWatch = () => {
             <section id="replacements">
                 <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
                     <GitCompareArrows class="size-5 text-brand" />
-                    Verified Drop-In Replacements ({{ props.replacements.length }})
+                    Cross-References ({{ props.replacements.length }})
                 </h2>
 
                 <div class="mt-4 space-y-3">
@@ -318,7 +317,7 @@ const toggleWatch = () => {
                     >
                         <div class="flex flex-wrap items-center gap-2">
                             <StatusPill kind="confidence" :value="item.confidence" />
-                            <StatusPill :value="item.compatibility.replace('_', ' ')" tone="neutral" />
+                            <StatusPill :value="item.compatibility.replaceAll('_', ' ')" tone="neutral" />
                             <span v-if="item.verified_at" class="text-[11px] text-muted-foreground">
                                 Reviewed {{ item.verified_at }}
                             </span>

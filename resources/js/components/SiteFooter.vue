@@ -27,6 +27,7 @@ import { ShieldCheck } from '@lucide/vue';
                         <li><Link href="/replacements" class="hover:text-brand">Drop-In Replacements</Link></li>
                         <li><Link href="/surplus" class="hover:text-brand">Anonymous OEM Surplus</Link></li>
                         <li><Link href="/rfq" class="hover:text-brand">Submit a Sourcing Request</Link></li>
+                        <li><Link href="/contact" class="hover:text-brand">Contact Us</Link></li>
                     </ul>
                 </div>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { Toaster } from '@/components/ui/sonner';
 import {
     Boxes,
     Cpu,
@@ -77,6 +78,7 @@ const isActive = (href: string) =>
                 </div>
             </header>
 
+            <Toaster />
             <main class="flex-1 p-6">
                 <slot />
             </main>
