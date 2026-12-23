@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { ShieldCheck } from '@lucide/vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 </script>
 
 <template>
@@ -9,12 +8,7 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
         <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
             <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <div class="flex items-center gap-2.5">
-                        <span class="flex size-9 items-center justify-center rounded-md bg-brand/15 text-brand">
-                            <AppLogoIcon class="size-5" />
-                        </span>
-                        <span class="text-base font-bold tracking-[0.14em] text-white">CHIPAXIA</span>
-                    </div>
+                    <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto" />
                     <p class="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
                         Pure-play, zero-inventory sourcing for EOL, obsolete, and hard-to-find
                         semiconductors. Verified drop-in replacements and anonymous OEM excess —

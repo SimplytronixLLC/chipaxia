@@ -31,9 +31,7 @@ const isActive = (href: string) =>
         <aside class="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white">
             <div class="border-b border-slate-800 px-5 py-5">
                 <Link href="/admin" class="block">
-                    <span class="text-sm font-semibold tracking-[0.2em] text-amber-400 uppercase">
-                        Chipaxia
-                    </span>
+                    <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-9 w-auto" />
                     <span class="mt-0.5 block text-xs text-slate-400">
                         Brokerage Admin
                     </span>

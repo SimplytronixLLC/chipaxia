@@ -2,7 +2,6 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, Menu, Search, ShieldCheck, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
@@ -36,15 +35,8 @@ const nav = [
 
         <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
             <Link href="/" class="flex items-center gap-2.5" @click="mobileOpen = false">
-                <span class="flex size-9 items-center justify-center rounded-md bg-ink text-brand">
-                    <AppLogoIcon class="size-5" />
-                </span>
-                <span class="flex flex-col leading-none">
-                    <span class="text-lg font-bold tracking-[0.14em] text-foreground">CHIPAXIA</span>
-                    <span class="mt-0.5 text-[9px] font-medium tracking-[0.2em] text-muted-foreground uppercase">
-                        Component Sourcing
-                    </span>
-                </span>
+                <img src="/images/chipaxia-logo.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto dark:hidden" />
+                <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="hidden h-10 w-auto dark:block" />
             </Link>
 
             <nav class="hidden items-center gap-1 lg:flex">
