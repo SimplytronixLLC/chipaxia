@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Part;
+use App\Models\Replacement;
+use App\Models\SourcingRequest;
+use App\Models\StockOffer;
+use App\Support\ChipaxiaPresenter;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class HomeController extends Controller
+{
+    public function index(): Response
+    {
+        $parts = Part::with([
+            'activeStockOffers',
+            'originalReplacements.replacementPart',
+        ])->get();
+
+        $featured = $parts->where('featured', true)->take(6)->values();
+
+        $recentLots = StockOffer::active()->verified()
+            ->with('part')
+            ->latest('id')
+            ->take(4)
+            ->get()
+            ->map(fn ($offer) => ChipaxiaPresenter::offer($offer))
+            ->all();
+
+        return Inertia::render('Welcome', [
+            'stats' => [
+                'tracked_parts' => Part::count(),
+                'verified_lots' => StockOffer::active()->verified()->count(),
+                'available_units' => StockOffer::active()->sum('quantity'),
+                'verified_replacements' => Replacement::where('confidence', 'verified')->count(),
+                'sourcing_requests' => SourcingRequest::count(),
+                'anonymous_suppliers' => StockOffer::active()->distinct()->count('supplier_code'),
+            ],
+            'featured_parts' => $featured->map(fn (Part $part) => ChipaxiaPresenter::part($part))->all(),
+            'recent_lots' => $recentLots,
+        ]);
+    }
+}

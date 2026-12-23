@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $part_number
+ * @property string $manufacturer
+ * @property string $category
+ * @property string $description
+ * @property string|null $package_type
+ * @property string $lifecycle_status
+ * @property Carbon|null $eol_date
+ * @property bool $rohs_compliant
+ * @property int|null $lead_time_weeks
+ * @property float|null $typical_price
+ * @property bool $featured
+ */
+class Part extends Model
+{
+    protected $fillable = [
+        'part_number',
+        'manufacturer',
+        'category',
+        'description',
+        'package_type',
+        'lifecycle_status',
+        'eol_date',
+        'rohs_compliant',
+        'lead_time_weeks',
+        'typical_price',
+        'datasheet_url',
+        'sourcing_note',
+        'featured',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'eol_date' => 'date',
+            'rohs_compliant' => 'boolean',
+            'typical_price' => 'decimal:4',
+            'featured' => 'boolean',
+        ];
+    }
+
+    public function stockOffers(): HasMany
+    {
+        return $this->hasMany(StockOffer::class);
+    }
+
+    public function activeStockOffers(): HasMany
+    {
+        return $this->hasMany(StockOffer::class)->where('is_active', true)->orderBy('unit_price');
+    }
+
+    public function originalReplacements(): HasMany
+    {
+        return $this->hasMany(Replacement::class, 'original_part_id');
+    }
+
+    public function replacementFor(): HasMany
+    {
+        return $this->hasMany(Replacement::class, 'replacement_part_id');
+    }
+
+    public function savedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'saved_parts')->withTimestamps();
+    }
+
+    public function scopeSearch($query, ?string $term)
+    {
+        if (! filled($term)) {
+            return $query;
+        }
+
+        $term = trim($term);
+
+        return $query->where(function ($q) use ($term) {
+            $q->where('part_number', 'like', "%{$term}%")
+                ->orWhere('manufacturer', 'like', "%{$term}%")
+                ->orWhere('description', 'like', "%{$term}%")
+                ->orWhere('category', 'like', "%{$term}%");
+        });
+    }
+}
