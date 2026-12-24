@@ -16,6 +16,14 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import StatusPill from '@/components/StatusPill.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { formatDate, formatMoney, formatNumber } from '@/lib/labels';
 
 type PartItem = {
@@ -90,6 +98,26 @@ const user = computed(() => usePage().props.auth.user);
 const rfqHref = computed(
     () => `/rfq?part=${encodeURIComponent(props.part.part_number)}&qty=100`,
 );
+
+const specEntries = computed(() =>
+    Object.entries(props.part.specifications ?? {}),
+);
+const previewSpecs = computed(() => specEntries.value.slice(0, 4));
+const fullSpecs = computed<[string, string][]>(() => [
+    ['Manufacturer', props.part.manufacturer],
+    ['Category', props.part.category],
+    ['Package', props.part.package_type ?? '—'],
+    ['Lifecycle', props.part.lifecycle_status.toUpperCase()],
+    ['EOL Date / Notice', formatDate(props.part.eol_date)],
+    [
+        'Typical OEM Lead Time',
+        props.part.lead_time_weeks
+            ? `${props.part.lead_time_weeks} weeks`
+            : 'Not published',
+    ],
+    ['RoHS Status', props.part.rohs_compliant ? 'RoHS compliant' : 'Legacy / non-RoHS'],
+    ...specEntries.value,
+]);
 
 const toggleWatch = () => {
     router.post(`/catalog/${props.part.id}/watch`, {}, { preserveScroll: true });
@@ -234,21 +262,42 @@ const toggleWatch = () => {
                     <strong class="font-semibold">Sourcing intelligence:</strong> {{ props.part.sourcing_note }}
                 </p>
 
-                <div
-                    v-if="props.part.specifications && Object.keys(props.part.specifications).length"
-                    class="mt-6"
-                >
+                <div v-if="specEntries.length" class="mt-6">
                     <h3 class="text-sm font-semibold text-foreground">Parametric Specifications</h3>
                     <div class="mt-3 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
-                        <div
-                            v-for="(val, key) in props.part.specifications"
-                            :key="key"
-                            class="bg-card p-3.5"
-                        >
+                        <div v-for="[key, val] in previewSpecs" :key="key" class="bg-card p-3.5">
                             <p class="text-[11px] tracking-[0.1em] text-muted-foreground uppercase">{{ key }}</p>
                             <p class="mt-1 text-sm font-medium text-foreground">{{ val }}</p>
                         </div>
                     </div>
+
+                    <Dialog>
+                        <DialogTrigger as-child>
+                            <button
+                                type="button"
+                                class="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-muted"
+                            >
+                                View full specs
+                                <ArrowUpRight class="size-3.5" />
+                            </button>
+                        </DialogTrigger>
+                        <DialogContent class="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                            <DialogHeader>
+                                <DialogTitle class="font-mono">{{ props.part.part_number }}</DialogTitle>
+                                <DialogDescription>{{ props.part.description }}</DialogDescription>
+                            </DialogHeader>
+                            <dl class="divide-y divide-border rounded-lg border border-border">
+                                <div
+                                    v-for="[key, val] in fullSpecs"
+                                    :key="key"
+                                    class="grid grid-cols-2 gap-4 px-4 py-2.5 text-sm"
+                                >
+                                    <dt class="text-muted-foreground">{{ key }}</dt>
+                                    <dd class="font-medium break-words text-foreground">{{ val }}</dd>
+                                </div>
+                            </dl>
+                        </DialogContent>
+                    </Dialog>
                 </div>
             </section>
 
