@@ -262,9 +262,11 @@ const toggleWatch = () => {
                     <strong class="font-semibold">Sourcing intelligence:</strong> {{ props.part.sourcing_note }}
                 </p>
 
-                <div v-if="specEntries.length" class="mt-6">
-                    <h3 class="text-sm font-semibold text-foreground">Parametric Specifications</h3>
-                    <div class="mt-3 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+                <div class="mt-6">
+                    <h3 v-if="specEntries.length" class="text-sm font-semibold text-foreground">
+                        Parametric Specifications
+                    </h3>
+                    <div v-if="specEntries.length" class="mt-3 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
                         <div v-for="[key, val] in previewSpecs" :key="key" class="bg-card p-3.5">
                             <p class="text-[11px] tracking-[0.1em] text-muted-foreground uppercase">{{ key }}</p>
                             <p class="mt-1 text-sm font-medium text-foreground">{{ val }}</p>
