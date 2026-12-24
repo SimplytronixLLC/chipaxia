@@ -413,10 +413,10 @@ const toggleWatch = () => {
         <aside class="space-y-5 lg:col-span-4">
             <!-- Supplier photos usually ship on white, so the frame is white in both themes -->
             <div
-                class="overflow-hidden rounded-xl border border-border"
+                class="overflow-hidden rounded-xl border border-border lg:h-[16.75rem]"
                 :class="props.part.image_url ? 'bg-white' : 'bg-card'"
             >
-                <div class="flex aspect-[4/3] items-center justify-center p-6">
+                <div class="flex aspect-[4/3] items-center justify-center p-4 lg:aspect-auto lg:h-full">
                     <img
                         v-if="props.part.image_url"
                         :src="props.part.image_url"
