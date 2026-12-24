@@ -178,11 +178,11 @@ class CatalogImportService
 
         $leadWeeks = is_numeric($row['lead_time_weeks'] ?? null)
             ? (int) $row['lead_time_weeks']
-            : $existing->lead_time_weeks;
+            : $existing?->lead_time_weeks;
 
         $typicalPrice = is_numeric($row['typical_price'] ?? null)
             ? (float) $row['typical_price']
-            : $existing->typical_price;
+            : $existing?->typical_price;
 
         $eolDate = ($row['eol_date'] ?? '') !== '' ? $row['eol_date'] : $existing?->eol_date?->toDateString();
 
