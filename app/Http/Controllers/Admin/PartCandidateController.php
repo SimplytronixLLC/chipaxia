@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -92,7 +93,7 @@ class PartCandidateController extends Controller
     /** Reads one datasheet, from an uploaded PDF or the link that came with the part. */
     public function datasheet(Request $request, PartCandidate $candidate, DatasheetReader $reader): RedirectResponse
     {
-        $request->validate(['pdf' => ['nullable', 'file', 'mimes:pdf', 'max:15360']]);
+        $request->validate(['pdf' => ['nullable', 'file', 'mimes:pdf', 'max:51200']]);
 
         $raw = json_decode($candidate->raw_data, true) ?: [];
         $temporary = null;
@@ -132,15 +133,17 @@ class PartCandidateController extends Controller
         }
 
         try {
-            $response = Http::timeout(30)->withOptions(['allow_redirects' => ['protocols' => ['https']]])->get($url);
-        } catch (Throwable) {
-            throw new RuntimeException('The datasheet could not be downloaded. Upload the PDF.');
+            $response = Http::timeout(120)->withOptions(['allow_redirects' => ['protocols' => ['https']]])->get($url);
+        } catch (Throwable $e) {
+            report($e);
+
+            throw new RuntimeException('Download failed ('.Str::limit($e->getMessage(), 120).'). Upload the PDF instead.');
         }
 
         $body = $response->body();
 
-        if ($response->failed() || ! str_starts_with($body, '%PDF') || strlen($body) > 15 * 1024 * 1024) {
-            throw new RuntimeException('The site did not return a PDF. Download it yourself and upload it.');
+        if ($response->failed() || ! str_starts_with($body, '%PDF') || strlen($body) > 50 * 1024 * 1024) {
+            throw new RuntimeException('The site did not return a PDF (HTTP '.$response->status().'). Download it in your browser and upload it.');
         }
 
         return $body;
