@@ -1,8 +1,11 @@
 <?php
 
+use App\Models\Part;
+use App\Models\StockOffer;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -22,3 +25,86 @@ Artisan::command('chipaxia:make-admin {email}', function (string $email) {
 
     return 0;
 })->purpose('Grant admin access to a registered user');
+
+Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : Allow in production}', function () {
+    if (app()->isProduction() && ! $this->option('force')) {
+        $this->error('This is a production site and demo stock would be public. Add --force if you mean it.');
+
+        return 1;
+    }
+
+    $domain = '@demo.chipaxia.test';
+    $maker = 'Demo Manufacturer';
+
+    if ($this->option('remove')) {
+        // Lots go with their parts, and submissions go with their users.
+        Part::where('manufacturer', $maker)->delete();
+        User::where('email', 'like', '%'.$domain)->delete();
+        $this->info('Demo data removed.');
+
+        return 0;
+    }
+
+    $password = Str::password(12, symbols: false);
+    $users = [];
+
+    foreach ([
+        ['buyer', 'buyer', 'approved'],
+        ['oem', 'oem', 'pending'],
+        ['stockist', 'stockist', 'approved'],
+        ['newstockist', 'stockist', 'pending'],
+        ['distributor', 'distributor', 'approved'],
+        ['rejected', 'distributor', 'rejected'],
+    ] as [$handle, $type, $status]) {
+        $user = User::firstOrNew(['email' => $handle.$domain]);
+        $user->forceFill([
+            'name' => 'Demo '.ucfirst($handle),
+            'company' => 'Demo '.ucfirst($handle).' Co',
+            'phone' => '+1 555 0100',
+            'account_type' => $type,
+            'account_status' => $status,
+            'supplier_code' => 'DEMO-'.strtoupper($handle),
+            'email_verified_at' => now(),
+            'password' => $password,
+        ])->save();
+        $users[$handle] = $user;
+    }
+
+    // Live lots, so the public surplus and catalog pages have something to show.
+    foreach ([
+        [1, 'stockist', 2500, 0.42, '2318'],
+        [2, 'stockist', 800, 3.10, '2241'],
+        [3, 'distributor', 12000, 0.08, '2405'],
+        [4, 'distributor', 150, 14.75, '1952'],
+    ] as [$n, $handle, $quantity, $price, $dateCode]) {
+        $part = Part::firstOrCreate(
+            ['part_number' => "DEMO-PART-{$n}", 'manufacturer' => $maker],
+            ['category' => 'Demo', 'description' => 'Demo part for testing. Not for sale.', 'lifecycle_status' => 'obsolete'],
+        );
+
+        StockOffer::updateOrCreate(['lot_code' => "DEMO-LOT-{$n}"], [
+            'part_id' => $part->id,
+            'supplier_code' => $users[$handle]->supplier_code,
+            'source_type' => 'unclassified',
+            'quantity' => $quantity,
+            'unit_price' => $price,
+            'date_code' => $dateCode,
+            'is_active' => true,
+        ]);
+    }
+
+    // Waiting lines, so there is something to accept or reject.
+    foreach ([5 => 'stockist', 6 => 'distributor'] as $n => $handle) {
+        $users[$handle]->stockSubmissions()->firstOrCreate(
+            ['part_number' => "DEMO-PART-{$n}"],
+            ['manufacturer' => $maker, 'quantity' => $n * 100, 'unit_price' => 1.25, 'date_code' => '2330'],
+        );
+    }
+
+    $this->table(['Email', 'Type', 'Status'], collect($users)->map(
+        fn (User $u) => [$u->email, $u->account_type, $u->account_status],
+    )->values()->all());
+    $this->info("Password for all of them: {$password}");
+
+    return 0;
+})->purpose('Create or remove demo users and stock for testing');
