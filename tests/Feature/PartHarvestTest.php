@@ -5,6 +5,8 @@ use App\Models\HarvestSearch;
 use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Models\User;
+use App\Services\CatalogImportService;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -136,4 +138,20 @@ test('a part cannot be published until it has a spec', function () {
     $this->actingAs($admin)->patch('/admin/candidates', $publish);
 
     expect(Part::sole()->specifications)->toBe(['Core' => '8051']);
+});
+
+test('datasheet values are suggested, not saved as specs', function () {
+    Http::fake(['example.com/*' => Http::response('%PDF-1.7 test')]);
+    Process::fake(['*' => Process::result("Supply voltage range 2.7 V to 5.5 V\nRuns at 25 MHz or 50 MHz\n64 KB of flash memory")]);
+    $candidate = PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1',
+        'raw_data' => json_encode(['DataSheetUrl' => 'https://example.com/a.pdf']),
+    ]);
+
+    $this->actingAs(harvestAdmin())->post("/admin/candidates/{$candidate->id}/datasheet")->assertSessionHasNoErrors();
+
+    $raw = json_decode($candidate->fresh()->raw_data, true);
+    // Two clock speeds are ambiguous, so neither is offered.
+    expect(array_column($raw['DatasheetSuggestions'], 'value', 'name'))->toBe(['Supply Voltage' => '2.7 V to 5.5 V', 'Flash Memory' => '64 KB'])
+        ->and(app(CatalogImportService::class)->candidateSpecs($candidate->fresh()))->toBe([]);
 });

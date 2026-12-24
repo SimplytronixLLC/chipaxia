@@ -77,6 +77,8 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::post('candidates/{candidate}/specs', [PartCandidateController::class, 'specs'])->name('candidates.specs');
 
+        Route::post('candidates/{candidate}/datasheet', [PartCandidateController::class, 'datasheet'])->name('candidates.datasheet');
+
         Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
         Route::post('harvest', [HarvestController::class, 'store'])->name('harvest.store');
         Route::post('harvest/run', [HarvestController::class, 'run'])->name('harvest.run');

@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Services\CatalogImportService;
+use App\Services\DatasheetReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
+use Throwable;
 
 class PartCandidateController extends Controller
 {
@@ -29,6 +33,9 @@ class PartCandidateController extends Controller
                         // Another maker, or a brand since bought, may use the same number.
                         'also_listed_under' => Part::where('part_number', $candidate->part_number)->pluck('manufacturer'),
                         ...$candidate->only(['id', 'source', 'manufacturer', 'part_number', 'category', 'description']),
+                        'suggestions' => collect($raw['DatasheetSuggestions'] ?? [])
+                            ->reject(fn (array $s) => array_key_exists($s['name'], $importer->candidateSpecs($candidate)))
+                            ->values(),
                         'image_url' => $raw['ImagePath'] ?? null,
                         'datasheet_url' => $raw['DataSheetUrl'] ?? null,
                         'source_url' => $raw['ProductDetailUrl'] ?? null,
@@ -80,6 +87,63 @@ class PartCandidateController extends Controller
         Inertia::flash('toast', ['type' => $skipped ? 'warning' : 'success', 'message' => "{$done} {$data['status']}.{$note}"]);
 
         return back();
+    }
+
+    /** Reads one datasheet, from an uploaded PDF or the link that came with the part. */
+    public function datasheet(Request $request, PartCandidate $candidate, DatasheetReader $reader): RedirectResponse
+    {
+        $request->validate(['pdf' => ['nullable', 'file', 'mimes:pdf', 'max:15360']]);
+
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $temporary = null;
+
+        try {
+            if ($file = $request->file('pdf')) {
+                $path = $file->getRealPath();
+            } else {
+                $path = $temporary = tempnam(sys_get_temp_dir(), 'ds');
+                file_put_contents($path, $this->download((string) ($raw['DataSheetUrl'] ?? '')));
+            }
+
+            $suggestions = $reader->suggest($reader->text($path));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['datasheet' => "{$candidate->part_number}: {$e->getMessage()}"]);
+        } finally {
+            if ($temporary) {
+                @unlink($temporary);
+            }
+        }
+
+        $raw['DatasheetSuggestions'] = $suggestions;
+        $candidate->update(['raw_data' => json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+
+        if ($suggestions === []) {
+            throw ValidationException::withMessages(['datasheet' => "{$candidate->part_number}: nothing clear enough to suggest. Add specs by hand."]);
+        }
+
+        return back();
+    }
+
+    /** A refusal is final: the admin can download the file and upload it instead. */
+    private function download(string $url): string
+    {
+        if (! str_starts_with($url, 'https://')) {
+            throw new RuntimeException('No usable datasheet link. Upload the PDF.');
+        }
+
+        try {
+            $response = Http::timeout(30)->withOptions(['allow_redirects' => ['protocols' => ['https']]])->get($url);
+        } catch (Throwable) {
+            throw new RuntimeException('The datasheet could not be downloaded. Upload the PDF.');
+        }
+
+        $body = $response->body();
+
+        if ($response->failed() || ! str_starts_with($body, '%PDF') || strlen($body) > 15 * 1024 * 1024) {
+            throw new RuntimeException('The site did not return a PDF. Download it yourself and upload it.');
+        }
+
+        return $body;
     }
 
     /** Specs typed in by an admin, one "Name: value" per line. */

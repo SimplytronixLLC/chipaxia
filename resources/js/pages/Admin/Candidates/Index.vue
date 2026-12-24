@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
             datasheet_url: string | null;
             source_url: string | null;
             specs: string[];
+            suggestions: Array<{ name: string; value: string; line: string }>;
             also_listed_under: string[];
         }>;
         total: number;
@@ -36,6 +38,23 @@ const addSpecs = (id: number) => {
         );
     }
 };
+
+const page = usePage();
+const datasheetError = computed(() => (page.props.errors as Record<string, string>).datasheet);
+
+const readDatasheet = (id: number, pdf?: File) =>
+    router.post(`/admin/candidates/${id}/datasheet`, pdf ? { pdf } : {}, { preserveScroll: true });
+
+const upload = (id: number, event: Event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+
+    if (file) {
+        readDatasheet(id, file);
+    }
+};
+
+const accept = (id: number, name: string, value: string) =>
+    router.post(`/admin/candidates/${id}/specs`, { specs: `${name}: ${value}` }, { preserveScroll: true });
 
 const approvePage = () => {
     const ids = props.candidates.data.map((row) => row.id);
@@ -63,6 +82,10 @@ const approvePage = () => {
                 Publish this page
             </button>
         </template>
+
+        <p v-if="datasheetError" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            {{ datasheetError }}
+        </p>
 
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table class="w-full text-left text-sm">
@@ -97,6 +120,16 @@ const approvePage = () => {
                             </details>
                             <p v-if="!row.specs.length" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
                             <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="addSpecs(row.id)">Add specs</button>
+                            <button v-if="row.datasheet_url" type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="readDatasheet(row.id)">Read datasheet</button>
+                            <label class="mt-1 block cursor-pointer font-semibold text-slate-700 underline">
+                                Upload datasheet PDF
+                                <input type="file" accept="application/pdf" class="hidden" @change="upload(row.id, $event)" />
+                            </label>
+                            <div v-for="s in row.suggestions" :key="s.name" class="mt-2 rounded border border-amber-200 bg-amber-50 p-2">
+                                <p class="font-semibold">{{ s.name }}: {{ s.value }}</p>
+                                <p class="text-slate-500">“{{ s.line }}”</p>
+                                <button type="button" class="mt-1 font-semibold text-emerald-700 underline" @click="accept(row.id, s.name, s.value)">Accept</button>
+                            </div>
                         </td>
                         <td class="px-5 py-3 text-xs text-slate-700">
                             <p class="capitalize">{{ row.source }}</p>
