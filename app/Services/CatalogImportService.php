@@ -167,13 +167,37 @@ class CatalogImportService
 
         $now = now();
 
-        // Blank CSV cells keep what is already stored.
+        $rohsRaw = strtolower((string) ($row['rohs_compliant'] ?? ''));
+        $rohs = match (true) {
+            in_array($rohsRaw, ['1', 'true', 'yes', 'compliant'], true) => true,
+            in_array($rohsRaw, ['0', 'false', 'no', 'non-rohs'], true) => false,
+            default => $existing->rohs_compliant ?? true,
+        };
+
+        $leadWeeks = is_numeric($row['lead_time_weeks'] ?? null)
+            ? (int) $row['lead_time_weeks']
+            : $existing->lead_time_weeks;
+
+        $typicalPrice = is_numeric($row['typical_price'] ?? null)
+            ? (float) $row['typical_price']
+            : $existing->typical_price;
+
+        $eolDate = ($row['eol_date'] ?? '') !== '' ? $row['eol_date'] : $existing?->eol_date?->toDateString();
+
+        // Blank CSV/dump cells keep what is already stored.
         return [
             'part_number' => $mpn,
             'manufacturer' => $mfr,
             'category' => Str::limit(($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'), 250),
             'description' => Str::limit(($row['description'] ?? '') ?: ($existing->description ?? ''), 250),
+            'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing->package_type,
             'lifecycle_status' => $lifecycle,
+            'eol_date' => $eolDate,
+            'rohs_compliant' => $rohs,
+            'lead_time_weeks' => $leadWeeks,
+            'typical_price' => $typicalPrice,
+            'datasheet_url' => ($row['datasheet_url'] ?? '') !== '' ? Str::limit($row['datasheet_url'], 500) : $existing->datasheet_url,
+            'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing->sourcing_note,
             'created_at' => $now,
             'updated_at' => $now,
         ];
@@ -255,7 +279,19 @@ class CatalogImportService
                 Part::upsert(
                     $batch,
                     ['manufacturer', 'part_number'],
-                    ['category', 'description', 'lifecycle_status', 'updated_at']
+                    [
+                        'category',
+                        'description',
+                        'package_type',
+                        'lifecycle_status',
+                        'eol_date',
+                        'rohs_compliant',
+                        'lead_time_weeks',
+                        'typical_price',
+                        'datasheet_url',
+                        'sourcing_note',
+                        'updated_at',
+                    ]
                 );
                 return count($batch);
             }
