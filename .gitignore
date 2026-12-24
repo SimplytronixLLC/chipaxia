@@ -43,3 +43,7 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Data dumps: never commit them, and keep them out of the build scan.
+*.sql
+/*.csv
