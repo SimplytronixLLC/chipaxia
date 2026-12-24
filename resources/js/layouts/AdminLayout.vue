@@ -8,6 +8,8 @@ import {
     Inbox,
     LayoutDashboard,
     ArrowLeft,
+    Users,
+    Upload,
 } from '@lucide/vue';
 
 const page = usePage();
@@ -18,6 +20,8 @@ const nav = [
     { label: 'Surplus Lots', href: '/admin/surplus', icon: Boxes },
     { label: 'Drop-In Cross-Refs', href: '/admin/replacements', icon: GitCompareArrows },
     { label: 'RFQ Queue', href: '/admin/rfqs', icon: Inbox },
+    { label: 'Users', href: '/admin/users', icon: Users },
+    { label: 'Stock Submissions', href: '/admin/submissions', icon: Upload },
 ];
 
 const isActive = (href: string) =>

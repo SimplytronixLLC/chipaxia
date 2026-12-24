@@ -149,6 +149,7 @@ const submit = () => {
                         class="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand focus:outline-none"
                         placeholder="Texas Instruments"
                     />
+                    <p v-if="form.errors.manufacturer" class="mt-1 text-xs text-destructive">{{ form.errors.manufacturer }}</p>
                 </div>
                 <div>
                     <label for="quantity" class="block text-xs font-semibold text-foreground">Required quantity <span class="text-rose-500">*</span></label>
@@ -174,6 +175,7 @@ const submit = () => {
                         class="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm tabular-nums focus:ring-2 focus:ring-brand focus:outline-none"
                         placeholder="2.40"
                     />
+                    <p v-if="form.errors.target_price" class="mt-1 text-xs text-destructive">{{ form.errors.target_price }}</p>
                 </div>
                 <div>
                     <label for="needed_by" class="block text-xs font-semibold text-foreground">Needed by</label>
@@ -218,6 +220,7 @@ const submit = () => {
                         class="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand focus:outline-none"
                         placeholder="Date-code restrictions, COC / X-Ray / decap requirements, acceptable drop-in alternates, target package…"
                     />
+                    <p v-if="form.errors.notes" class="mt-1 text-xs text-destructive">{{ form.errors.notes }}</p>
                 </div>
             </div>
 

@@ -37,6 +37,27 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    public const ACCOUNT_TYPES = ['buyer', 'oem', 'stockist', 'distributor'];
+
+    public const ACCOUNT_STATUSES = ['pending', 'approved', 'rejected'];
+
+    /** account_status is deliberately not fillable: only an admin sets it. */
+    protected $attributes = [
+        'account_type' => 'buyer',
+        'account_status' => 'pending',
+    ];
+
+    public function canUploadStock(): bool
+    {
+        return $this->account_status === 'approved'
+            && in_array($this->account_type, ['stockist', 'distributor'], true);
+    }
+
+    public function stockSubmissions(): HasMany
+    {
+        return $this->hasMany(StockSubmission::class);
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 

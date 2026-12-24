@@ -34,6 +34,8 @@ class ProfileController extends Controller
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
+            // Approval was given to the old address, so it needs another look.
+            $request->user()->forceFill(['account_status' => 'pending']);
         }
 
         $request->user()->save();

@@ -43,10 +43,10 @@ class SourcingRequestController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'contact_name' => ['required', 'string', 'max:120'],
+            'contact_name' => ['required', 'string', 'min:2', 'max:120'],
             'contact_email' => ['required', 'email', 'max:160'],
-            'company' => ['required', 'string', 'max:160'],
-            'part_number' => ['required', 'string', 'max:120'],
+            'company' => ['required', 'string', 'min:2', 'max:160'],
+            'part_number' => ['required', 'string', 'min:2', 'max:120', 'regex:/[A-Za-z0-9]/'],
             'manufacturer' => ['nullable', 'string', 'max:120'],
             'quantity' => ['required', 'integer', 'min:1', 'max:10000000'],
             'target_price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],

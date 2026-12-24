@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowUpRight,
     Boxes,
@@ -7,7 +7,9 @@ import {
     GitCompareArrows,
     LayoutGrid,
     PackageSearch,
+    Upload,
 } from '@lucide/vue';
+import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -24,7 +26,7 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+const baseNavItems: NavItem[] = [
     {
         title: 'Dashboard',
         href: dashboard(),
@@ -56,6 +58,19 @@ const mainNavItems: NavItem[] = [
         icon: ArrowUpRight,
     },
 ];
+
+const page = usePage();
+
+const mainNavItems = computed<NavItem[]>(() => {
+    const user = page.props.auth.user;
+    const canUpload =
+        user.account_status === 'approved' &&
+        ['stockist', 'distributor'].includes(String(user.account_type));
+
+    return canUpload
+        ? [...baseNavItems, { title: 'My Stock', href: '/my-stock', icon: Upload }]
+        : baseNavItems;
+});
 
 const footerNavItems: NavItem[] = [
     {

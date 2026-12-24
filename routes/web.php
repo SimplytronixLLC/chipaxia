@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\ReplacementController as AdminReplacementControll
 use App\Http\Controllers\Admin\SourcingLogController as AdminSourcingLogController;
 use App\Http\Controllers\Admin\SourcingRequestController as AdminSourcingRequestController;
 use App\Http\Controllers\Admin\StockOfferController;
+use App\Http\Controllers\Admin\StockSubmissionController as AdminStockSubmissionController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\HomeController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\ModelController;
 use App\Http\Controllers\PartController;
 use App\Http\Controllers\ReplacementController;
 use App\Http\Controllers\SourcingRequestController;
+use App\Http\Controllers\StockSubmissionController;
 use App\Http\Controllers\SurplusController;
 use App\Http\Controllers\WatchlistController;
 use App\Http\Controllers\WorkspaceController;
@@ -46,6 +49,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('requests', [SourcingRequestController::class, 'index'])->name('requests.index');
     Route::get('requests/{sourcingRequest}', [SourcingRequestController::class, 'show'])->name('requests.show');
     Route::post('catalog/{part}/watch', [WatchlistController::class, 'toggle'])->name('catalog.watch');
+
+    // Approved stockists and distributors only (checked in the controller).
+    Route::get('my-stock', [StockSubmissionController::class, 'index'])->name('stock.index');
+    Route::post('my-stock', [StockSubmissionController::class, 'store'])->middleware('throttle:20,1,stock-store')->name('stock.store');
+    Route::post('my-stock/import', [StockSubmissionController::class, 'import'])->middleware('throttle:5,1,stock-import')->name('stock.import');
 });
 
 Route::middleware(['auth', 'verified', 'admin'])
@@ -57,6 +65,9 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::resource('parts', AdminPartController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('replacements', AdminReplacementController::class)->only(['index', 'store', 'destroy']);
         Route::resource('rfqs', AdminSourcingRequestController::class)->only(['index', 'update']);
+
+        Route::resource('users', AdminUserController::class)->only(['index', 'update']);
+        Route::resource('submissions', AdminStockSubmissionController::class)->only(['index', 'update']);
 
         Route::post('imports', [AdminImportController::class, 'store'])->name('imports.store');
         Route::post('sourcing-logs', [AdminSourcingLogController::class, 'store'])->name('sourcing-logs.store');
