@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImportController as AdminImportController;
+use App\Http\Controllers\Admin\PartCandidateController;
 use App\Http\Controllers\Admin\PartController as AdminPartController;
 use App\Http\Controllers\Admin\ReplacementController as AdminReplacementController;
 use App\Http\Controllers\Admin\SourcingLogController as AdminSourcingLogController;
@@ -69,6 +70,9 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::resource('users', AdminUserController::class)->only(['index', 'update']);
         Route::resource('submissions', AdminStockSubmissionController::class)->only(['index', 'update']);
+
+        Route::get('candidates', [PartCandidateController::class, 'index'])->name('candidates.index');
+        Route::patch('candidates', [PartCandidateController::class, 'update'])->name('candidates.update');
 
         Route::post('imports', [AdminImportController::class, 'store'])->name('imports.store');
         Route::post('sourcing-logs', [AdminSourcingLogController::class, 'store'])->name('sourcing-logs.store');

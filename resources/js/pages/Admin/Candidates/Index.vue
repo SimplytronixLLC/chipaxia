@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { Head, Link, router } from '@inertiajs/vue3';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+
+const props = defineProps<{
+    candidates: {
+        data: Array<{
+            id: number;
+            source: string;
+            manufacturer: string;
+            part_number: string;
+            category: string | null;
+            description: string | null;
+            image_url: string | null;
+            datasheet_url: string | null;
+            source_url: string | null;
+            specs: string[];
+        }>;
+        total: number;
+        links: Array<{ url: string | null; label: string; active: boolean }>;
+    };
+}>();
+
+const decide = (ids: number[], status: 'approved' | 'rejected') =>
+    router.patch('/admin/candidates', { ids, status }, { preserveScroll: true });
+
+const approvePage = () => {
+    const ids = props.candidates.data.map((row) => row.id);
+
+    if (window.confirm(`Publish all ${ids.length} parts on this page?`)) {
+        decide(ids, 'approved');
+    }
+};
+</script>
+
+<template>
+    <Head title="New Parts — Chipaxia Admin" />
+    <AdminLayout>
+        <template #title>New Parts ({{ candidates.total }})</template>
+        <template #actions>
+            <button
+                v-if="candidates.data.length"
+                type="button"
+                class="rounded-md bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-amber-400"
+                @click="approvePage"
+            >
+                Publish this page
+            </button>
+        </template>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table class="w-full text-left text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase">
+                    <tr>
+                        <th class="px-5 py-3">Part</th>
+                        <th class="px-5 py-3">Details</th>
+                        <th class="px-5 py-3">Source</th>
+                        <th class="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    <tr v-for="row in candidates.data" :key="row.id" class="align-top">
+                        <td class="px-5 py-3">
+                            <div class="flex gap-3">
+                                <img v-if="row.image_url" :src="row.image_url" :alt="row.part_number" class="size-12 object-contain" loading="lazy" />
+                                <div>
+                                    <p class="font-mono font-semibold text-slate-950">{{ row.part_number }}</p>
+                                    <p class="text-xs text-slate-500">{{ row.manufacturer }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="max-w-md px-5 py-3 text-xs text-slate-700">
+                            <p class="font-semibold">{{ row.category }}</p>
+                            <p>{{ row.description }}</p>
+                            <details v-if="row.specs.length" class="mt-1">
+                                <summary class="cursor-pointer text-slate-500">{{ row.specs.length }} specs</summary>
+                                <p v-for="(spec, i) in row.specs" :key="i">{{ spec }}</p>
+                            </details>
+                        </td>
+                        <td class="px-5 py-3 text-xs text-slate-700">
+                            <p class="capitalize">{{ row.source }}</p>
+                            <a v-if="row.source_url" :href="row.source_url" target="_blank" rel="noopener noreferrer" class="block hover:underline">Product page</a>
+                            <a v-if="row.datasheet_url" :href="row.datasheet_url" target="_blank" rel="noopener noreferrer" class="block hover:underline">Datasheet</a>
+                        </td>
+                        <td class="px-5 py-3 text-right whitespace-nowrap">
+                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline" @click="decide([row.id], 'approved')">Publish</button>
+                            <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide([row.id], 'rejected')">Reject</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!candidates.data.length">
+                        <td colspan="4" class="px-5 py-10 text-center text-xs text-slate-500">Nothing waiting for review.</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div v-if="candidates.links.length > 3" class="flex flex-wrap justify-end gap-1 border-t border-slate-200 bg-slate-50 px-5 py-3">
+                <Link v-for="link in candidates.links" :key="link.label" :href="link.url ?? ''" v-html="link.label" class="rounded px-2.5 py-1 text-xs font-medium" :class="[link.active ? 'bg-[#0b1220] text-amber-400' : 'text-slate-700 hover:bg-slate-200', !link.url ? 'pointer-events-none opacity-40' : '']" />
+            </div>
+        </div>
+    </AdminLayout>
+</template>

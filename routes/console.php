@@ -4,8 +4,10 @@ use App\Models\Part;
 use App\Models\StockOffer;
 use App\Models\User;
 use App\Services\CatalogImportService;
+use App\Services\PartHarvester;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
@@ -128,3 +130,22 @@ Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : All
 
     return 0;
 })->purpose('Create or remove demo users and stock for testing');
+
+Artisan::command('chipaxia:harvest {--calls= : Most API calls to make in this run}', function (PartHarvester $harvester) {
+    try {
+        $summary = $harvester->run((int) ($this->option('calls') ?: config('harvest.daily_calls')));
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info("{$summary['calls']} calls made, {$summary['queued']} new parts queued for review.");
+
+    return 0;
+})->purpose('Queue parts from Mouser that the catalog does not list yet');
+
+Schedule::command('chipaxia:harvest')
+    ->dailyAt('02:00')
+    ->when(fn () => filled(config('harvest.mouser_key')))
+    ->withoutOverlapping();

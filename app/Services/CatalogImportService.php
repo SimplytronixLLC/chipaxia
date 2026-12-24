@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Part;
+use App\Models\PartCandidate;
 use App\Models\Replacement;
 use App\Models\StockOffer;
 use App\Support\SqlDumpReader;
@@ -51,6 +52,34 @@ class CatalogImportService
             });
 
         return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
+    }
+
+    /** Adds a reviewed candidate to the catalog. */
+    public function publishCandidate(PartCandidate $candidate): void
+    {
+        $rohs = strtolower((string) (json_decode($candidate->raw_data, true)['ROHSStatus'] ?? ''));
+
+        $summary = $this->importRows('parts', [[
+            'part_number' => $candidate->part_number,
+            'manufacturer' => $candidate->manufacturer,
+            'category' => (string) $candidate->category,
+            'description' => (string) $candidate->description,
+            'lifecycle_status' => $this->lifecycleFrom($candidate->raw_data),
+            'rohs_compliant' => match (true) {
+                str_contains($rohs, 'not compliant'), str_contains($rohs, 'non') => 'no',
+                str_contains($rohs, 'compliant') => 'yes',
+                default => '',
+            },
+            'raw_data' => $candidate->raw_data,
+        ]], 1);
+
+        if ($summary['imported'] !== 1) {
+            throw new RuntimeException($summary['errors'][0] ?? 'The part could not be published.');
+        }
+
+        Part::where('manufacturer', $candidate->manufacturer)
+            ->where('part_number', $candidate->part_number)
+            ->update(['data_source' => $candidate->source]);
     }
 
     /** Mouser's lifecycle wording inside the stored API response, if there is any. */
