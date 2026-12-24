@@ -54,9 +54,29 @@ class CatalogImportService
         return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
     }
 
+    /**
+     * Technical specs on a candidate. How it is packed for shipping does not count.
+     *
+     * @return array<string, string>
+     */
+    public function candidateSpecs(PartCandidate $candidate): array
+    {
+        return array_filter(
+            $this->extractSpecifications(json_decode($candidate->raw_data, true) ?: []),
+            fn (string $name) => ! preg_match('/packaging|pack (qty|quantity)/i', $name),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
     /** Adds a reviewed candidate to the catalog. */
     public function publishCandidate(PartCandidate $candidate): void
     {
+        $specs = $this->candidateSpecs($candidate);
+
+        if ($specs === []) {
+            throw new RuntimeException("{$candidate->part_number} has no specs.");
+        }
+
         $rohs = strtolower((string) (json_decode($candidate->raw_data, true)['ROHSStatus'] ?? ''));
 
         $summary = $this->importRows('parts', [[
@@ -71,6 +91,7 @@ class CatalogImportService
                 default => '',
             },
             'raw_data' => $candidate->raw_data,
+            'specifications' => json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ]], 1);
 
         if ($summary['imported'] !== 1) {

@@ -75,6 +75,8 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::get('candidates', [PartCandidateController::class, 'index'])->name('candidates.index');
         Route::patch('candidates', [PartCandidateController::class, 'update'])->name('candidates.update');
 
+        Route::post('candidates/{candidate}/specs', [PartCandidateController::class, 'specs'])->name('candidates.specs');
+
         Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
         Route::post('harvest', [HarvestController::class, 'store'])->name('harvest.store');
         Route::post('harvest/run', [HarvestController::class, 'run'])->name('harvest.run');

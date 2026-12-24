@@ -25,6 +25,18 @@ const props = defineProps<{
 const decide = (ids: number[], status: 'approved' | 'rejected') =>
     router.patch('/admin/candidates', { ids, status }, { preserveScroll: true });
 
+const addSpecs = (id: number) => {
+    const specs = window.prompt('Specs from the datasheet, as Name: value. Separate several with ;');
+
+    if (specs) {
+        router.post(
+            `/admin/candidates/${id}/specs`,
+            { specs: specs.replaceAll(';', '\n') },
+            { preserveScroll: true },
+        );
+    }
+};
+
 const approvePage = () => {
     const ids = props.candidates.data.map((row) => row.id);
 
@@ -83,6 +95,8 @@ const approvePage = () => {
                                 <summary class="cursor-pointer text-slate-500">{{ row.specs.length }} specs</summary>
                                 <p v-for="(spec, i) in row.specs" :key="i">{{ spec }}</p>
                             </details>
+                            <p v-if="!row.specs.length" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
+                            <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="addSpecs(row.id)">Add specs</button>
                         </td>
                         <td class="px-5 py-3 text-xs text-slate-700">
                             <p class="capitalize">{{ row.source }}</p>
@@ -90,7 +104,7 @@ const approvePage = () => {
                             <a v-if="row.datasheet_url" :href="row.datasheet_url" target="_blank" rel="noopener noreferrer" class="block hover:underline">Datasheet</a>
                         </td>
                         <td class="px-5 py-3 text-right whitespace-nowrap">
-                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline" @click="decide([row.id], 'approved')">Publish</button>
+                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40" :disabled="!row.specs.length" @click="decide([row.id], 'approved')">Publish</button>
                             <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide([row.id], 'rejected')">Reject</button>
                         </td>
                     </tr>

@@ -120,3 +120,20 @@ test('the manufacturer on a search filters the keyword results', function () {
     expect(PartCandidate::count())->toBe(0);
     Http::assertSent(fn ($request) => str_contains($request->url(), '/v1/search/keyword?'));
 });
+
+test('a part cannot be published until it has a spec', function () {
+    $admin = harvestAdmin();
+    $candidate = PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1',
+        'raw_data' => json_encode(['ProductAttributes' => [['AttributeName' => 'Packaging', 'AttributeValue' => 'Reel']]]),
+    ]);
+    $publish = ['ids' => [$candidate->id], 'status' => 'approved'];
+
+    $this->actingAs($admin)->patch('/admin/candidates', $publish);
+    expect(Part::count())->toBe(0)->and($candidate->fresh()->status)->toBe('pending');
+
+    $this->actingAs($admin)->post("/admin/candidates/{$candidate->id}/specs", ['specs' => 'Core: 8051']);
+    $this->actingAs($admin)->patch('/admin/candidates', $publish);
+
+    expect(Part::sole()->specifications)->toBe(['Core' => '8051']);
+});
