@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import PartDetails from '@/components/Admin/PartDetails.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { formatNumber } from '@/lib/labels';
 
@@ -36,7 +37,7 @@ const applyFilters = () => {
             search: search.value || undefined,
             lifecycle: lifecycle.value !== 'all' ? lifecycle.value : undefined,
         },
-        { preserveState: true, replace: true }
+        { preserveState: true, replace: true },
     );
 };
 
@@ -47,6 +48,7 @@ watch(search, () => {
 
 watch(lifecycle, applyFilters);
 
+const detailsId = ref<number | null>(null);
 const modalOpen = ref(false);
 const editingId = ref<number | null>(null);
 
@@ -117,7 +119,9 @@ const badgeClass = (status?: string | null) => {
     <Head title="Parts Catalog — Chipaxia Admin" />
 
     <AdminLayout>
-        <template #title>Parts Catalog ({{ formatNumber(parts.total) }})</template>
+        <template #title
+            >Parts Catalog ({{ formatNumber(parts.total) }})</template
+        >
         <template #actions>
             <button
                 type="button"
@@ -134,7 +138,7 @@ const badgeClass = (status?: string | null) => {
                 v-model="search"
                 type="text"
                 placeholder="Search MPN, manufacturer, or category..."
-                class="w-full max-w-md rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                class="w-full max-w-md rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:outline-none"
             />
             <select
                 v-model="lifecycle"
@@ -149,10 +153,14 @@ const badgeClass = (status?: string | null) => {
         </div>
 
         <!-- Catalog Table -->
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div
+            class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+        >
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-[0.1em] text-slate-600 uppercase">
+                    <thead
+                        class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-[0.1em] text-slate-600 uppercase"
+                    >
                         <tr>
                             <th class="px-5 py-3">MPN</th>
                             <th class="px-5 py-3">Manufacturer</th>
@@ -164,12 +172,28 @@ const badgeClass = (status?: string | null) => {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200">
-                        <tr v-for="part in parts.data" :key="part.id" class="hover:bg-slate-50">
-                            <td class="px-5 py-3 font-mono font-semibold text-slate-950">
-                                {{ part.part_number }}
+                        <tr
+                            v-for="part in parts.data"
+                            :key="part.id"
+                            class="hover:bg-slate-50"
+                        >
+                            <td
+                                class="px-5 py-3 font-mono font-semibold text-slate-950"
+                            >
+                                <button
+                                    type="button"
+                                    class="text-left hover:text-amber-700 hover:underline"
+                                    @click="detailsId = part.id"
+                                >
+                                    {{ part.part_number }}
+                                </button>
                             </td>
-                            <td class="px-5 py-3 text-slate-800">{{ part.manufacturer }}</td>
-                            <td class="px-5 py-3 text-xs text-slate-600">{{ part.category || '—' }}</td>
+                            <td class="px-5 py-3 text-slate-800">
+                                {{ part.manufacturer }}
+                            </td>
+                            <td class="px-5 py-3 text-xs text-slate-600">
+                                {{ part.category || '—' }}
+                            </td>
                             <td class="px-5 py-3">
                                 <span
                                     class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase"
@@ -178,10 +202,14 @@ const badgeClass = (status?: string | null) => {
                                     {{ part.lifecycle_status || 'unknown' }}
                                 </span>
                             </td>
-                            <td class="px-5 py-3 text-right tabular-nums text-slate-900">
+                            <td
+                                class="px-5 py-3 text-right text-slate-900 tabular-nums"
+                            >
                                 {{ formatNumber(part.stock_offers_count ?? 0) }}
                             </td>
-                            <td class="px-5 py-3 text-right tabular-nums text-slate-900">
+                            <td
+                                class="px-5 py-3 text-right text-slate-900 tabular-nums"
+                            >
                                 {{ formatNumber(part.replacements_count ?? 0) }}
                             </td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">
@@ -202,7 +230,10 @@ const badgeClass = (status?: string | null) => {
                             </td>
                         </tr>
                         <tr v-if="!parts.data.length">
-                            <td colspan="7" class="px-5 py-10 text-center text-xs text-slate-500">
+                            <td
+                                colspan="7"
+                                class="px-5 py-10 text-center text-xs text-slate-500"
+                            >
                                 No parts match your current filter.
                             </td>
                         </tr>
@@ -210,7 +241,10 @@ const badgeClass = (status?: string | null) => {
                 </table>
             </div>
 
-            <div v-if="parts.links.length > 3" class="flex flex-wrap justify-end gap-1 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div
+                v-if="parts.links.length > 3"
+                class="flex flex-wrap justify-end gap-1 border-t border-slate-200 bg-slate-50 px-5 py-3"
+            >
                 <Link
                     v-for="link in parts.links"
                     :key="link.label"
@@ -218,12 +252,20 @@ const badgeClass = (status?: string | null) => {
                     v-html="link.label"
                     class="rounded px-2.5 py-1 text-xs font-medium"
                     :class="[
-                        link.active ? 'bg-[#0b1220] text-amber-400' : 'text-slate-700 hover:bg-slate-200',
+                        link.active
+                            ? 'bg-[#0b1220] text-amber-400'
+                            : 'text-slate-700 hover:bg-slate-200',
                         !link.url ? 'pointer-events-none opacity-40' : '',
                     ]"
                 />
             </div>
         </div>
+
+        <PartDetails
+            v-if="detailsId !== null"
+            :part-id="detailsId"
+            @close="detailsId = null"
+        />
 
         <!-- Add / Edit Modal -->
         <div
@@ -231,36 +273,57 @@ const badgeClass = (status?: string | null) => {
             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
             @click.self="modalOpen = false"
         >
-            <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div
+                class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
+            >
                 <h2 class="text-base font-semibold text-slate-950">
                     {{ editingId ? 'Edit Part' : 'Add Part' }}
                 </h2>
 
                 <form @submit.prevent="submit" class="mt-4 space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700">Part Number (MPN)</label>
+                        <label
+                            class="block text-xs font-semibold text-slate-700"
+                            >Part Number (MPN)</label
+                        >
                         <input
                             v-model="form.part_number"
                             type="text"
                             required
                             class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-950 uppercase"
                         />
-                        <p v-if="form.errors.part_number" class="mt-1 text-xs text-red-600">{{ form.errors.part_number }}</p>
+                        <p
+                            v-if="form.errors.part_number"
+                            class="mt-1 text-xs text-red-600"
+                        >
+                            {{ form.errors.part_number }}
+                        </p>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700">Manufacturer</label>
+                        <label
+                            class="block text-xs font-semibold text-slate-700"
+                            >Manufacturer</label
+                        >
                         <input
                             v-model="form.manufacturer"
                             type="text"
                             required
                             class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
                         />
-                        <p v-if="form.errors.manufacturer" class="mt-1 text-xs text-red-600">{{ form.errors.manufacturer }}</p>
+                        <p
+                            v-if="form.errors.manufacturer"
+                            class="mt-1 text-xs text-red-600"
+                        >
+                            {{ form.errors.manufacturer }}
+                        </p>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700">Description</label>
+                        <label
+                            class="block text-xs font-semibold text-slate-700"
+                            >Description</label
+                        >
                         <input
                             v-model="form.description"
                             type="text"
@@ -271,7 +334,10 @@ const badgeClass = (status?: string | null) => {
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700">Category</label>
+                            <label
+                                class="block text-xs font-semibold text-slate-700"
+                                >Category</label
+                            >
                             <input
                                 v-model="form.category"
                                 type="text"
@@ -280,7 +346,10 @@ const badgeClass = (status?: string | null) => {
                             />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700">Lifecycle</label>
+                            <label
+                                class="block text-xs font-semibold text-slate-700"
+                                >Lifecycle</label
+                            >
                             <select
                                 v-model="form.lifecycle_status"
                                 class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
@@ -289,7 +358,9 @@ const badgeClass = (status?: string | null) => {
                                 <option value="nrnd">NRND</option>
                                 <option value="eol">EOL</option>
                                 <option value="obsolete">Obsolete</option>
-                                <option value="hard_to_find">Hard to Find</option>
+                                <option value="hard_to_find">
+                                    Hard to Find
+                                </option>
                             </select>
                         </div>
                     </div>

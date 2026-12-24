@@ -58,3 +58,14 @@ test('admins can look parts up by the start of the number', function () {
     $this->actingAs($admin)->getJson('/admin/parts-lookup?q=lm3')->assertJsonCount(1);
     $this->actingAs(User::factory()->create())->getJson('/admin/parts-lookup?q=lm3')->assertForbidden();
 });
+
+test('only admins can read the full part details', function () {
+    $part = Part::create(['part_number' => 'LM317T', 'manufacturer' => 'TI', 'category' => 'Test', 'description' => '']);
+    $admin = User::factory()->create();
+    $admin->forceFill(['is_admin' => true])->save();
+
+    $this->actingAs($admin)->getJson("/admin/parts/{$part->id}/details")
+        ->assertOk()
+        ->assertJsonPath('part.part_number', 'LM317T');
+    $this->actingAs(User::factory()->create())->getJson("/admin/parts/{$part->id}/details")->assertForbidden();
+});

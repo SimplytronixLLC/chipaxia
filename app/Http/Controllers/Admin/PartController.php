@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Part;
+use App\Models\Replacement;
+use App\Models\SourcingLog;
+use App\Models\SourcingRequest;
 use App\Services\MarketCheckContextService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +32,26 @@ class PartController extends Controller
                 ->limit(20)
                 ->get(['id', 'part_number', 'manufacturer'])
         );
+    }
+
+    /** Everything stored about one part, for the admin pop-up. */
+    public function details(Part $part): JsonResponse
+    {
+        return response()->json([
+            'part' => $part->toArray(),
+            'offers' => $part->stockOffers()->latest('id')->limit(50)->get(),
+            'replacements' => Replacement::with(['originalPart:id,part_number,manufacturer', 'replacementPart:id,part_number,manufacturer'])
+                ->where('original_part_id', $part->id)
+                ->orWhere('replacement_part_id', $part->id)
+                ->get(),
+            'logs' => SourcingLog::where('part_id', $part->id)->latest('id')->limit(50)->get(),
+            'requests' => SourcingRequest::where('part_id', $part->id)
+                ->orWhere('part_number', $part->part_number)
+                ->latest('id')
+                ->limit(20)
+                ->get(),
+            'watchers' => $part->savedBy()->count(),
+        ]);
     }
 
     public function index(Request $request, MarketCheckContextService $marketContext): Response
