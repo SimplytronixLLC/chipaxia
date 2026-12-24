@@ -35,7 +35,8 @@ const props = withDefaults(
 
 const toneClasses: Record<string, string> = {
     brand: 'border-brand/40 bg-brand/15 text-foreground',
-    emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    emerald:
+        'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     sky: 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300',
     amber: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
     rose: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
@@ -50,7 +51,9 @@ const text = computed(() => {
         case 'request_status':
             return requestStatusLabels[props.value] ?? props.value;
         case 'confidence':
-            return confidenceLabels[props.value] ?? replacementLabel(props.value);
+            return (
+                confidenceLabels[props.value] ?? replacementLabel(props.value)
+            );
         case 'source':
             return sourceTypeLabels[props.value] ?? props.value;
         case 'urgency':

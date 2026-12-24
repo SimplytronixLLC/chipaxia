@@ -17,15 +17,24 @@ const nav = [
 </script>
 
 <template>
-    <header class="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
-        <div class="hidden border-b border-border/70 bg-ink text-slate-200 lg:block">
-            <div class="mx-auto flex h-8 max-w-7xl items-center justify-between px-6 text-[11px] tracking-wide">
+    <header
+        class="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur"
+    >
+        <div
+            class="hidden border-b border-border/70 bg-ink text-slate-200 lg:block"
+        >
+            <div
+                class="mx-auto flex h-8 max-w-7xl items-center justify-between px-6 text-[11px] tracking-wide"
+            >
                 <div class="flex items-center gap-5 uppercase">
                     <span class="flex items-center gap-1.5">
                         <span class="size-1.5 rounded-full bg-brand" />
                         Zero-inventory semiconductor brokerage
                     </span>
-                    <span class="text-slate-400">EOL · Obsolete · Hard-to-Find · OEM Excess Recovery</span>
+                    <span class="text-slate-400"
+                        >EOL · Obsolete · Hard-to-Find · OEM Excess
+                        Recovery</span
+                    >
                 </div>
                 <span class="flex items-center gap-1.5 text-slate-300">
                     <ShieldCheck class="size-3.5 text-brand" />
@@ -34,10 +43,28 @@ const nav = [
             </div>
         </div>
 
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-            <Link href="/" class="flex items-center gap-2.5" @click="mobileOpen = false">
-                <img src="/images/chipaxia-logo.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto dark:hidden" />
-                <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="hidden h-10 w-auto dark:block" />
+        <div
+            class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6"
+        >
+            <Link
+                href="/"
+                class="flex items-center gap-2.5"
+                @click="mobileOpen = false"
+            >
+                <img
+                    src="/images/chipaxia-logo.png"
+                    alt="Chipaxia"
+                    width="504"
+                    height="120"
+                    class="h-10 w-auto dark:hidden"
+                />
+                <img
+                    src="/images/chipaxia-logo-dark-bg.png"
+                    alt="Chipaxia"
+                    width="504"
+                    height="120"
+                    class="hidden h-10 w-auto dark:block"
+                />
             </Link>
 
             <nav class="hidden items-center gap-1 lg:flex">
@@ -46,7 +73,9 @@ const nav = [
                     :key="item.href"
                     :href="item.href"
                     class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                    :class="{ 'text-foreground': page.url.startsWith(item.href) }"
+                    :class="{
+                        'text-foreground': page.url.startsWith(item.href),
+                    }"
                 >
                     {{ item.label }}
                 </Link>
@@ -94,7 +123,10 @@ const nav = [
             </button>
         </div>
 
-        <div v-if="mobileOpen" class="border-t border-border bg-card px-4 py-4 lg:hidden">
+        <div
+            v-if="mobileOpen"
+            class="border-t border-border bg-card px-4 py-4 lg:hidden"
+        >
             <nav class="flex flex-col gap-1">
                 <Link
                     v-for="item in nav"

@@ -13,5 +13,10 @@ defineProps<Props>();
 </script>
 
 <template>
-    <img src="/images/chipaxia-icon.png" alt="" :class="className" v-bind="$attrs" />
+    <img
+        src="/images/chipaxia-icon.png"
+        alt=""
+        :class="className"
+        v-bind="$attrs"
+    />
 </template>

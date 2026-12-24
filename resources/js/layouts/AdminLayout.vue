@@ -18,25 +18,35 @@ const nav = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Parts Catalog', href: '/admin/parts', icon: Cpu },
     { label: 'Surplus Lots', href: '/admin/surplus', icon: Boxes },
-    { label: 'Drop-In Cross-Refs', href: '/admin/replacements', icon: GitCompareArrows },
+    {
+        label: 'Drop-In Cross-Refs',
+        href: '/admin/replacements',
+        icon: GitCompareArrows,
+    },
     { label: 'RFQ Queue', href: '/admin/rfqs', icon: Inbox },
     { label: 'Users', href: '/admin/users', icon: Users },
     { label: 'Stock Submissions', href: '/admin/submissions', icon: Upload },
 ];
 
 const isActive = (href: string) =>
-    href === '/admin'
-        ? page.url === '/admin'
-        : page.url.startsWith(href);
+    href === '/admin' ? page.url === '/admin' : page.url.startsWith(href);
 </script>
 
 <template>
     <div class="flex min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Sidebar -->
-        <aside class="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white">
+        <aside
+            class="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white"
+        >
             <div class="border-b border-slate-800 px-5 py-5">
                 <Link href="/admin" class="block">
-                    <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-9 w-auto" />
+                    <img
+                        src="/images/chipaxia-logo-dark-bg.png"
+                        alt="Chipaxia"
+                        width="504"
+                        height="120"
+                        class="h-9 w-auto"
+                    />
                     <span class="mt-0.5 block text-xs text-slate-400">
                         Brokerage Admin
                     </span>
@@ -51,8 +61,8 @@ const isActive = (href: string) =>
                     class="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition"
                     :class="
                         isActive(item.href)
-                            ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
-                            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white border border-transparent'
+                            ? 'border border-amber-400/30 bg-amber-500/15 text-amber-300'
+                            : 'border border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white'
                     "
                 >
                     <component :is="item.icon" class="size-4 shrink-0" />
@@ -73,7 +83,9 @@ const isActive = (href: string) =>
 
         <!-- Main content -->
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+            <header
+                class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4"
+            >
                 <h1 class="text-lg font-semibold text-slate-950">
                     <slot name="title">Admin Console</slot>
                 </h1>
