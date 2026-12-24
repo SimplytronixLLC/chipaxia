@@ -23,6 +23,8 @@ class CatalogImportService
 
         $file = new SplFileObject($fullPath, 'r');
         $file->setFlags(SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::DROP_NEW_LINE);
+        // Quotes are escaped by doubling them; backslashes are ordinary text.
+        $file->setCsvControl(',', '"', '');
 
         $headers = null;
         $batch = [];
@@ -48,7 +50,9 @@ class CatalogImportService
             $assoc = [];
             foreach ($headers as $i => $key) {
                 if ($key !== '') {
-                    $assoc[$key] = isset($row[$i]) ? trim((string) $row[$i]) : null;
+                    $value = isset($row[$i]) ? trim((string) $row[$i]) : null;
+                    // Database exports write empty values as the word NULL.
+                    $assoc[$key] = $value === 'NULL' ? '' : $value;
                 }
             }
 
@@ -88,11 +92,15 @@ class CatalogImportService
 
     private function mapPartRow(array $row): array
     {
-        $mpn = strtoupper((string) ($row['part_number'] ?? $row['mpn'] ?? ''));
+        // product_key is the part number column in the Simplytronix export.
+        $mpn = strtoupper((string) ($row['part_number'] ?? $row['mpn'] ?? $row['product_key'] ?? ''));
         $mfr = trim((string) ($row['manufacturer'] ?? $row['mfr'] ?? ''));
 
         if ($mpn === '' || $mfr === '') {
             throw new RuntimeException('part_number and manufacturer are required.');
+        }
+        if (mb_strlen($mpn) > 255 || mb_strlen($mfr) > 255) {
+            throw new RuntimeException('part_number or manufacturer is too long.');
         }
 
         $existing = Part::where('manufacturer', $mfr)->where('part_number', $mpn)->first();
@@ -108,8 +116,8 @@ class CatalogImportService
         return [
             'part_number' => $mpn,
             'manufacturer' => $mfr,
-            'category' => ($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'),
-            'description' => ($row['description'] ?? '') ?: ($existing->description ?? ''),
+            'category' => Str::limit(($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'), 250),
+            'description' => Str::limit(($row['description'] ?? '') ?: ($existing->description ?? ''), 250),
             'lifecycle_status' => $lifecycle,
             'created_at' => $now,
             'updated_at' => $now,

@@ -22,30 +22,41 @@ class CatalogController extends Controller
             'sort' => ['nullable', 'string', 'in:part_number,stock,price,lifecycle'],
         ]);
 
-        $parts = Part::query()
+        $query = Part::query()
             ->search($filters['q'] ?? null)
             ->with(['activeStockOffers', 'originalReplacements.replacementPart', 'savedBy'])
             ->when(filled($filters['status'] ?? null), fn ($q) => $q->where('lifecycle_status', $filters['status']))
             ->when(filled($filters['category'] ?? null), fn ($q) => $q->where('category', $filters['category']))
             ->when(($filters['in_stock'] ?? false), fn ($q) => $q->whereHas('activeStockOffers'))
-            ->when(($filters['has_replacement'] ?? false), fn ($q) => $q->whereHas('originalReplacements'))
-            ->get();
+            ->when(($filters['has_replacement'] ?? false), fn ($q) => $q->whereHas('originalReplacements'));
+
+        // Sorted and paged in the database, so only one page is ever loaded.
+        match ($filters['sort'] ?? 'lifecycle') {
+            'part_number' => $query->orderBy('part_number'),
+            'stock' => $query->withSum('activeStockOffers', 'quantity')
+                ->orderByDesc('active_stock_offers_sum_quantity'),
+            'price' => $query->withMin('activeStockOffers', 'unit_price')
+                ->orderByRaw('active_stock_offers_min_unit_price is null')
+                ->orderBy('active_stock_offers_min_unit_price'),
+            default => $query->orderByRaw(
+                "case lifecycle_status when 'eol' then 0 when 'obsolete' then 1 when 'hard_to_find' then 2 when 'nrnd' then 3 when 'active' then 4 else 5 end"
+            ),
+        };
 
         $userId = $request->user()?->id;
 
-        $items = $parts->map(fn (Part $part) => ChipaxiaPresenter::part($part, $userId))->values();
-
-        $items = (match ($filters['sort'] ?? 'lifecycle') {
-            'part_number' => $items->sortBy('part_number'),
-            'stock' => $items->sortByDesc('total_stock'),
-            'price' => $items->sortBy(fn ($item) => $item['best_price'] ?? PHP_FLOAT_MAX),
-            default => $items->sortBy(fn ($item) => [
-                'eol' => 0, 'obsolete' => 1, 'hard_to_find' => 2, 'nrnd' => 3, 'active' => 4,
-            ][$item['lifecycle_status']] ?? 5),
-        })->values()->all();
+        $parts = $query->orderBy('id')
+            ->paginate(25)
+            ->withQueryString()
+            ->through(fn (Part $part) => ChipaxiaPresenter::part($part, $userId));
 
         return Inertia::render('Catalog/Index', [
-            'parts' => $items,
+            'parts' => $parts,
+            'stats' => [
+                'tracked' => Part::count(),
+                'with_lots' => Part::whereHas('activeStockOffers')->count(),
+                'with_replacements' => Part::whereHas('originalReplacements')->count(),
+            ],
             'categories' => Part::distinct()->orderBy('category')->pluck('category')->all(),
             'statuses' => ['eol', 'obsolete', 'hard_to_find', 'nrnd', 'active'],
             'filters' => [

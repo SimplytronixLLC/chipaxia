@@ -3,6 +3,7 @@
 use App\Models\Part;
 use App\Models\StockOffer;
 use App\Models\User;
+use App\Services\CatalogImportService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
@@ -25,6 +26,23 @@ Artisan::command('chipaxia:make-admin {email}', function (string $email) {
 
     return 0;
 })->purpose('Grant admin access to a registered user');
+
+Artisan::command('chipaxia:import-parts {file}', function (CatalogImportService $importer, string $file) {
+    if (! is_file($file)) {
+        $this->error("File not found: {$file}");
+
+        return 1;
+    }
+
+    $summary = $importer->importCsv('parts', $file);
+
+    foreach (array_slice($summary['errors'], 0, 10) as $error) {
+        $this->warn($error);
+    }
+    $this->info("{$summary['imported']} rows imported, {$summary['skipped']} skipped.");
+
+    return 0;
+})->purpose('Import parts from a CSV file of any size');
 
 Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : Allow in production}', function () {
     if (app()->isProduction() && ! $this->option('force')) {

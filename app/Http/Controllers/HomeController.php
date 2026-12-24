@@ -14,12 +14,12 @@ class HomeController extends Controller
 {
     public function index(): Response
     {
-        $parts = Part::with([
+        // Query only what is shown: the catalog can hold many thousands of parts.
+        $featured = Part::with([
             'activeStockOffers',
             'originalReplacements.replacementPart',
-        ])->get();
-
-        $featured = $parts->where('featured', true)->take(6)->values();
+            'savedBy',
+        ])->where('featured', true)->orderBy('id')->take(6)->get();
 
         $recentLots = StockOffer::active()->verified()
             ->with('part')
