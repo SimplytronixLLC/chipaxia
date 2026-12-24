@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\HarvestLog;
+use App\Models\HarvestSearch;
 use App\Models\Part;
 use App\Models\PartCandidate;
 use Illuminate\Support\Facades\Cache;
@@ -17,12 +19,35 @@ use Throwable;
  */
 class PartHarvester
 {
-    private const URL = 'https://api.mouser.com/api/v2/search/keywordandmanufacturer';
+    private const URL = 'https://api.mouser.com/api';
 
     private const PAGE_SIZE = 50;
 
     /** @return array{calls: int, queued: int} */
     public function run(int $maxCalls): array
+    {
+        HarvestLog::where('created_at', '<', now()->subDays(30))->delete();
+
+        $calls = 0;
+        $queued = 0;
+
+        while ($calls < $maxCalls && ($log = $this->step('schedule'))) {
+            $calls++;
+            $queued += $log->queued;
+
+            if ($log->error) {
+                throw new RuntimeException($log->error);
+            }
+        }
+
+        return ['calls' => $calls, 'queued' => $queued];
+    }
+
+    /**
+     * Makes one API call, for the given search or the one that has waited longest.
+     * Returns null when there is nothing to search or today's limit is used up.
+     */
+    public function step(string $trigger, ?HarvestSearch $search = null): ?HarvestLog
     {
         $key = (string) config('harvest.mouser_key');
 
@@ -30,55 +55,81 @@ class PartHarvester
             throw new RuntimeException('MOUSER_API_KEY is not set.');
         }
 
-        $searches = [];
-        foreach ((array) config('harvest.manufacturers') as $manufacturer => $keywords) {
-            foreach ($keywords as $keyword) {
-                $searches[] = [$manufacturer, $keyword];
-            }
-        }
-
-        $calls = 0;
-        $queued = 0;
-        // Carry on from the search after the last one, so every family gets a turn.
-        $next = (int) Cache::get('harvest:next', 0);
-
-        while ($searches !== [] && $calls < $maxCalls) {
-            [$manufacturer, $keyword] = $searches[$next % count($searches)];
-            $pageKey = 'harvest:page:'.md5($manufacturer.'|'.$keyword);
-            $page = (int) Cache::get($pageKey, 1);
-
-            if ($calls > 0) {
-                Sleep::for(2100)->milliseconds(); // 30 calls a minute
+        // One call at a time, so manual and scheduled runs cannot break the rate limit.
+        return Cache::lock('harvest:call', 60)->block(45, function () use ($key, $trigger, $search) {
+            if (HarvestLog::callsToday() >= (int) config('harvest.daily_calls')) {
+                return null;
             }
 
-            $results = $this->search($key, $manufacturer, $keyword, $page);
-            $calls++;
+            $search = $search
+                ? $search->fresh()
+                : HarvestSearch::where('is_active', true)->orderBy('last_run_at')->orderBy('id')->first();
 
-            $parts = $results['Parts'] ?? [];
-            foreach ($parts as $part) {
-                $queued += $this->queue($part) ? 1 : 0;
+            if (! $search) {
+                return null;
             }
 
-            $more = $parts !== [] && $page * self::PAGE_SIZE < (int) ($results['NumberOfResult'] ?? 0);
-            // After the last page, start again to pick up newly added parts.
-            Cache::forever($pageKey, $more ? $page + 1 : 1);
-            Cache::forever('harvest:next', ++$next);
-        }
+            $page = $search->next_page;
+            $found = [];
+            $queued = [];
+            $error = null;
+            $more = true;
 
-        return ['calls' => $calls, 'queued' => $queued];
+            try {
+                $results = $this->search($key, $search, $page);
+                $found = $results['Parts'] ?? [];
+
+                foreach ($found as $part) {
+                    if ($mpn = $this->queue($part, $search->category)) {
+                        $queued[] = $mpn;
+                    }
+                }
+
+                $more = $found !== [] && $page * self::PAGE_SIZE < (int) ($results['NumberOfResult'] ?? 0);
+                // After the last page, start again to pick up newly added parts.
+                $search->next_page = $more ? $page + 1 : 1;
+            } catch (RuntimeException $e) {
+                // The page is kept, so it is tried again next time.
+                $error = Str::limit(str_replace($key, '***', $e->getMessage()), 250, '');
+            }
+
+            $search->last_run_at = now();
+            $search->queued_total += count($queued);
+            $search->save();
+
+            $log = HarvestLog::create([
+                'trigger' => $trigger,
+                'label' => Str::limit($search->label(), 250, ''),
+                'page' => $page,
+                'found' => count($found),
+                'queued' => count($queued),
+                'part_numbers' => $queued,
+                'error' => $error,
+            ]);
+
+            Sleep::for(2100)->milliseconds(); // 30 calls a minute
+
+            return $log;
+        });
     }
 
-    private function search(string $key, string $manufacturer, string $keyword, int $page): array
+    private function search(string $key, HarvestSearch $search, int $page): array
     {
+        [$path, $body] = $search->manufacturer
+            ? ['/v2/search/keywordandmanufacturer', ['SearchByKeywordMfrNameRequest' => [
+                'keyword' => $search->keyword,
+                'manufacturerName' => $search->manufacturer,
+                'records' => self::PAGE_SIZE,
+                'pageNumber' => $page,
+            ]]]
+            : ['/v1/search/keyword', ['SearchByKeywordRequest' => [
+                'keyword' => $search->keyword,
+                'records' => self::PAGE_SIZE,
+                'startingRecord' => ($page - 1) * self::PAGE_SIZE,
+            ]]];
+
         try {
-            $response = Http::timeout(30)->post(self::URL.'?apiKey='.urlencode($key), [
-                'SearchByKeywordMfrNameRequest' => [
-                    'keyword' => $keyword,
-                    'manufacturerName' => $manufacturer,
-                    'records' => self::PAGE_SIZE,
-                    'pageNumber' => $page,
-                ],
-            ]);
+            $response = Http::timeout(30)->post(self::URL.$path.'?apiKey='.urlencode($key), $body);
         } catch (Throwable) {
             // The original message holds the URL, which contains the key.
             throw new RuntimeException('Could not reach Mouser.');
@@ -95,23 +146,28 @@ class PartHarvester
         return $response->json('SearchResults') ?? [];
     }
 
-    private function queue(array $part): bool
+    /** @return string|null The part number, if it was newly queued. */
+    private function queue(array $part, ?string $category): ?string
     {
+        if ($category && ! str_contains(Str::lower((string) ($part['Category'] ?? '')), Str::lower($category))) {
+            return null;
+        }
+
         $mpn = strtoupper(trim((string) ($part['ManufacturerPartNumber'] ?? '')));
         $manufacturer = trim((string) ($part['Manufacturer'] ?? ''));
 
         if ($mpn === '' || $manufacturer === '' || mb_strlen($mpn) > 255 || mb_strlen($manufacturer) > 255) {
-            return false;
+            return null;
         }
 
         if (Part::where('manufacturer', $manufacturer)->where('part_number', $mpn)->exists()) {
-            return false;
+            return null;
         }
 
         // Prices and stock are not ours to keep.
         unset($part['PriceBreaks'], $part['Availability'], $part['AvailabilityInStock'], $part['AvailabilityOnOrder'], $part['FactoryStock']);
 
-        return PartCandidate::firstOrCreate(
+        $candidate = PartCandidate::firstOrCreate(
             ['manufacturer' => $manufacturer, 'part_number' => $mpn],
             [
                 'source' => 'mouser',
@@ -119,6 +175,8 @@ class PartHarvester
                 'description' => Str::limit((string) ($part['Description'] ?? ''), 250, ''),
                 'raw_data' => json_encode($part, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ],
-        )->wasRecentlyCreated;
+        );
+
+        return $candidate->wasRecentlyCreated ? $mpn : null;
     }
 }

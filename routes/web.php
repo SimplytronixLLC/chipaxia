@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\HarvestController;
 use App\Http\Controllers\Admin\ImportController as AdminImportController;
 use App\Http\Controllers\Admin\PartCandidateController;
 use App\Http\Controllers\Admin\PartController as AdminPartController;
@@ -73,6 +74,12 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::get('candidates', [PartCandidateController::class, 'index'])->name('candidates.index');
         Route::patch('candidates', [PartCandidateController::class, 'update'])->name('candidates.update');
+
+        Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
+        Route::post('harvest', [HarvestController::class, 'store'])->name('harvest.store');
+        Route::post('harvest/run', [HarvestController::class, 'run'])->name('harvest.run');
+        Route::patch('harvest/{search}', [HarvestController::class, 'update'])->name('harvest.update');
+        Route::delete('harvest/{search}', [HarvestController::class, 'destroy'])->name('harvest.destroy');
 
         Route::post('imports', [AdminImportController::class, 'store'])->name('imports.store');
         Route::post('sourcing-logs', [AdminSourcingLogController::class, 'store'])->name('sourcing-logs.store');

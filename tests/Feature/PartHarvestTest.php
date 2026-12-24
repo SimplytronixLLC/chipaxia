@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\HarvestLog;
+use App\Models\HarvestSearch;
 use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Models\User;
@@ -9,10 +11,9 @@ use Illuminate\Support\Sleep;
 function fakeMouser(): void
 {
     Sleep::fake();
-    config([
-        'harvest.mouser_key' => 'test-key',
-        'harvest.manufacturers' => ['Texas Instruments' => ['TPS']],
-    ]);
+    config(['harvest.mouser_key' => 'test-key']);
+    HarvestSearch::query()->delete();
+    HarvestSearch::create(['keyword' => 'TPS', 'manufacturer' => 'Texas Instruments']);
     Http::fake(['api.mouser.com/*' => Http::response([
         'Errors' => [],
         'SearchResults' => ['NumberOfResult' => 1, 'Parts' => [[
@@ -62,4 +63,41 @@ test('an admin can publish a queued part', function () {
         ->and($part->package_type)->toBe('SOT-23')
         ->and($part->image_url)->toBe('https://example.com/a.jpg')
         ->and($part->specifications)->toBe(['Package' => 'SOT-23']);
+});
+
+function harvestAdmin(): User
+{
+    $admin = User::factory()->create();
+    $admin->forceFill(['is_admin' => true])->save();
+
+    return $admin;
+}
+
+test('an admin can add a search and run it by hand', function () {
+    fakeMouser();
+    HarvestSearch::query()->delete();
+    $admin = harvestAdmin();
+
+    $this->actingAs($admin)->post('/admin/harvest', ['category' => 'Regulators'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/admin/harvest/run')->assertSessionHasNoErrors();
+
+    // A category on its own is also used as the search words.
+    expect(HarvestSearch::sole()->keyword)->toBe('Regulators')
+        ->and(HarvestLog::sole()->part_numbers)->toBe(['TPS1']);
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/v1/search/keyword?'));
+});
+
+test('the daily limit covers manual runs', function () {
+    fakeMouser();
+    config(['harvest.daily_calls' => 1]);
+    $admin = harvestAdmin();
+
+    $this->actingAs($admin)->post('/admin/harvest/run')->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/admin/harvest/run')->assertSessionHasErrors('harvest');
+
+    Http::assertSentCount(1);
+});
+
+test('only admins can use data collection', function () {
+    $this->actingAs(User::factory()->create())->post('/admin/harvest/run')->assertForbidden();
 });

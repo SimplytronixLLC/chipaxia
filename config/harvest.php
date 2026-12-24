@@ -4,14 +4,9 @@ return [
     // The agent does nothing until a key is set.
     'mouser_key' => env('MOUSER_API_KEY'),
 
-    // Mouser allows 1,000 calls a day per key. Keep headroom if the key is shared.
+    // Scheduled and manual runs share this limit. Mouser allows 1,000 a day per key.
     'daily_calls' => (int) env('HARVEST_DAILY_CALLS', 200),
 
-    // Manufacturer name as Mouser writes it => part number families to search.
-    'manufacturers' => [
-        'Texas Instruments' => ['TPS', 'LM', 'TLV', 'SN74', 'MSP430', 'OPA', 'ISO'],
-        'Microchip Technology' => ['PIC16', 'PIC18', 'PIC32', 'ATMEGA', 'ATSAM', 'MCP'],
-        'Infineon Technologies' => ['IRF', 'BSC', 'IPB', 'TLE', 'XMC', 'CY8C'],
-        'Micron' => ['MT25', 'MT29', 'MT40', 'MT41', 'MT53'],
-    ],
+    // Time of the daily run, in the app's timezone.
+    'run_at' => env('HARVEST_RUN_AT', '02:00'),
 ];

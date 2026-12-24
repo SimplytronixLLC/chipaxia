@@ -146,6 +146,6 @@ Artisan::command('chipaxia:harvest {--calls= : Most API calls to make in this ru
 })->purpose('Queue parts from Mouser that the catalog does not list yet');
 
 Schedule::command('chipaxia:harvest')
-    ->dailyAt('02:00')
+    ->dailyAt(config('harvest.run_at'))
     ->when(fn () => filled(config('harvest.mouser_key')))
     ->withoutOverlapping();
