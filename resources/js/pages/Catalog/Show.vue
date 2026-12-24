@@ -411,13 +411,17 @@ const toggleWatch = () => {
 
         <!-- Sidebar -->
         <aside class="space-y-5 lg:col-span-4">
-            <div class="overflow-hidden rounded-xl border border-border bg-card p-4">
-                <div class="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted/40">
+            <!-- Supplier photos usually ship on white, so the frame is white in both themes -->
+            <div
+                class="overflow-hidden rounded-xl border border-border"
+                :class="props.part.image_url ? 'bg-white' : 'bg-card'"
+            >
+                <div class="flex aspect-[4/3] items-center justify-center p-6">
                     <img
                         v-if="props.part.image_url"
                         :src="props.part.image_url"
                         :alt="`${props.part.part_number} product image`"
-                        class="max-h-full max-w-full object-contain p-2"
+                        class="h-full w-full object-contain"
                         loading="lazy"
                     />
                     <div v-else class="flex flex-col items-center gap-1.5 text-muted-foreground">
