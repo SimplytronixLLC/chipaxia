@@ -27,14 +27,16 @@ Artisan::command('chipaxia:make-admin {email}', function (string $email) {
     return 0;
 })->purpose('Grant admin access to a registered user');
 
-Artisan::command('chipaxia:import-parts {file}', function (CatalogImportService $importer, string $file) {
+Artisan::command('chipaxia:import-parts {file} {--limit= : Only the first N rows of a .sql dump}', function (CatalogImportService $importer, string $file) {
     if (! is_file($file)) {
         $this->error("File not found: {$file}");
 
         return 1;
     }
 
-    $summary = $importer->importCsv('parts', $file);
+    $summary = str_ends_with(strtolower($file), '.sql')
+        ? $importer->importSqlDump($file, (int) $this->option('limit') ?: null)
+        : $importer->importCsv('parts', $file);
 
     foreach (array_slice($summary['errors'], 0, 10) as $error) {
         $this->warn($error);
@@ -42,7 +44,7 @@ Artisan::command('chipaxia:import-parts {file}', function (CatalogImportService 
     $this->info("{$summary['imported']} rows imported, {$summary['skipped']} skipped.");
 
     return 0;
-})->purpose('Import parts from a CSV file of any size');
+})->purpose('Import parts from a CSV file or a cached_products SQL dump');
 
 Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : Allow in production}', function () {
     if (app()->isProduction() && ! $this->option('force')) {

@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Part;
 use App\Models\Replacement;
 use App\Models\StockOffer;
+use App\Support\SqlDumpReader;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SplFileObject;
@@ -26,11 +28,48 @@ class CatalogImportService
         // Quotes are escaped by doubling them; backslashes are ordinary text.
         $file->setCsvControl(',', '"', '');
 
+        return $this->importRows($type, $this->csvRows($file), $chunkSize);
+    }
+
+    /**
+     * Import parts straight from a database dump of Simplytronix's cached_products table.
+     *
+     * @return array{imported: int, skipped: int, errors: array<int, string>}
+     */
+    public function importSqlDump(string $fullPath, ?int $limit = null, int $chunkSize = 500): array
+    {
+        if (! is_file($fullPath)) {
+            throw new RuntimeException("Upload file not found at {$fullPath}");
+        }
+
+        $rows = LazyCollection::make(fn () => yield from SqlDumpReader::rows($fullPath, 'cached_products'))
+            ->map(function (array $row) {
+                $row = array_map(fn ($v) => trim((string) $v), $row);
+                $row['lifecycle_status'] ??= $this->lifecycleFrom($row['raw_data'] ?? '');
+
+                return $row;
+            });
+
+        return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
+    }
+
+    /** Mouser's lifecycle wording inside the stored API response, if there is any. */
+    private function lifecycleFrom(string $raw): string
+    {
+        $flat = strtolower(str_replace(['\\', ' '], '', $raw));
+
+        return match (true) {
+            str_contains($flat, '"lifecyclestatus":"obsolete') => 'obsolete',
+            str_contains($flat, '"lifecyclestatus":"endoflife') => 'eol',
+            str_contains($flat, '"lifecyclestatus":"notrecommended') => 'nrnd',
+            default => '',
+        };
+    }
+
+    /** @return \Generator<int, array<string, string|null>> */
+    private function csvRows(SplFileObject $file): \Generator
+    {
         $headers = null;
-        $batch = [];
-        $imported = 0;
-        $skipped = 0;
-        $errors = [];
         $rowNumber = 0;
 
         foreach ($file as $row) {
@@ -56,6 +95,22 @@ class CatalogImportService
                 }
             }
 
+            yield $rowNumber => $assoc;
+        }
+    }
+
+    /**
+     * @param  iterable<int, array<string, string|null>>  $rows
+     * @return array{imported: int, skipped: int, errors: array<int, string>}
+     */
+    private function importRows(string $type, iterable $rows, int $chunkSize): array
+    {
+        $batch = [];
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $rowNumber => $assoc) {
             try {
                 $record = match ($type) {
                     'parts' => $this->mapPartRow($assoc),
