@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Closure;
 use App\Models\Part;
 use App\Models\Replacement;
 use App\Models\StockOffer;
@@ -36,7 +37,7 @@ class CatalogImportService
      *
      * @return array{imported: int, skipped: int, errors: array<int, string>}
      */
-    public function importSqlDump(string $fullPath, ?int $limit = null, int $chunkSize = 500): array
+    public function importSqlDump(string $fullPath, ?int $limit = null, int $chunkSize = 500, ?Closure $progress = null): array
     {
         if (! is_file($fullPath)) {
             throw new RuntimeException("Upload file not found at {$fullPath}");
@@ -50,7 +51,7 @@ class CatalogImportService
                 return $this->enrichRowFromRawData($row);
             });
 
-        return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
+        return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize, $progress);
     }
 
     /** Mouser's lifecycle wording inside the stored API response, if there is any. */
@@ -103,7 +104,7 @@ class CatalogImportService
      * @param  iterable<int, array<string, string|null>>  $rows
      * @return array{imported: int, skipped: int, errors: array<int, string>}
      */
-    private function importRows(string $type, iterable $rows, int $chunkSize): array
+    private function importRows(string $type, iterable $rows, int $chunkSize, ?Closure $progress = null): array
     {
         $batch = [];
         $imported = 0;
@@ -131,6 +132,9 @@ class CatalogImportService
             if (count($batch) >= $chunkSize) {
                 $imported += $this->flushBatch($type, $batch);
                 $batch = [];
+                if ($progress) {
+                    $progress($imported);
+                }
             }
         }
 
@@ -162,7 +166,7 @@ class CatalogImportService
 
         $lifecycle = strtolower((string) ($row['lifecycle_status'] ?? ''));
         if (! in_array($lifecycle, ['active', 'nrnd', 'eol', 'obsolete', 'hard_to_find'], true)) {
-            $lifecycle = $existing->lifecycle_status ?? 'active';
+            $lifecycle = $existing?->lifecycle_status ?? 'active';
         }
 
         $now = now();
@@ -171,16 +175,21 @@ class CatalogImportService
         $rohs = match (true) {
             in_array($rohsRaw, ['1', 'true', 'yes', 'compliant'], true) => true,
             in_array($rohsRaw, ['0', 'false', 'no', 'non-rohs'], true) => false,
-            default => $existing->rohs_compliant ?? true,
+            default => $existing?->rohs_compliant ?? true,
         };
 
         $leadWeeks = is_numeric($row['lead_time_weeks'] ?? null)
             ? (int) $row['lead_time_weeks']
-            : $existing->lead_time_weeks;
+            : $existing?->lead_time_weeks;
 
         $typicalPrice = is_numeric($row['typical_price'] ?? null)
             ? (float) $row['typical_price']
-            : $existing->typical_price;
+            : $existing?->typical_price;
+
+        $rohsStatus = ($row['rohs_status'] ?? '') ?: $existing?->rohs_status;
+
+        // upsert() skips model casts, so this has to be the stored JSON text.
+        $specsJson = ($row['specifications'] ?? '') ?: $existing?->getRawOriginal('specifications');
 
         $eolDate = ($row['eol_date'] ?? '') !== '' ? $row['eol_date'] : $existing?->eol_date?->toDateString();
 
@@ -188,18 +197,19 @@ class CatalogImportService
         return [
             'part_number' => $mpn,
             'manufacturer' => $mfr,
-            'category' => Str::limit(($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'), 250),
-            'description' => Str::limit(($row['description'] ?? '') ?: ($existing->description ?? ''), 250),
-            'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing->package_type,
+            'category' => Str::limit(($row['category'] ?? '') ?: ($existing?->category ?? 'Uncategorized'), 250),
+            'description' => Str::limit(($row['description'] ?? '') ?: ($existing?->description ?? ''), 250),
+            'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing?->package_type,
             'lifecycle_status' => $lifecycle,
             'eol_date' => $eolDate,
             'rohs_compliant' => $rohs,
+            'rohs_status' => $rohsStatus,
             'lead_time_weeks' => $leadWeeks,
             'typical_price' => $typicalPrice,
-            'datasheet_url' => ($row['datasheet_url'] ?? '') !== '' ? Str::limit($row['datasheet_url'], 500) : $existing->datasheet_url,
-            'image_url' => ($row['image_url'] ?? '') !== '' ? Str::limit($row['image_url'], 500) : $existing->image_url,
+            'datasheet_url' => $this->webUrl($row['datasheet_url'] ?? '') ?? $existing?->datasheet_url,
+            'image_url' => $this->webUrl($row['image_url'] ?? '') ?? $existing?->image_url,
             'specifications' => $specsJson,
-            'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing->sourcing_note,
+            'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing?->sourcing_note,
             'created_at' => $now,
             'updated_at' => $now,
         ];
@@ -288,6 +298,7 @@ class CatalogImportService
                         'lifecycle_status',
                         'eol_date',
                         'rohs_compliant',
+                        'rohs_status',
                         'lead_time_weeks',
                         'typical_price',
                         'datasheet_url',
@@ -322,12 +333,25 @@ class CatalogImportService
 
     private function enrichRowFromRawData(array $row): array
     {
-        $raw = trim((string) ($row['raw_data'] ?? ''));
-        if ($raw === '') {
-            return $row;
+        // The export has its own columns for these; raw_data only fills gaps.
+        $row['image_url'] = $this->webUrl($row['image_url'] ?? '')
+            ?? $this->webUrl($row['image'] ?? '') ?? '';
+        $row['datasheet_url'] = $this->webUrl($row['datasheet_url'] ?? '')
+            ?? $this->webUrl($row['datasheet'] ?? '') ?? '';
+
+        $columnSpecs = json_decode((string) ($row['specs'] ?? ''), true);
+        if (is_array($columnSpecs)) {
+            $specs = $this->extractSpecifications(['specifications' => $columnSpecs]);
+            if ($specs !== []) {
+                $row['specifications'] = json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
+            }
         }
 
-        $decoded = json_decode($raw, true);
+        $decoded = json_decode(trim((string) ($row['raw_data'] ?? '')), true);
+        // Some rows were JSON-encoded twice.
+        if (is_string($decoded)) {
+            $decoded = json_decode($decoded, true);
+        }
         if (! is_array($decoded)) {
             return $row;
         }
@@ -335,6 +359,11 @@ class CatalogImportService
         $payload = isset($decoded['Parts'][0]) && is_array($decoded['Parts'][0])
             ? $decoded['Parts'][0]
             : $decoded;
+
+        $rohs = strtolower($this->firstNonEmptyString($payload, ['ROHSStatus', 'RohsStatus']) ?? '');
+        if (str_contains($rohs, 'compliant')) {
+            $row['rohs_status'] = preg_match('/\b(not|non)\b/', $rohs) ? 'non_compliant' : 'compliant';
+        }
 
         if (($row['datasheet_url'] ?? '') === '') {
             $datasheet = $this->firstNonEmptyString($payload, [
@@ -406,6 +435,14 @@ class CatalogImportService
         }
 
         return $row;
+    }
+
+    /** Only complete http(s) links that fit the column; anything else is ignored. */
+    private function webUrl(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return preg_match('#^https?://#i', $value) && strlen($value) <= 500 ? $value : null;
     }
 
     private function firstNonEmptyString(array $source, array $keys): ?string

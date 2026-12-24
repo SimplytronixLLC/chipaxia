@@ -38,8 +38,19 @@ class Part extends Model
         'image_url',
         'sourcing_note',
         'specifications',
+        'rohs_status',
         'featured',
     ];
+
+    protected static function booted(): void
+    {
+        // An admin ticking or unticking RoHS is a real statement about the part.
+        static::saving(function (Part $part) {
+            if ($part->isDirty('rohs_compliant') && ! $part->isDirty('rohs_status')) {
+                $part->rohs_status = $part->rohs_compliant ? 'compliant' : 'non_compliant';
+            }
+        });
+    }
 
     protected function casts(): array
     {

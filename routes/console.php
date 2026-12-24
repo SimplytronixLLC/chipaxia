@@ -35,7 +35,11 @@ Artisan::command('chipaxia:import-parts {file} {--limit= : Only the first N rows
     }
 
     $summary = str_ends_with(strtolower($file), '.sql')
-        ? $importer->importSqlDump($file, (int) $this->option('limit') ?: null)
+        ? $importer->importSqlDump(
+            $file,
+            (int) $this->option('limit') ?: null,
+            progress: fn (int $done) => $done % 10000 === 0 ? $this->line("{$done} rows...") : null,
+        )
         : $importer->importCsv('parts', $file);
 
     foreach (array_slice($summary['errors'], 0, 10) as $error) {
