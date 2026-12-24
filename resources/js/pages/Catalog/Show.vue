@@ -30,6 +30,9 @@ type PartItem = {
     rohs_compliant: boolean;
     lead_time_weeks: number | null;
     typical_price: string | null;
+    datasheet_url: string | null;
+    image_url: string | null;
+    specifications?: Record<string, string>;
     sourcing_note: string | null;
     offer_count: number;
     verified_offer_count: number;
@@ -138,6 +141,17 @@ const toggleWatch = () => {
                         <Bookmark class="size-4" :class="props.part.is_saved ? 'fill-brand text-brand' : ''" />
                         {{ props.part.is_saved ? 'Watching' : 'Watch part' }}
                     </button>
+                    <a
+                        v-if="props.part.datasheet_url"
+                        :href="props.part.datasheet_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-muted"
+                    >
+                        <FileCheck2 class="size-4 text-brand" />
+                        Datasheet
+                        <ArrowUpRight class="size-3.5" />
+                    </a>
                     <Link
                         :href="rfqHref"
                         class="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2.5 text-xs font-semibold text-brand-foreground hover:brightness-95"
@@ -219,6 +233,23 @@ const toggleWatch = () => {
                 >
                     <strong class="font-semibold">Sourcing intelligence:</strong> {{ props.part.sourcing_note }}
                 </p>
+
+                <div
+                    v-if="props.part.specifications && Object.keys(props.part.specifications).length"
+                    class="mt-6"
+                >
+                    <h3 class="text-sm font-semibold text-foreground">Parametric Specifications</h3>
+                    <div class="mt-3 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+                        <div
+                            v-for="(val, key) in props.part.specifications"
+                            :key="key"
+                            class="bg-card p-3.5"
+                        >
+                            <p class="text-[11px] tracking-[0.1em] text-muted-foreground uppercase">{{ key }}</p>
+                            <p class="mt-1 text-sm font-medium text-foreground">{{ val }}</p>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- Anonymous stock offers -->
@@ -380,6 +411,22 @@ const toggleWatch = () => {
 
         <!-- Sidebar -->
         <aside class="space-y-5 lg:col-span-4">
+            <div class="overflow-hidden rounded-xl border border-border bg-card p-4">
+                <div class="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted/40">
+                    <img
+                        v-if="props.part.image_url"
+                        :src="props.part.image_url"
+                        :alt="`${props.part.part_number} product image`"
+                        class="max-h-full max-w-full object-contain p-2"
+                        loading="lazy"
+                    />
+                    <div v-else class="flex flex-col items-center gap-1.5 text-muted-foreground">
+                        <Cpu class="size-8 opacity-60" />
+                        <span class="text-xs">No package photo available</span>
+                    </div>
+                </div>
+            </div>
+
             <div class="rounded-xl border border-border bg-ink p-6 text-white">
                 <p class="text-[11px] font-semibold tracking-[0.18em] text-brand uppercase">
                     Direct Sourcing Desk

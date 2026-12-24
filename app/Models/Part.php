@@ -35,7 +35,9 @@ class Part extends Model
         'lead_time_weeks',
         'typical_price',
         'datasheet_url',
+        'image_url',
         'sourcing_note',
+        'specifications',
         'featured',
     ];
 
@@ -46,6 +48,7 @@ class Part extends Model
             'rohs_compliant' => 'boolean',
             'typical_price' => 'decimal:4',
             'featured' => 'boolean',
+            'specifications' => 'array',
         ];
     }
 

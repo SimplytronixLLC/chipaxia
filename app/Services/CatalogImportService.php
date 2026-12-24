@@ -47,7 +47,7 @@ class CatalogImportService
                 $row = array_map(fn ($v) => trim((string) $v), $row);
                 $row['lifecycle_status'] ??= $this->lifecycleFrom($row['raw_data'] ?? '');
 
-                return $row;
+                return $this->enrichRowFromRawData($row);
             });
 
         return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
@@ -197,6 +197,8 @@ class CatalogImportService
             'lead_time_weeks' => $leadWeeks,
             'typical_price' => $typicalPrice,
             'datasheet_url' => ($row['datasheet_url'] ?? '') !== '' ? Str::limit($row['datasheet_url'], 500) : $existing->datasheet_url,
+            'image_url' => ($row['image_url'] ?? '') !== '' ? Str::limit($row['image_url'], 500) : $existing->image_url,
+            'specifications' => $specsJson,
             'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing->sourcing_note,
             'created_at' => $now,
             'updated_at' => $now,
@@ -289,6 +291,8 @@ class CatalogImportService
                         'lead_time_weeks',
                         'typical_price',
                         'datasheet_url',
+                        'image_url',
+                        'specifications',
                         'sourcing_note',
                         'updated_at',
                     ]
@@ -314,5 +318,203 @@ class CatalogImportService
 
             return count($batch);
         });
+    }
+
+    private function enrichRowFromRawData(array $row): array
+    {
+        $raw = trim((string) ($row['raw_data'] ?? ''));
+        if ($raw === '') {
+            return $row;
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return $row;
+        }
+
+        $payload = isset($decoded['Parts'][0]) && is_array($decoded['Parts'][0])
+            ? $decoded['Parts'][0]
+            : $decoded;
+
+        if (($row['datasheet_url'] ?? '') === '') {
+            $datasheet = $this->firstNonEmptyString($payload, [
+                'DataSheetUrl',
+                'datasheet_url',
+                'DatasheetUrl',
+                'datasheet',
+            ]);
+            if ($datasheet !== null) {
+                $row['datasheet_url'] = $datasheet;
+            }
+        }
+
+        if (($row['package_type'] ?? '') === '') {
+            $pkg = $this->firstNonEmptyString($payload, [
+                'PackageType',
+                'package_type',
+                'Packaging',
+            ]);
+
+            if ($pkg === null && isset($payload['ProductAttributes']) && is_array($payload['ProductAttributes'])) {
+                foreach ($payload['ProductAttributes'] as $attr) {
+                    $name = strtolower((string) ($attr['AttributeName'] ?? ''));
+                    if (str_contains($name, 'package') || str_contains($name, 'case')) {
+                        $pkg = trim((string) ($attr['AttributeValue'] ?? ''));
+                        if ($pkg !== '') {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($pkg !== null && $pkg !== '') {
+                $row['package_type'] = $pkg;
+            }
+        }
+
+        if (($row['lead_time_weeks'] ?? '') === '') {
+            $weeks = $this->extractLeadTimeWeeks($payload);
+            if ($weeks !== null) {
+                $row['lead_time_weeks'] = (string) $weeks;
+            }
+        }
+
+        if (($row['typical_price'] ?? '') === '') {
+            $price = $this->extractUnitPriceFromBreaks($payload);
+            if ($price !== null) {
+                $row['typical_price'] = (string) $price;
+            }
+        }
+
+        if (($row['image_url'] ?? '') === '') {
+            $imageUrl = $this->firstNonEmptyString($payload, [
+                'ImagePath',
+                'image_url',
+                'ImageUrl',
+                'image',
+            ]);
+            if ($imageUrl !== null) {
+                $row['image_url'] = $imageUrl;
+            }
+        }
+
+        if (($row['specifications'] ?? '') === '') {
+            $specs = $this->extractSpecifications($payload);
+            if ($specs !== []) {
+                $row['specifications'] = json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
+            }
+        }
+
+        return $row;
+    }
+
+    private function firstNonEmptyString(array $source, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            $val = $source[$key] ?? null;
+            if (is_string($val)) {
+                $trimmed = trim($val);
+                if ($trimmed !== '' && strtoupper($trimmed) !== 'NULL') {
+                    return $trimmed;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function extractLeadTimeWeeks(array $payload): ?int
+    {
+        if (isset($payload['lead_time_weeks']) && is_numeric($payload['lead_time_weeks'])) {
+            return max(0, (int) $payload['lead_time_weeks']);
+        }
+
+        $rawLead = (string) ($payload['LeadTime'] ?? $payload['lead_time'] ?? '');
+        if ($rawLead !== '' && preg_match('/(\d+)\s*(week|wk|day|d)/i', $rawLead, $m)) {
+            $num = (int) $m[1];
+            return str_starts_with(strtolower($m[2]), 'w')
+                ? $num
+                : max(1, (int) ceil($num / 7));
+        }
+
+        return null;
+    }
+
+    private function extractUnitPriceFromBreaks(array $payload): ?float
+    {
+        $breaks = $payload['PriceBreaks'] ?? $payload['price_breaks'] ?? null;
+        if (! is_array($breaks) || $breaks === []) {
+            return is_numeric($payload['typical_price'] ?? null) ? (float) $payload['typical_price'] : null;
+        }
+
+        $parsed = [];
+        foreach ($breaks as $break) {
+            if (! is_array($break)) {
+                continue;
+            }
+            $qty = (int) preg_replace('/[^\d]/', '', (string) ($break['Quantity'] ?? $break['qty'] ?? 0));
+            $rawPrice = (string) ($break['Price'] ?? $break['price'] ?? $break['unit_price'] ?? '');
+            $cleanPrice = (float) preg_replace('/[^\d.]/', '', $rawPrice);
+
+            if ($cleanPrice > 0) {
+                $parsed[] = ['qty' => $qty > 0 ? $qty : PHP_INT_MAX, 'price' => $cleanPrice];
+            }
+        }
+
+        if ($parsed === []) {
+            return null;
+        }
+
+        foreach ($parsed as $tier) {
+            if ($tier['qty'] === 100) {
+                return $tier['price'];
+            }
+        }
+
+        usort($parsed, fn (array $a, array $b) => $a['qty'] <=> $b['qty']);
+
+        return $parsed[0]['price'];
+    }
+
+    /** @return array<string, string> */
+    private function extractSpecifications(array $payload): array
+    {
+        $attributes = $payload['ProductAttributes'] ?? $payload['specifications'] ?? null;
+        if (! is_array($attributes)) {
+            return [];
+        }
+
+        if (! array_is_list($attributes)) {
+            $specs = [];
+            foreach ($attributes as $key => $val) {
+                $k = trim((string) $key);
+                $v = is_scalar($val) ? trim((string) $val) : '';
+                if ($k !== '' && $v !== '') {
+                    $specs[$k] = $v;
+                }
+            }
+
+            return $specs;
+        }
+
+        $specs = [];
+        foreach ($attributes as $attr) {
+            if (! is_array($attr)) {
+                continue;
+            }
+
+            $name = trim((string) ($attr['AttributeName'] ?? $attr['name'] ?? ''));
+            $value = trim((string) ($attr['AttributeValue'] ?? $attr['value'] ?? ''));
+
+            if ($name === '' || $value === '' || strtoupper($value) === 'NULL') {
+                continue;
+            }
+
+            if (! array_key_exists($name, $specs)) {
+                $specs[$name] = Str::limit($value, 200);
+            }
+        }
+
+        return $specs;
     }
 }
