@@ -101,3 +101,12 @@ test('the daily limit covers manual runs', function () {
 test('only admins can use data collection', function () {
     $this->actingAs(User::factory()->create())->post('/admin/harvest/run')->assertForbidden();
 });
+
+test('a part listed under another spelling of the maker is not queued', function () {
+    fakeMouser();
+    Part::create(['part_number' => 'TPS1', 'manufacturer' => 'Texas Instruments Inc.', 'category' => 'Test', 'description' => '']);
+
+    $this->artisan('chipaxia:harvest', ['--calls' => 1])->assertSuccessful();
+
+    expect(PartCandidate::count())->toBe(0);
+});

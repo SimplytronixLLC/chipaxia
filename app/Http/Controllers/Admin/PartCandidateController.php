@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Services\CatalogImportService;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,8 @@ class PartCandidateController extends Controller
                     $raw = json_decode($candidate->raw_data, true) ?: [];
 
                     return [
+                        // Another maker, or a brand since bought, may use the same number.
+                        'also_listed_under' => Part::where('part_number', $candidate->part_number)->pluck('manufacturer'),
                         ...$candidate->only(['id', 'source', 'manufacturer', 'part_number', 'category', 'description']),
                         'image_url' => $raw['ImagePath'] ?? null,
                         'datasheet_url' => $raw['DataSheetUrl'] ?? null,

@@ -15,6 +15,7 @@ const props = defineProps<{
             datasheet_url: string | null;
             source_url: string | null;
             specs: string[];
+            also_listed_under: string[];
         }>;
         total: number;
         links: Array<{ url: string | null; label: string; active: boolean }>;
@@ -27,7 +28,10 @@ const decide = (ids: number[], status: 'approved' | 'rejected') =>
 const approvePage = () => {
     const ids = props.candidates.data.map((row) => row.id);
 
-    if (window.confirm(`Publish all ${ids.length} parts on this page?`)) {
+    const flagged = props.candidates.data.filter((row) => row.also_listed_under.length).length;
+    const warning = flagged ? ` ${flagged} may be duplicates.` : '';
+
+    if (window.confirm(`Publish all ${ids.length} parts on this page?${warning}`)) {
         decide(ids, 'approved');
     }
 };
@@ -66,6 +70,9 @@ const approvePage = () => {
                                 <div>
                                     <p class="font-mono font-semibold text-slate-950">{{ row.part_number }}</p>
                                     <p class="text-xs text-slate-500">{{ row.manufacturer }}</p>
+                                    <p v-if="row.also_listed_under.length" class="mt-1 text-xs font-semibold text-amber-700">
+                                        Number already listed under {{ row.also_listed_under.join(', ') }}
+                                    </p>
                                 </div>
                             </div>
                         </td>

@@ -146,6 +146,15 @@ class PartHarvester
         return $response->json('SearchResults') ?? [];
     }
 
+    /** "Microchip", "Microchip Technology" and "Microchip Technology / Atmel" are one maker. */
+    private static function makerKey(string $name): string
+    {
+        $name = Str::lower(Str::before($name, '/'));
+        $name = preg_replace('/\b(technology|technologies|semiconductors?|inc|incorporated|corp|corporation|ltd)\b/', '', $name);
+
+        return preg_replace('/[^a-z0-9]/', '', $name);
+    }
+
     /** @return string|null The part number, if it was newly queued. */
     private function queue(array $part, ?string $category): ?string
     {
@@ -160,7 +169,12 @@ class PartHarvester
             return null;
         }
 
-        if (Part::where('manufacturer', $manufacturer)->where('part_number', $mpn)->exists()) {
+        // Already listed, or already queued, under any spelling of the maker's name.
+        $maker = self::makerKey($manufacturer);
+        $known = Part::where('part_number', $mpn)->pluck('manufacturer')
+            ->concat(PartCandidate::where('part_number', $mpn)->pluck('manufacturer'));
+
+        if ($known->contains(fn (string $name) => self::makerKey($name) === $maker)) {
             return null;
         }
 
