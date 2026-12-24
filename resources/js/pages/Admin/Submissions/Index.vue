@@ -19,7 +19,11 @@ defineProps<{
 }>();
 
 const decide = (id: number, status: 'approved' | 'rejected') =>
-    router.patch(`/admin/submissions/${id}`, { status }, { preserveScroll: true });
+    router.patch(
+        `/admin/submissions/${id}`,
+        { status },
+        { preserveScroll: true },
+    );
 </script>
 
 <template>
@@ -27,9 +31,13 @@ const decide = (id: number, status: 'approved' | 'rejected') =>
     <AdminLayout>
         <template #title>Stock Submissions</template>
 
-        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div
+            class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+        >
             <table class="w-full text-left text-sm">
-                <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase">
+                <thead
+                    class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase"
+                >
                     <tr>
                         <th class="px-5 py-3">Part</th>
                         <th class="px-5 py-3">From</th>
@@ -42,28 +50,70 @@ const decide = (id: number, status: 'approved' | 'rejected') =>
                 <tbody class="divide-y divide-slate-200">
                     <tr v-for="row in submissions.data" :key="row.id">
                         <td class="px-5 py-3">
-                            <p class="font-mono font-semibold text-slate-950">{{ row.part_number }}</p>
-                            <p class="text-xs text-slate-500">{{ row.manufacturer }}</p>
+                            <p class="font-mono font-semibold text-slate-950">
+                                {{ row.part_number }}
+                            </p>
+                            <p class="text-xs text-slate-500">
+                                {{ row.manufacturer }}
+                            </p>
                         </td>
                         <td class="px-5 py-3 text-xs text-slate-700">
                             <p class="font-semibold">{{ row.user.company }}</p>
                             <p>{{ row.user.email }}</p>
                         </td>
-                        <td class="px-5 py-3 text-right tabular-nums">{{ formatNumber(row.quantity) }}</td>
-                        <td class="px-5 py-3 text-right tabular-nums">{{ formatMoney(row.unit_price) }}</td>
-                        <td class="px-5 py-3 text-xs text-slate-700">{{ row.date_code ?? '—' }}</td>
+                        <td class="px-5 py-3 text-right tabular-nums">
+                            {{ formatNumber(row.quantity) }}
+                        </td>
+                        <td class="px-5 py-3 text-right tabular-nums">
+                            {{ formatMoney(row.unit_price) }}
+                        </td>
+                        <td class="px-5 py-3 text-xs text-slate-700">
+                            {{ row.date_code ?? '—' }}
+                        </td>
                         <td class="px-5 py-3 text-right whitespace-nowrap">
-                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline" @click="decide(row.id, 'approved')">List it</button>
-                            <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide(row.id, 'rejected')">Reject</button>
+                            <button
+                                type="button"
+                                class="mr-3 text-xs font-semibold text-emerald-700 hover:underline"
+                                @click="decide(row.id, 'approved')"
+                            >
+                                List it
+                            </button>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-red-600 hover:underline"
+                                @click="decide(row.id, 'rejected')"
+                            >
+                                Reject
+                            </button>
                         </td>
                     </tr>
                     <tr v-if="!submissions.data.length">
-                        <td colspan="6" class="px-5 py-10 text-center text-xs text-slate-500">Nothing waiting for review.</td>
+                        <td
+                            colspan="6"
+                            class="px-5 py-10 text-center text-xs text-slate-500"
+                        >
+                            Nothing waiting for review.
+                        </td>
                     </tr>
                 </tbody>
             </table>
-            <div v-if="submissions.links.length > 3" class="flex flex-wrap justify-end gap-1 border-t border-slate-200 bg-slate-50 px-5 py-3">
-                <Link v-for="link in submissions.links" :key="link.label" :href="link.url ?? ''" v-html="link.label" class="rounded px-2.5 py-1 text-xs font-medium" :class="[link.active ? 'bg-[#0b1220] text-amber-400' : 'text-slate-700 hover:bg-slate-200', !link.url ? 'pointer-events-none opacity-40' : '']" />
+            <div
+                v-if="submissions.links.length > 3"
+                class="flex flex-wrap justify-end gap-1 border-t border-slate-200 bg-slate-50 px-5 py-3"
+            >
+                <Link
+                    v-for="link in submissions.links"
+                    :key="link.label"
+                    :href="link.url ?? ''"
+                    v-html="link.label"
+                    class="rounded px-2.5 py-1 text-xs font-medium"
+                    :class="[
+                        link.active
+                            ? 'bg-[#0b1220] text-amber-400'
+                            : 'text-slate-700 hover:bg-slate-200',
+                        !link.url ? 'pointer-events-none opacity-40' : '',
+                    ]"
+                />
             </div>
         </div>
     </AdminLayout>

@@ -9,7 +9,8 @@ export const lifecycleLabels: Record<string, string> = {
 export const lifecycleStyles: Record<string, string> = {
     eol: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
     obsolete: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-    hard_to_find: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    hard_to_find:
+        'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
     nrnd: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
     active: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 };
@@ -24,10 +25,13 @@ export const requestStatusLabels: Record<string, string> = {
 
 export const requestStatusStyles: Record<string, string> = {
     open: 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300',
-    sourcing: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+    sourcing:
+        'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
     quoted: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
-    fulfilled: 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-300',
-    cancelled: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+    fulfilled:
+        'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-300',
+    cancelled:
+        'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
 };
 
 export const compatibilityLabels: Record<string, string> = {
@@ -100,7 +104,11 @@ export function formatDate(value?: string | null): string {
     const date = new Date(`${value}T00:00:00`);
     return Number.isNaN(date.getTime())
         ? value
-        : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+        : new Intl.DateTimeFormat('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+          }).format(date);
 }
 
 export function replacementLabel(value?: string | null): string {

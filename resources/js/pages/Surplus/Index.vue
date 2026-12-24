@@ -42,7 +42,12 @@ const props = defineProps<{
     offers: OfferItem[];
     source_types: string[];
     regions: string[];
-    filters: { q: string; source_type: string; verification: string; region: string };
+    filters: {
+        q: string;
+        source_type: string;
+        verification: string;
+        region: string;
+    };
     stats: { lots: number; units: number; anonymous_suppliers: number };
 }>();
 
@@ -53,10 +58,16 @@ const form = reactive({
     region: props.filters.region,
 });
 
-const apply = () => router.get('/surplus', form, { preserveState: true, preserveScroll: true });
+const apply = () =>
+    router.get('/surplus', form, { preserveState: true, preserveScroll: true });
 
 const reset = () => {
-    Object.assign(form, { q: '', source_type: '', verification: '', region: '' });
+    Object.assign(form, {
+        q: '',
+        source_type: '',
+        verification: '',
+        region: '',
+    });
     apply();
 };
 </script>
@@ -66,33 +77,58 @@ const reset = () => {
 
     <div class="min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Forced dark hero so light/dark layout wrappers cannot wash out text -->
-        <section class="relative overflow-hidden border-b border-slate-800 bg-[#0b1220] text-white">
-            <div class="circuit-grid absolute inset-0 opacity-20" />
+        <section
+            class="relative overflow-hidden border-b border-slate-800 bg-[#0b1220] text-white"
+        >
+            <div class="absolute inset-0 circuit-grid opacity-20" />
             <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6">
-                <p class="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-amber-400 uppercase">
+                <p
+                    class="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-amber-400 uppercase"
+                >
                     <LockKeyhole class="size-4" />
                     Confidential Excess Recovery
                 </p>
-                <h1 class="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
-                    Anonymous OEM excess, surfaced without the supply-chain noise.
+                <h1
+                    class="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl"
+                >
+                    Anonymous OEM excess, surfaced without the supply-chain
+                    noise.
                 </h1>
-                <p class="mt-4 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                    Every lot is offered under an anonymized supplier code. Buyers evaluate
-                    date codes, certifications, and pricing first; supplier identity is disclosed only
-                    under mutual NDA or at purchase order. Chipaxia never takes title to inventory.
+                <p
+                    class="mt-4 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base"
+                >
+                    Every lot is offered under an anonymized supplier code.
+                    Buyers evaluate date codes, certifications, and pricing
+                    first; supplier identity is disclosed only under mutual NDA
+                    or at purchase order. Chipaxia never takes title to
+                    inventory.
                 </p>
                 <div class="mt-8 flex flex-wrap gap-8 text-sm">
                     <div>
-                        <p class="text-2xl font-semibold tabular-nums text-amber-400">{{ props.stats.lots }}</p>
+                        <p
+                            class="text-2xl font-semibold text-amber-400 tabular-nums"
+                        >
+                            {{ props.stats.lots }}
+                        </p>
                         <p class="text-xs text-slate-400">active lots</p>
                     </div>
                     <div>
-                        <p class="text-2xl font-semibold tabular-nums text-white">{{ formatNumber(props.stats.units) }}</p>
+                        <p
+                            class="text-2xl font-semibold text-white tabular-nums"
+                        >
+                            {{ formatNumber(props.stats.units) }}
+                        </p>
                         <p class="text-xs text-slate-400">available units</p>
                     </div>
                     <div>
-                        <p class="text-2xl font-semibold tabular-nums text-white">{{ props.stats.anonymous_suppliers }}</p>
-                        <p class="text-xs text-slate-400">anonymized supplier codes</p>
+                        <p
+                            class="text-2xl font-semibold text-white tabular-nums"
+                        >
+                            {{ props.stats.anonymous_suppliers }}
+                        </p>
+                        <p class="text-xs text-slate-400">
+                            anonymized supplier codes
+                        </p>
                     </div>
                 </div>
             </div>
@@ -105,7 +141,9 @@ const reset = () => {
             >
                 <div class="grid gap-3 md:grid-cols-12">
                     <div class="relative md:col-span-4">
-                        <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                        />
                         <input
                             v-model="form.q"
                             type="text"
@@ -118,7 +156,11 @@ const reset = () => {
                         class="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none md:col-span-3"
                     >
                         <option value="">All source types</option>
-                        <option v-for="type in props.source_types" :key="type" :value="type">
+                        <option
+                            v-for="type in props.source_types"
+                            :key="type"
+                            :value="type"
+                        >
                             {{ type.replaceAll('_', ' ').toUpperCase() }}
                         </option>
                     </select>
@@ -135,7 +177,11 @@ const reset = () => {
                         class="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none md:col-span-3"
                     >
                         <option value="">All regions</option>
-                        <option v-for="region in props.regions" :key="region" :value="region">
+                        <option
+                            v-for="region in props.regions"
+                            :key="region"
+                            :value="region"
+                        >
                             {{ region }}
                         </option>
                     </select>
@@ -159,11 +205,16 @@ const reset = () => {
 
             <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
                 <p class="text-sm text-slate-600">
-                    <strong class="font-semibold text-slate-950">{{ props.offers.length }}</strong>
+                    <strong class="font-semibold text-slate-950">{{
+                        props.offers.length
+                    }}</strong>
                     {{ props.offers.length === 1 ? 'lot' : 'lots' }} available
                 </p>
-                <span class="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                    <ShieldCheck class="size-4 text-amber-600" /> COC · Date code · X-Ray · Decap
+                <span
+                    class="inline-flex items-center gap-1.5 text-xs text-slate-600"
+                >
+                    <ShieldCheck class="size-4 text-amber-600" /> COC · Date
+                    code · X-Ray · Decap
                 </span>
             </div>
 
@@ -182,11 +233,17 @@ const reset = () => {
                             >
                                 {{ offer.part.part_number }}
                             </Link>
-                            <p v-else class="font-mono text-base font-semibold text-slate-950">
+                            <p
+                                v-else
+                                class="font-mono text-base font-semibold text-slate-950"
+                            >
                                 {{ offer.lot_code }}
                             </p>
                             <p class="mt-0.5 truncate text-xs text-slate-600">
-                                {{ offer.part?.manufacturer ?? 'Manufacturer TBD' }}
+                                {{
+                                    offer.part?.manufacturer ??
+                                    'Manufacturer TBD'
+                                }}
                             </p>
                         </div>
                         <StatusPill
@@ -205,43 +262,74 @@ const reset = () => {
                         />
                     </div>
 
-                    <div class="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-center">
+                    <div
+                        class="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-center"
+                    >
                         <div>
-                            <p class="text-[10px] font-medium tracking-wider text-slate-500 uppercase">Qty</p>
-                            <p class="mt-0.5 text-sm font-semibold tabular-nums text-slate-950">
+                            <p
+                                class="text-[10px] font-medium tracking-wider text-slate-500 uppercase"
+                            >
+                                Qty
+                            </p>
+                            <p
+                                class="mt-0.5 text-sm font-semibold text-slate-950 tabular-nums"
+                            >
                                 {{ formatNumber(offer.quantity) }}
                             </p>
                         </div>
                         <div>
-                            <p class="text-[10px] font-medium tracking-wider text-slate-500 uppercase">Date Code</p>
-                            <p class="mt-0.5 font-mono text-sm font-semibold text-slate-950">
+                            <p
+                                class="text-[10px] font-medium tracking-wider text-slate-500 uppercase"
+                            >
+                                Date Code
+                            </p>
+                            <p
+                                class="mt-0.5 font-mono text-sm font-semibold text-slate-950"
+                            >
                                 {{ offer.date_code ?? '—' }}
                             </p>
                         </div>
                         <div>
-                            <p class="text-[10px] font-medium tracking-wider text-slate-500 uppercase">Unit Price</p>
-                            <p class="mt-0.5 text-sm font-semibold tabular-nums text-amber-700">
+                            <p
+                                class="text-[10px] font-medium tracking-wider text-slate-500 uppercase"
+                            >
+                                Unit Price
+                            </p>
+                            <p
+                                class="mt-0.5 text-sm font-semibold text-amber-700 tabular-nums"
+                            >
                                 {{ formatMoney(offer.unit_price) }}
                             </p>
                         </div>
                     </div>
 
-                    <div v-if="offer.certifications.length" class="mt-4 flex flex-wrap gap-1.5">
+                    <div
+                        v-if="offer.certifications.length"
+                        class="mt-4 flex flex-wrap gap-1.5"
+                    >
                         <span
                             v-for="cert in offer.certifications"
                             :key="cert"
                             class="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700"
                         >
-                            <FileCheck2 class="size-3 text-emerald-700" /> {{ cert }}
+                            <FileCheck2 class="size-3 text-emerald-700" />
+                            {{ cert }}
                         </span>
                     </div>
 
                     <div class="mt-auto border-t border-slate-200 pt-4">
-                        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                            <span class="font-mono">{{ offer.lot_code }} · {{ offer.supplier_code }}</span>
+                        <div
+                            class="flex items-center justify-between gap-2 text-[11px] text-slate-500"
+                        >
+                            <span class="font-mono"
+                                >{{ offer.lot_code }} ·
+                                {{ offer.supplier_code }}</span
+                            >
                             <span>{{ offer.region ?? 'Global' }}</span>
                         </div>
-                        <div class="mt-3 flex items-center justify-between gap-2">
+                        <div
+                            class="mt-3 flex items-center justify-between gap-2"
+                        >
                             <Link
                                 :href="`/surplus/${offer.id}`"
                                 class="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 transition hover:text-amber-600"
@@ -265,9 +353,12 @@ const reset = () => {
                 class="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-900"
             >
                 <Boxes class="mx-auto size-10 text-slate-400" />
-                <h3 class="mt-4 text-base font-semibold text-slate-950">No lots match those filters</h3>
+                <h3 class="mt-4 text-base font-semibold text-slate-950">
+                    No lots match those filters
+                </h3>
                 <p class="mt-1 text-sm text-slate-600">
-                    Submit a sourcing request to activate a confidential search across our network.
+                    Submit a sourcing request to activate a confidential search
+                    across our network.
                 </p>
                 <Link
                     href="/rfq"

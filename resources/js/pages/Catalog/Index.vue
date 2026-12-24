@@ -73,8 +73,15 @@ const reset = () => {
     apply();
 };
 
-const activeFilterCount = computed(() =>
-    [form.q, form.status, form.category, form.in_stock, form.has_replacement].filter(Boolean).length,
+const activeFilterCount = computed(
+    () =>
+        [
+            form.q,
+            form.status,
+            form.category,
+            form.in_stock,
+            form.has_replacement,
+        ].filter(Boolean).length,
 );
 
 const watch = (part: PartItem) => {
@@ -87,20 +94,43 @@ const watch = (part: PartItem) => {
 
     <div class="border-b border-border bg-panel/60">
         <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-            <p class="text-xs font-semibold tracking-[0.18em] text-brand uppercase">
+            <p
+                class="text-xs font-semibold tracking-[0.18em] text-brand uppercase"
+            >
                 Verified EOL &amp; Obsolete Supply
             </p>
-            <h1 class="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            <h1
+                class="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
+            >
                 Sourcing Catalog
             </h1>
-            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Search by manufacturer part number, lifecycle status, or category. Lots are listed under
-                anonymized supplier codes, each showing its own verification status.
+            <p
+                class="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base"
+            >
+                Search by manufacturer part number, lifecycle status, or
+                category. Lots are listed under anonymized supplier codes, each
+                showing its own verification status.
             </p>
-            <div class="mt-6 flex flex-wrap gap-6 text-xs text-muted-foreground">
-                <span class="flex items-center gap-1.5"><ShieldCheck class="size-4 text-brand" /> {{ props.parts.length }} tracked parts</span>
-                <span class="flex items-center gap-1.5"><PackageSearch class="size-4 text-brand" /> {{ props.parts.filter((p) => p.offer_count > 0).length }} with listed lots</span>
-                <span class="flex items-center gap-1.5"><GitCompareArrows class="size-4 text-brand" /> {{ props.parts.filter((p) => p.replacement_count > 0).length }} with drop-in options</span>
+            <div
+                class="mt-6 flex flex-wrap gap-6 text-xs text-muted-foreground"
+            >
+                <span class="flex items-center gap-1.5"
+                    ><ShieldCheck class="size-4 text-brand" />
+                    {{ props.parts.length }} tracked parts</span
+                >
+                <span class="flex items-center gap-1.5"
+                    ><PackageSearch class="size-4 text-brand" />
+                    {{ props.parts.filter((p) => p.offer_count > 0).length }}
+                    with listed lots</span
+                >
+                <span class="flex items-center gap-1.5"
+                    ><GitCompareArrows class="size-4 text-brand" />
+                    {{
+                        props.parts.filter((p) => p.replacement_count > 0)
+                            .length
+                    }}
+                    with drop-in options</span
+                >
             </div>
         </div>
     </div>
@@ -111,17 +141,24 @@ const watch = (part: PartItem) => {
             class="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5"
             @submit.prevent="apply"
         >
-            <div class="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+            <div
+                class="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase"
+            >
                 <Filter class="size-3.5 text-brand" />
                 Filter requirements
-                <span v-if="activeFilterCount" class="rounded bg-brand/15 px-1.5 py-0.5 text-brand">
+                <span
+                    v-if="activeFilterCount"
+                    class="rounded bg-brand/15 px-1.5 py-0.5 text-brand"
+                >
                     {{ activeFilterCount }} active
                 </span>
             </div>
 
             <div class="mt-4 grid gap-3 md:grid-cols-12">
                 <div class="relative md:col-span-4">
-                    <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
                     <input
                         v-model="form.q"
                         type="text"
@@ -134,7 +171,11 @@ const watch = (part: PartItem) => {
                     class="rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand focus:outline-none md:col-span-2"
                 >
                     <option value="">All lifecycles</option>
-                    <option v-for="status in props.statuses" :key="status" :value="status">
+                    <option
+                        v-for="status in props.statuses"
+                        :key="status"
+                        :value="status"
+                    >
                         {{ status.replaceAll('_', ' ').toUpperCase() }}
                     </option>
                 </select>
@@ -143,7 +184,11 @@ const watch = (part: PartItem) => {
                     class="rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand focus:outline-none md:col-span-3"
                 >
                     <option value="">All categories</option>
-                    <option v-for="category in props.categories" :key="category" :value="category">
+                    <option
+                        v-for="category in props.categories"
+                        :key="category"
+                        :value="category"
+                    >
                         {{ category }}
                     </option>
                 </select>
@@ -160,12 +205,24 @@ const watch = (part: PartItem) => {
 
             <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
                 <div class="flex flex-wrap gap-5 text-sm">
-                    <label class="inline-flex cursor-pointer items-center gap-2">
-                        <input v-model="form.in_stock" type="checkbox" class="size-4 accent-amber-500" />
+                    <label
+                        class="inline-flex cursor-pointer items-center gap-2"
+                    >
+                        <input
+                            v-model="form.in_stock"
+                            type="checkbox"
+                            class="size-4 accent-amber-500"
+                        />
                         <span>Listed stock available</span>
                     </label>
-                    <label class="inline-flex cursor-pointer items-center gap-2">
-                        <input v-model="form.has_replacement" type="checkbox" class="size-4 accent-amber-500" />
+                    <label
+                        class="inline-flex cursor-pointer items-center gap-2"
+                    >
+                        <input
+                            v-model="form.has_replacement"
+                            type="checkbox"
+                            class="size-4 accent-amber-500"
+                        />
                         <span>Has drop-in replacement</span>
                     </label>
                 </div>
@@ -191,21 +248,32 @@ const watch = (part: PartItem) => {
         <!-- Results -->
         <div class="mt-6 flex items-center justify-between">
             <p class="text-sm text-muted-foreground">
-                <strong class="font-semibold text-foreground">{{ props.parts.length }}</strong>
+                <strong class="font-semibold text-foreground">{{
+                    props.parts.length
+                }}</strong>
                 {{ props.parts.length === 1 ? 'part' : 'parts' }} matched
             </p>
-            <Link href="/rfq" class="text-xs font-semibold text-foreground hover:text-brand">
+            <Link
+                href="/rfq"
+                class="text-xs font-semibold text-foreground hover:text-brand"
+            >
                 Can't find your MPN? Submit an RFQ →
             </Link>
         </div>
 
-        <div class="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div
+            class="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+        >
             <div v-if="props.parts.length === 0" class="p-12 text-center">
-                <PackageSearch class="mx-auto size-10 text-muted-foreground/50" />
-                <h3 class="mt-4 text-base font-semibold">No parts match those filters</h3>
+                <PackageSearch
+                    class="mx-auto size-10 text-muted-foreground/50"
+                />
+                <h3 class="mt-4 text-base font-semibold">
+                    No parts match those filters
+                </h3>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    Our brokerage desk sources on demand — submit your requirement and we will
-                    find verified supply.
+                    Our brokerage desk sources on demand — submit your
+                    requirement and we will find verified supply.
                 </p>
                 <Link
                     href="/rfq"
@@ -218,12 +286,16 @@ const watch = (part: PartItem) => {
 
             <div v-else class="overflow-x-auto">
                 <table class="w-full min-w-[980px] text-left text-sm">
-                    <thead class="border-b border-border bg-muted/60 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    <thead
+                        class="border-b border-border bg-muted/60 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
+                    >
                         <tr>
                             <th class="px-5 py-3.5">Part Number</th>
                             <th class="px-4 py-3.5">Manufacturer / Category</th>
                             <th class="px-4 py-3.5">Lifecycle</th>
-                            <th class="px-4 py-3.5 text-right">Verified Lots</th>
+                            <th class="px-4 py-3.5 text-right">
+                                Verified Lots
+                            </th>
                             <th class="px-4 py-3.5 text-right">Available</th>
                             <th class="px-4 py-3.5 text-right">From</th>
                             <th class="px-4 py-3.5">Drop-In</th>
@@ -243,30 +315,60 @@ const watch = (part: PartItem) => {
                                 >
                                     {{ part.part_number }}
                                 </Link>
-                                <p class="mt-0.5 max-w-[270px] truncate text-xs text-muted-foreground">
+                                <p
+                                    class="mt-0.5 max-w-[270px] truncate text-xs text-muted-foreground"
+                                >
                                     {{ part.description }}
                                 </p>
                             </td>
                             <td class="px-4 py-4">
-                                <p class="text-xs font-medium text-foreground">{{ part.manufacturer }}</p>
-                                <p class="mt-0.5 text-[11px] text-muted-foreground">{{ part.category }}</p>
+                                <p class="text-xs font-medium text-foreground">
+                                    {{ part.manufacturer }}
+                                </p>
+                                <p
+                                    class="mt-0.5 text-[11px] text-muted-foreground"
+                                >
+                                    {{ part.category }}
+                                </p>
                             </td>
                             <td class="px-4 py-4">
-                                <StatusPill kind="lifecycle" :value="part.lifecycle_status" />
-                                <p v-if="part.eol_date" class="mt-1 text-[10px] text-muted-foreground">
+                                <StatusPill
+                                    kind="lifecycle"
+                                    :value="part.lifecycle_status"
+                                />
+                                <p
+                                    v-if="part.eol_date"
+                                    class="mt-1 text-[10px] text-muted-foreground"
+                                >
                                     EOL {{ part.eol_date }}
                                 </p>
                             </td>
                             <td class="px-4 py-4 text-right tabular-nums">
-                                <span class="font-medium">{{ part.verified_offer_count }}</span>
-                                <span v-if="part.offer_count > part.verified_offer_count" class="text-xs text-muted-foreground">
+                                <span class="font-medium">{{
+                                    part.verified_offer_count
+                                }}</span>
+                                <span
+                                    v-if="
+                                        part.offer_count >
+                                        part.verified_offer_count
+                                    "
+                                    class="text-xs text-muted-foreground"
+                                >
                                     / {{ part.offer_count }}
                                 </span>
                             </td>
-                            <td class="px-4 py-4 text-right font-medium tabular-nums">
-                                {{ part.total_stock ? formatNumber(part.total_stock) : '—' }}
+                            <td
+                                class="px-4 py-4 text-right font-medium tabular-nums"
+                            >
+                                {{
+                                    part.total_stock
+                                        ? formatNumber(part.total_stock)
+                                        : '—'
+                                }}
                             </td>
-                            <td class="px-4 py-4 text-right font-semibold tabular-nums">
+                            <td
+                                class="px-4 py-4 text-right font-semibold tabular-nums"
+                            >
                                 {{ formatMoney(part.best_price) }}
                             </td>
                             <td class="px-4 py-4">
@@ -278,19 +380,38 @@ const watch = (part: PartItem) => {
                                     <GitCompareArrows class="size-3.5" />
                                     {{ part.top_replacement }}
                                 </Link>
-                                <span v-else class="text-xs text-muted-foreground">—</span>
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >—</span
+                                >
                             </td>
                             <td class="px-5 py-4 text-right">
                                 <div class="inline-flex items-center gap-2">
                                     <button
                                         v-if="user"
                                         type="button"
-                                        :title="part.is_saved ? 'Remove from watchlist' : 'Add to watchlist'"
+                                        :title="
+                                            part.is_saved
+                                                ? 'Remove from watchlist'
+                                                : 'Add to watchlist'
+                                        "
                                         class="rounded p-1.5 transition hover:bg-muted"
-                                        :class="part.is_saved ? 'text-brand' : 'text-muted-foreground'"
+                                        :class="
+                                            part.is_saved
+                                                ? 'text-brand'
+                                                : 'text-muted-foreground'
+                                        "
                                         @click="watch(part)"
                                     >
-                                        <Bookmark class="size-4" :fill="part.is_saved ? 'currentColor' : 'none'" />
+                                        <Bookmark
+                                            class="size-4"
+                                            :fill="
+                                                part.is_saved
+                                                    ? 'currentColor'
+                                                    : 'none'
+                                            "
+                                        />
                                     </button>
                                     <Link
                                         :href="`/catalog/${part.id}`"

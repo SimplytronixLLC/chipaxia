@@ -68,7 +68,10 @@ const mainNavItems = computed<NavItem[]>(() => {
         ['stockist', 'distributor'].includes(String(user.account_type));
 
     return canUpload
-        ? [...baseNavItems, { title: 'My Stock', href: '/my-stock', icon: Upload }]
+        ? [
+              ...baseNavItems,
+              { title: 'My Stock', href: '/my-stock', icon: Upload },
+          ]
         : baseNavItems;
 });
 
