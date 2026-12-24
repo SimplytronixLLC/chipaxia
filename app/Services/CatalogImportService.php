@@ -47,7 +47,7 @@ class CatalogImportService
                 $row = array_map(fn ($v) => trim((string) $v), $row);
                 $row['lifecycle_status'] ??= $this->lifecycleFrom($row['raw_data'] ?? '');
 
-                return $this->enrichRowFromRawData($row);
+                return $row;
             });
 
         return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize);
@@ -147,6 +147,8 @@ class CatalogImportService
 
     private function mapPartRow(array $row): array
     {
+        $row = $this->enrichRowFromRawData($row);
+
         // product_key is the part number column in the Simplytronix export.
         $mpn = strtoupper((string) ($row['part_number'] ?? $row['mpn'] ?? $row['product_key'] ?? ''));
         $mfr = trim((string) ($row['manufacturer'] ?? $row['mfr'] ?? ''));
@@ -184,22 +186,30 @@ class CatalogImportService
 
         $eolDate = ($row['eol_date'] ?? '') !== '' ? $row['eol_date'] : $existing?->eol_date?->toDateString();
 
+        // Stored as JSON text because upsert() skips the model's array cast.
+        $specs = ($row['specifications'] ?? '') !== ''
+            ? json_decode($row['specifications'], true)
+            : $existing?->specifications;
+        $specsJson = $specs
+            ? (json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: null)
+            : null;
+
         // Blank CSV/dump cells keep what is already stored.
         return [
             'part_number' => $mpn,
             'manufacturer' => $mfr,
             'category' => Str::limit(($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'), 250),
             'description' => Str::limit(($row['description'] ?? '') ?: ($existing->description ?? ''), 250),
-            'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing->package_type,
+            'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing?->package_type,
             'lifecycle_status' => $lifecycle,
             'eol_date' => $eolDate,
             'rohs_compliant' => $rohs,
             'lead_time_weeks' => $leadWeeks,
             'typical_price' => $typicalPrice,
-            'datasheet_url' => ($row['datasheet_url'] ?? '') !== '' ? Str::limit($row['datasheet_url'], 500) : $existing->datasheet_url,
-            'image_url' => ($row['image_url'] ?? '') !== '' ? Str::limit($row['image_url'], 500) : $existing->image_url,
+            'datasheet_url' => ($row['datasheet_url'] ?? '') !== '' ? Str::limit($row['datasheet_url'], 500) : $existing?->datasheet_url,
+            'image_url' => ($row['image_url'] ?? '') !== '' ? Str::limit($row['image_url'], 500) : $existing?->image_url,
             'specifications' => $specsJson,
-            'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing->sourcing_note,
+            'sourcing_note' => ($row['sourcing_note'] ?? '') !== '' ? $row['sourcing_note'] : $existing?->sourcing_note,
             'created_at' => $now,
             'updated_at' => $now,
         ];
