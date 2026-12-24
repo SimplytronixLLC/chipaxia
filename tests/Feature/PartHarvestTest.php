@@ -14,7 +14,10 @@ function fakeMouser(): void
     config(['harvest.mouser_key' => 'test-key']);
     HarvestSearch::query()->delete();
     HarvestSearch::create(['keyword' => 'TPS', 'manufacturer' => 'Texas Instruments']);
-    Http::fake(['api.mouser.com/*' => Http::response([
+    Http::fake(['api.mouser.com/api/v2/search/manufacturerlist*' => Http::response([
+        'Errors' => [],
+        'MouserManufacturerList' => ['ManufacturerList' => [['ManufacturerName' => 'Texas Instruments']]],
+    ]), 'api.mouser.com/*' => Http::response([
         'Errors' => [],
         'SearchResults' => ['NumberOfResult' => 1, 'Parts' => [[
             'ManufacturerPartNumber' => 'tps1',
@@ -95,7 +98,8 @@ test('the daily limit covers manual runs', function () {
     $this->actingAs($admin)->post('/admin/harvest/run')->assertSessionHasNoErrors();
     $this->actingAs($admin)->post('/admin/harvest/run')->assertSessionHasErrors('harvest');
 
-    Http::assertSentCount(1);
+    // The manufacturer list, then one search.
+    Http::assertSentCount(2);
 });
 
 test('only admins can use data collection', function () {
@@ -109,4 +113,13 @@ test('a part listed under another spelling of the maker is not queued', function
     $this->artisan('chipaxia:harvest', ['--calls' => 1])->assertSuccessful();
 
     expect(PartCandidate::count())->toBe(0);
+});
+
+test('a maker name is matched to the spelling Mouser uses', function () {
+    fakeMouser();
+    HarvestSearch::query()->update(['manufacturer' => 'Texas Instruments Inc']);
+
+    $this->artisan('chipaxia:harvest', ['--calls' => 1])->assertSuccessful();
+
+    Http::assertSent(fn ($request) => ($request['SearchByKeywordMfrNameRequest']['manufacturerName'] ?? null) === 'Texas Instruments');
 });
