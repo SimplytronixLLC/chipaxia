@@ -114,7 +114,7 @@ const remove = (search: Search) => {
 
             <form class="flex flex-wrap items-start gap-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" @submit.prevent="add">
                 <input v-model="form.keyword" placeholder="Part number or description" class="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                <input v-model="form.manufacturer" placeholder="Manufacturer (optional)" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+                <input v-model="form.manufacturer" placeholder="Only this maker (optional)" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
                 <input v-model="form.category" placeholder="Category (optional)" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
                 <button type="submit" class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950" :disabled="form.processing">Add search</button>
                 <p v-if="form.errors.keyword" class="w-full text-xs text-red-600">{{ form.errors.keyword }}</p>

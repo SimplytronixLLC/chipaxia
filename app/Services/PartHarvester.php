@@ -80,7 +80,7 @@ class PartHarvester
                 $found = $results['Parts'] ?? [];
 
                 foreach ($found as $part) {
-                    if ($mpn = $this->queue($part, $search->category)) {
+                    if ($mpn = $this->queue($part, $search)) {
                         $queued[] = $mpn;
                     }
                 }
@@ -115,58 +115,19 @@ class PartHarvester
 
     private function search(string $key, HarvestSearch $search, int $page): array
     {
-        [$path, $body] = $search->manufacturer
-            ? ['/v2/search/keywordandmanufacturer', ['SearchByKeywordMfrNameRequest' => [
-                'keyword' => $search->keyword,
-                'manufacturerName' => $this->mouserName($key, $search->manufacturer),
-                'records' => self::PAGE_SIZE,
-                'pageNumber' => $page,
-            ]]]
-            : ['/v1/search/keyword', ['SearchByKeywordRequest' => [
-                'keyword' => $search->keyword,
-                'records' => self::PAGE_SIZE,
-                'startingRecord' => ($page - 1) * self::PAGE_SIZE,
-            ]]];
-
-        return $this->call($key, $path, $body)['SearchResults'] ?? [];
+        return $this->call($key, '/v1/search/keyword', ['SearchByKeywordRequest' => [
+            'keyword' => $search->keyword,
+            'records' => self::PAGE_SIZE,
+            'startingRecord' => ($page - 1) * self::PAGE_SIZE,
+        ]])['SearchResults'] ?? [];
     }
 
-    /** Mouser only accepts a maker's name exactly as it appears on its own list. */
-    private function mouserName(string $key, string $wanted): string
-    {
-        $names = Cache::remember('harvest:makers', now()->addWeek(), function () use ($key) {
-            $names = [];
-            $response = $this->call($key, '/v2/search/manufacturerlist');
-            array_walk_recursive($response, function ($value, $field) use (&$names) {
-                if ($field === 'ManufacturerName') {
-                    $names[] = (string) $value;
-                }
-            });
-            Sleep::for(2100)->milliseconds();
-
-            // Not cached, so a bad reply is asked for again.
-            return $names ?: throw new RuntimeException('Mouser returned no manufacturer list.');
-        });
-
-        $maker = self::makerKey($wanted);
-        $match = collect($names)->first(fn (string $name) => strcasecmp($name, $wanted) === 0)
-            ?? collect($names)->first(fn (string $name) => self::makerKey($name) === $maker);
-
-        if ($match) {
-            return $match;
-        }
-
-        $close = collect($names)->filter(fn (string $name) => str_contains(self::makerKey($name), $maker))->take(3)->implode(', ');
-
-        throw new RuntimeException("Mouser has no manufacturer named {$wanted}.".($close ? " Closest: {$close}." : ''));
-    }
-
-    private function call(string $key, string $path, ?array $body = null): array
+    private function call(string $key, string $path, array $body): array
     {
         $url = self::URL.$path.'?apiKey='.urlencode($key);
 
         try {
-            $response = $body === null ? Http::timeout(30)->get($url) : Http::timeout(30)->post($url, $body);
+            $response = Http::timeout(30)->post($url, $body);
         } catch (Throwable) {
             // The original message holds the URL, which contains the key.
             throw new RuntimeException('Could not reach Mouser.');
@@ -193,9 +154,9 @@ class PartHarvester
     }
 
     /** @return string|null The part number, if it was newly queued. */
-    private function queue(array $part, ?string $category): ?string
+    private function queue(array $part, HarvestSearch $search): ?string
     {
-        if ($category && ! str_contains(Str::lower((string) ($part['Category'] ?? '')), Str::lower($category))) {
+        if ($search->category && ! str_contains(Str::lower((string) ($part['Category'] ?? '')), Str::lower($search->category))) {
             return null;
         }
 
@@ -208,6 +169,12 @@ class PartHarvester
 
         // Already listed, or already queued, under any spelling of the maker's name.
         $maker = self::makerKey($manufacturer);
+
+        // The manufacturer on a search filters what comes back.
+        if ($search->manufacturer && self::makerKey($search->manufacturer) !== $maker) {
+            return null;
+        }
+
         $known = Part::where('part_number', $mpn)->pluck('manufacturer')
             ->concat(PartCandidate::where('part_number', $mpn)->pluck('manufacturer'));
 
