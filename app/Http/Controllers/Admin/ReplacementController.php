@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Part;
 use App\Models\Replacement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +17,7 @@ class ReplacementController extends Controller
         $search = trim((string) $request->string('search'));
 
         $replacements = Replacement::query()
+            ->with(['originalPart:id,part_number,manufacturer', 'replacementPart:id,part_number,manufacturer'])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where('summary', 'like', "%{$search}%")
                     ->orWhere('compatibility', 'like', "%{$search}%")
@@ -29,7 +29,6 @@ class ReplacementController extends Controller
 
         return Inertia::render('Admin/Replacements/Index', [
             'replacements' => $replacements,
-            'parts' => Part::orderBy('part_number')->get(['id', 'part_number', 'manufacturer']),
             'filters' => ['search' => $search],
         ]);
     }

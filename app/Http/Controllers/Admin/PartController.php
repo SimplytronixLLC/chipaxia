@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Services\MarketCheckContextService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,23 @@ use Inertia\Response;
 
 class PartController extends Controller
 {
+    /** Type-ahead for the admin forms: the catalog is too large for a dropdown. */
+    public function lookup(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->string('q'));
+
+        if (mb_strlen($term) < 2) {
+            return response()->json([]);
+        }
+
+        return response()->json(
+            Part::where('part_number', 'like', "{$term}%")
+                ->orderBy('part_number')
+                ->limit(20)
+                ->get(['id', 'part_number', 'manufacturer'])
+        );
+    }
+
     public function index(Request $request, MarketCheckContextService $marketContext): Response
     {
         $search = trim((string) $request->string('search'));

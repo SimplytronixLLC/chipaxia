@@ -62,6 +62,7 @@ Route::middleware(['auth', 'verified', 'admin'])
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
+        Route::get('parts-lookup', [AdminPartController::class, 'lookup'])->name('parts.lookup');
         Route::resource('parts', AdminPartController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('replacements', AdminReplacementController::class)->only(['index', 'store', 'destroy']);
         Route::resource('rfqs', AdminSourcingRequestController::class)->only(['index', 'update']);

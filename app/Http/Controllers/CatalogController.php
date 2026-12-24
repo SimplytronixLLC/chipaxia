@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Part;
 use App\Models\Replacement;
+use App\Models\StockOffer;
 use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -54,8 +55,8 @@ class CatalogController extends Controller
             'parts' => $parts,
             'stats' => [
                 'tracked' => Part::count(),
-                'with_lots' => Part::whereHas('activeStockOffers')->count(),
-                'with_replacements' => Part::whereHas('originalReplacements')->count(),
+                'with_lots' => StockOffer::active()->distinct()->count('part_id'),
+                'with_replacements' => Replacement::distinct()->count('original_part_id'),
             ],
             'categories' => Part::distinct()->orderBy('category')->pluck('category')->all(),
             'statuses' => ['eol', 'obsolete', 'hard_to_find', 'nrnd', 'active'],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Part;
+use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 test('a Simplytronix export imports parts only', function () {
@@ -47,4 +48,13 @@ test('the catalog is paginated', function () {
         $this->get("/catalog?sort={$sort}&page=2")
             ->assertInertia(fn (AssertableInertia $page) => $page->has('parts.data', 5)->where('parts.total', 30));
     }
+});
+
+test('admins can look parts up by the start of the number', function () {
+    Part::create(['part_number' => 'LM317T', 'manufacturer' => 'TI', 'category' => 'Test', 'description' => '']);
+    $admin = User::factory()->create();
+    $admin->forceFill(['is_admin' => true])->save();
+
+    $this->actingAs($admin)->getJson('/admin/parts-lookup?q=lm3')->assertJsonCount(1);
+    $this->actingAs(User::factory()->create())->getJson('/admin/parts-lookup?q=lm3')->assertForbidden();
 });

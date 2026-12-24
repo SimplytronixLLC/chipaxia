@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Part;
 use App\Models\StockOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +31,6 @@ class StockOfferController extends Controller
 
         return Inertia::render('Admin/Surplus/Index', [
             'offers' => $offers,
-            'parts' => Part::orderBy('part_number')->get(['id', 'part_number', 'manufacturer']),
             'filters' => ['search' => $search],
         ]);
     }
