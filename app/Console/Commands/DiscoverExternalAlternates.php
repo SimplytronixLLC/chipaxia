@@ -36,15 +36,28 @@ class DiscoverExternalAlternates extends Command
             $products = Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original) {
                 $counter = 'digikey:calls:'.now()->toDateString();
                 Cache::add($counter, 0, now()->addDays(2));
-                if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
-                    throw new \RuntimeException('Daily limit reached.');
-                }
+                
                 $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
                     ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
                 $specs = $original->specifications ?? [];
-                $keyword = $original->category.' '.($specs['Package / Case'] ?? $original->package_type ?? '');
-                return Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(30)
-                    ->post('https://api.digikey.com/products/v4/search/keyword', ['Keywords' => $keyword, 'Limit' => 50])->throw()->json('Products') ?? [];
+                $queries = [$original->part_number, $original->category];
+                if (stripos($original->category, 'gate driver') !== false) {
+                    $queries[] = 'high side gate driver';
+                    $queries[] = 'gate driver SOIC';
+                }
+                $products = [];
+                foreach (array_unique($queries) as $keyword) {
+                    if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
+                        break;
+                    }
+                    $rows = Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(15)
+                        ->post('https://api.digikey.com/products/v4/search/keyword', ['Keywords' => $keyword, 'Limit' => 50])->throw()->json('Products') ?? [];
+                    $this->line("Search: ".$keyword."; results: ".count($rows));
+                    foreach ($rows as $row) {
+                        $products[strtolower(($row['Manufacturer']['Name'] ?? '').'|'.($row['ManufacturerProductNumber'] ?? ''))] = $row;
+                    }
+                }
+                return array_values($products);
             });
         } catch (\Throwable) {
             $this->error('External search failed or quota exhausted. Check credentials and API access.');
@@ -52,11 +65,14 @@ class DiscoverExternalAlternates extends Command
         }
         $eligible = 0;
         $imported = 0;
+        $skipped = ['identity_or_category' => 0, 'technical_screen' => 0];
         foreach ($products as $product) {
             $mpn = strtoupper(trim((string) ($product['ManufacturerProductNumber'] ?? '')));
             $maker = trim((string) ($product['Manufacturer']['Name'] ?? ''));
             $category = trim((string) ($product['Category']['Name'] ?? ''));
             if (!$mpn || !$maker || strlen($mpn)>255 || strlen($maker)>255 || strcasecmp($category, $original->category)!==0 || strcasecmp($mpn, $original->part_number)===0) {
+                $skipped['identity_or_category']++;
+                $this->line('Skipped: '.$mpn.' | category: '.$category);
                 continue;
             }
             $specs = collect($product['Parameters'] ?? [])->filter(fn ($p) => filled($p['ParameterText'] ?? null) && filled($p['ValueText'] ?? null))->mapWithKeys(fn ($p) => [$p['ParameterText'] => $p['ValueText']])->all();
@@ -70,6 +86,7 @@ class DiscoverExternalAlternates extends Command
                 'sourcing_note' => 'DigiKey external discovery; engineering review required.',
             ]);
             if (!$discovery->qualifies($original, $part)) {
+                $skipped['technical_screen']++;
                 continue;
             }
             $eligible++;
@@ -82,6 +99,9 @@ class DiscoverExternalAlternates extends Command
                 $part->save();
                 $imported++;
             }
+        }
+        foreach ($skipped as $reason => $count) {
+            $this->line("Rejected {$reason}: {$count}");
         }
         $this->info("External results: ".count($products)."; eligible: {$eligible}; imported: {$imported}");
         if ($this->option('import')) {
