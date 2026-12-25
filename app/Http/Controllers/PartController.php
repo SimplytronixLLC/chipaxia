@@ -2,77 +2,46 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\EnrichPartJob;
+use App\Models\Part;
 use App\Models\PartEnrichment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class PartController extends Controller
 {
+    /** The homepage search: show what we list, otherwise take a sourcing request. */
     public function search(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'mpn' => ['required', 'string', 'max:120'],
-            'manufacturer' => ['nullable', 'string', 'max:120'],
-        ]);
-
-        $mpn = strtoupper(trim($validated['mpn']));
-        $manufacturer = isset($validated['manufacturer']) && $validated['manufacturer'] !== ''
-            ? trim($validated['manufacturer'])
-            : null;
-
-        $slug = Str::slug($manufacturer ? "{$manufacturer}-{$mpn}" : $mpn);
-
-        $part = PartEnrichment::firstOrCreate(
-            ['slug' => $slug],
-            [
-                'mpn' => $mpn,
-                'manufacturer' => $manufacturer,
-                'status' => 'pending',
-                'search_hits' => 0,
-            ]
+        $validated = $request->validate(
+            ['mpn' => ['required', 'string', 'max:120', 'regex:/[A-Za-z0-9]/']],
+            ['mpn.regex' => 'Enter a part number with letters or digits.'],
         );
 
-        $part->increment('search_hits');
-        $part->forceFill(['last_requested_at' => now()])->save();
-
-        if (in_array($part->status, ['pending', 'failed'], true)) {
-            EnrichPartJob::dispatch($part->id);
-        }
-
-        return redirect()->route('parts.show', ['slug' => $part->slug]);
+        return $this->find(trim($validated['mpn']));
     }
 
-    public function show(string $slug): Response
+    /** Links to the old lookup pages still lead somewhere useful. */
+    public function show(string $slug): RedirectResponse
     {
-        $part = PartEnrichment::where('slug', $slug)->firstOrFail();
+        return $this->find(PartEnrichment::where('slug', $slug)->firstOrFail()->mpn);
+    }
 
-        $robots = $part->robotsMeta();
+    private function find(string $mpn): RedirectResponse
+    {
+        $upper = mb_strtoupper($mpn);
 
-        return Inertia::render('parts/Show', [
-            'part' => [
-                'id' => $part->id,
-                'mpn' => $part->mpn,
-                'manufacturer' => $part->manufacturer,
-                'slug' => $part->slug,
-                'status' => $part->status,
-                'lifecycle_status' => $part->lifecycle_status,
-                'pcn_eol_notes' => $part->pcn_eol_notes,
-                'engineering_summary' => $part->engineering_summary,
-                'pin_to_pin_replacements' => $part->pin_to_pin_replacements ?? [],
-                'key_specs' => $part->key_specs ?? [],
-                'has_oem_excess' => $part->has_oem_excess,
-                'search_hits' => $part->search_hits,
-                'enriched_at' => $part->enriched_at?->toIso8601String(),
-            ],
-            'seo' => [
-                'robots' => $robots,
-                'is_indexable' => str_starts_with($robots, 'index,'),
-                'canonical' => route('parts.show', ['slug' => $part->slug]),
-            ],
-        ]);
+        // Exact matches only, so MAX232+ is never answered with MAX232.
+        $ids = Part::whereIn('part_number', array_unique([$upper, $mpn]))->limit(2)->pluck('id');
+
+        if ($ids->count() === 1) {
+            return redirect()->route('catalog.show', ['part' => $ids->first()]);
+        }
+
+        // Several makers share the number, or there are longer numbers that start with it.
+        if ($ids->count() > 1 || Part::where('part_number', 'like', $upper.'%')->exists()) {
+            return redirect()->route('catalog.index', ['q' => $upper]);
+        }
+
+        return redirect()->route('rfq.create', ['part' => $upper]);
     }
 }

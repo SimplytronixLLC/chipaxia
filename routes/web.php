@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-// On-demand MPN part intelligence & enrichment
+// Homepage part number search
 Route::post('/parts/search', [PartController::class, 'search'])->middleware('throttle:10,1,parts-search')->name('parts.search');
 Route::get('/parts/{slug}', [PartController::class, 'show'])->name('parts.show');
 

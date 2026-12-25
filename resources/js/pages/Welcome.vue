@@ -180,7 +180,7 @@ const steps = [
                                         v-model="lookup.mpn"
                                         type="text"
                                         name="mpn"
-                                        placeholder="Enter an MPN for instant part intelligence…"
+                                        placeholder="Enter a part number…"
                                         class="w-full rounded-md border-0 bg-transparent py-2.5 pr-3 pl-10 text-sm text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-400 focus:outline-none"
                                     />
                                 </div>
@@ -194,6 +194,9 @@ const steps = [
                                 </button>
                             </div>
                         </form>
+                        <p v-if="lookup.errors.mpn" class="mt-2 text-sm text-amber-300">
+                            {{ lookup.errors.mpn }}
+                        </p>
                         <p class="mt-2.5 text-xs text-slate-400">
                             On-demand PCN / EOL intelligence and pin-to-pin cross-references. Try
                             <button
