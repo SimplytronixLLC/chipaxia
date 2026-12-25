@@ -63,6 +63,10 @@ class AlternateDiscoveryService
                 $rejected['ordering_variant']++;
                 continue;
             }
+            if (!$this->firmwareCompatible($original, $candidate, $originalSpecs, $candidateSpecs)) {
+                $rejected['firmware_evidence'] = ($rejected['firmware_evidence'] ?? 0) + 1;
+                continue;
+            }
             $comparison = $this->compare($original, $candidate, $originalSpecs);
             if ($this->hasGateDriverConflict($original, $comparison)) {
                 $rejected['critical_conflict']++;
@@ -99,7 +103,7 @@ class AlternateDiscoveryService
                 'matched_specs' => $comparison['matched'],
                 'different_specs' => $comparison['different'],
                 'unknown_specs' => $comparison['unknown'],
-                'discovery_method' => 'catalog_similarity_v3',
+                'discovery_method' => 'catalog_similarity_v4',
                 'discovered_at' => now(),
             ]);
 
@@ -125,6 +129,7 @@ class AlternateDiscoveryService
         return $this->isIc($original) && $this->isIc($candidate)
             && $original->category === $candidate->category
             && $this->orderingKey($original) !== $this->orderingKey($candidate)
+            && $this->firmwareCompatible($original, $candidate, $this->normalizeSpecs($original->specifications ?? []), $this->normalizeSpecs($candidate->specifications ?? []))
             && $this->strongMatch($original, $comparison);
     }
 
@@ -225,7 +230,35 @@ class AlternateDiscoveryService
         if (str_starts_with($maker, 'stmicroelectronics') && str_starts_with($mpn, 'STM32')) {
             $mpn = preg_replace('/TR$/', '', $mpn);
         }
+        // Narrow family-specific exclusions; not a general suffix-stripping rule.
+        if (str_starts_with($maker, 'texasinstruments')) {
+            $mpn = preg_replace('/^(UCC27523DGN)R$/', '$1', $mpn);
+            $mpn = preg_replace('/^(TPS7A5301RPS|OPA593DNT|TLV3011AIDCK)[RT]$/', '$1', $mpn);
+        }
+        if (str_starts_with($maker, 'analogdevices') || str_starts_with($maker, 'maxim')) {
+            $mpn = preg_replace('/^(MAX(?:4132|3232|202)[A-Z0-9]+\+)T$/', '$1', $mpn);
+            $mpn = preg_replace('/^(LTC(?:2273|2493)[A-Z0-9]+)#TRPBF$/', '$1#PBF', $mpn);
+        }
+        if (str_starts_with($maker, 'microchip')) {
+            $mpn = preg_replace('/^(MCP6546)T(-I\/MS)$/', '$1$2', $mpn);
+        }
         return $maker.'|'.$mpn;
+    }
+
+    private function firmwareCompatible(Part $original, Part $candidate, array $a, array $b): bool
+    {
+        // Address-sensitive serial devices require explicit evidence, not an inferred address.
+        $interface = implode(' ', array_intersect_key($a, array_flip(['data interface', 'memory interface', 'interface'])));
+        if (preg_match('/i\s*[²2]\s*c|two.wire|smbus/i', $interface)
+            && !preg_match('/microcontrollers?|mcu/i', $original->category)) {
+            return isset($a['i2c address'], $b['i2c address'])
+                && $this->normalizeValue($a['i2c address']) === $this->normalizeValue($b['i2c address']);
+        }
+        // MCP3422/3/4 ordering codes can encode factory address options.
+        if (preg_match('/^MCP342[234]/i', $original->part_number) || preg_match('/^MCP342[234]/i', $candidate->part_number)) {
+            return false;
+        }
+        return true;
     }
 
     private function requiredSpecs(Part $original): array
