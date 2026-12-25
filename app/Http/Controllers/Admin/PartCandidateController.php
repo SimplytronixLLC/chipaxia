@@ -78,7 +78,7 @@ class PartCandidateController extends Controller
         }
 
         if ($request->has('include_digikey')) {
-            config(['harvest.digikey.show_on_site' => $request->boolean('include_digikey')]);
+            config(['harvest.digikey.show_on_site' => config('harvest.digikey.show_on_site') && $request->boolean('include_digikey')]);
         }
 
         $query = $all
@@ -110,7 +110,33 @@ class PartCandidateController extends Controller
                     }
 
                     if ($data['status'] === 'approved') {
+                        $raw = json_decode($candidate->raw_data, true) ?: [];
+                        if ($candidate->source === 'mouser' && config('harvest.digikey.show_on_site') && !empty($raw['DigiKey']['specs'])) {
+                            $result = app(\App\Services\HarvestCandidateValidator::class)->inspect($candidate);
+                            if (!$result['eligible']) {
+                                $skipped++;
+                                continue;
+                            }
+                        }
+                        if ($candidate->source === 'mouser' && !config('harvest.mouser_show_on_site')) {
+                            $skipped++;
+                            continue;
+                        }
                         $importer->publishCandidate($candidate);
+                        $part = Part::where('part_number', $candidate->part_number)->where('manufacturer', $candidate->manufacturer)->first();
+                        if ($part) {
+                            DB::afterCommit(function () use ($part) {
+                                try {
+                                    $discovery = app(\App\Services\AlternateDiscoveryService::class);
+                                    if ($discovery->hasDiscoveryEvidence($part)) {
+                                        \Illuminate\Support\Facades\Cache::lock('ic-discovery:part:'.$part->id, 180)->get(fn () =>
+                                            DB::transaction(fn () => $discovery->discoverFor($part, 2)));
+                                    }
+                                } catch (Throwable $e) {
+                                    report($e);
+                                }
+                            });
+                        }
                     }
 
                     $candidate->forceFill(['status' => $data['status']])->save();
@@ -119,7 +145,7 @@ class PartCandidateController extends Controller
             });
         });
 
-        $note = $skipped ? " {$skipped} left in the queue: no specs." : '';
+        $note = $skipped ? " {$skipped} left in the queue: missing specs, permissions or validation requirements." : '';
 
         if ($all && $done >= self::BULK_LIMIT) {
             $note .= ' Click again to publish more.';
