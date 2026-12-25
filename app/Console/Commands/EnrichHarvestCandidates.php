@@ -9,13 +9,18 @@ use Illuminate\Support\Facades\Cache;
 
 class EnrichHarvestCandidates extends Command
 {
-    protected $signature = 'chipaxia:enrich-harvest {--limit=20 : Maximum CA lookups} {--apply : Perform API lookups}';
+    protected $signature = 'chipaxia:enrich-harvest {--limit=20 : Maximum CA lookups} {--apply : Perform API lookups} {--backlog : Continue up to the shared daily budget}';
     protected $description = 'Enrich pending harvested candidates without publishing them';
 
     public function handle(DigiKeyClient $client): int
     {
         $limit = max(1, min(100, (int) $this->option('limit')));
         $apply = (bool) $this->option('apply');
+        if ($this->option('backlog')) {
+            if (!$apply) { $this->warn('Backlog mode requires --apply.'); return self::FAILURE; }
+            $limit = max(0, (int) config('harvest.digikey.daily_calls') - max(0, (int) config('harvest.automation.ca_reserve',100)));
+        }
+        $deadline = microtime(true) + 6000;
         $lock = Cache::lock('harvest:ca-enrichment', 7200);
         if (!$lock->get()) {
             $this->warn('Another enrichment batch is running.');
@@ -35,7 +40,7 @@ class EnrichHarvestCandidates extends Command
                         continue;
                     }
                 }
-                if ($attempted >= $limit) break;
+                if ($attempted >= $limit || microtime(true) >= $deadline) break;
                 if ($apply && (int) Cache::get('digikey:calls:'.now()->toDateString(), 0) >= max(0, (int) config('harvest.digikey.daily_calls') - max(0, (int) config('harvest.automation.ca_reserve', 100)))) {
                     $this->warn('CA reserve reached; remaining candidates retained.');
                     break;
