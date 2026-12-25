@@ -94,6 +94,7 @@ class CatalogController extends Controller
             ->where('original_part_id', $part->id)
             ->where('status', 'candidate')
             ->where('compatibility', 'engineering_review')
+            ->where('discovery_method', 'catalog_similarity_v2')
             ->where('score', '>=', 85)
             ->whereNotIn('candidate_part_id', $part->originalReplacements->pluck('replacement_part_id'))
             ->with('candidatePart.activeStockOffers')
