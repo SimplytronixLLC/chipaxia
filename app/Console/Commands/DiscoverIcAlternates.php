@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 
 class DiscoverIcAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID} {--pending : Skip recently processed unchanged originals}';
+    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID} {--pending : Skip recently processed unchanged originals} {--external-import : Search and import eligible missing alternatives} {--source=both : External provider}';
 
     protected $description = 'Automatically discover and rank IC alternate candidates in the local catalog';
 
@@ -30,6 +30,15 @@ class DiscoverIcAlternates extends Command
 
     private function runBatch(AlternateDiscoveryService $discovery): int
     {
+        if ($this->option('external-import')) {
+            $source = $this->option('source');
+            if (!in_array($source, ['both', 'mouser', 'digikey'], true)
+                || ($source !== 'digikey' && !config('harvest.mouser_show_on_site'))
+                || ($source !== 'mouser' && !config('harvest.digikey.show_on_site'))) {
+                $this->error('External import requires a valid source and provider permissions.');
+                return self::FAILURE;
+            }
+        }
         $scanned = 0;
         $created = 0;
         $updated = 0;
@@ -44,7 +53,7 @@ class DiscoverIcAlternates extends Command
             $parts->whereNotExists(function ($query) {
                 $query->selectRaw('1')->from('ic_discovery_progress as p')
                     ->whereColumn('p.part_id', 'parts.id')
-                    ->where('p.rules_version', 'v4')
+                    ->where('p.rules_version', $this->progressVersion())
                     ->where('p.retry_at', '>', now())
                     ->where(function ($q) {
                         $q->where('p.outcome', 'failed')
@@ -55,7 +64,7 @@ class DiscoverIcAlternates extends Command
 
         $found = false;
         $lastId = (int) $this->option('after-id');
-        $batch = $parts->where('id', '>', $lastId)->orderBy('id')->limit(max(1, min(500, (int) $this->option('limit'))))->get();
+        $batch = $parts->where('id', '>', $lastId)->orderBy('id')->limit(max(1, min($this->option('external-import') ? 10 : 500, (int) $this->option('limit'))))->get();
         $bar = $this->output->createProgressBar($batch->count());
         $bar->start();
         foreach ($batch as $part) {
@@ -64,9 +73,20 @@ class DiscoverIcAlternates extends Command
                     $result = DB::transaction(function () use ($discovery, $part) {
                         $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
                         $outcome = ($result['created'] + $result['updated']) > 0 ? 'matched' : 'no_candidate';
-                        $this->recordProgress($part, $outcome, 30);
+                        if (!$this->option('external-import')) $this->recordProgress($part, $outcome, 30);
                         return $result;
                     });
+                    if ($this->option('external-import')) {
+                        if ($result['scanned'] > 0 && ($result['created'] + $result['updated']) < 2) {
+                            $this->newLine();
+                            $exit = $this->call('chipaxia:discover-external-alternates', [
+                                'part' => $part->part_number, '--part-id' => $part->id,
+                                '--source' => $this->option('source'), '--import' => true,
+                            ]);
+                            if ($exit !== self::SUCCESS) throw new \RuntimeException('External discovery incomplete');
+                        }
+                        $this->recordProgress($part, 'processed', 30);
+                    }
                 } catch (\Throwable $e) {
                     report($e);
                     $this->recordProgress($part, 'failed', 1);
@@ -102,10 +122,15 @@ class DiscoverIcAlternates extends Command
         return self::SUCCESS;
     }
 
+    private function progressVersion(): string
+    {
+        return $this->option('external-import') ? 'v54-external-'.$this->option('source') : 'v4';
+    }
+
     private function recordProgress(Part $part, string $outcome, int $days): void
     {
         DB::table('ic_discovery_progress')->updateOrInsert(
-            ['part_id' => $part->id, 'rules_version' => 'v4'],
+            ['part_id' => $part->id, 'rules_version' => $this->progressVersion()],
             ['outcome' => $outcome, 'retry_at' => now()->addDays($days), 'source_updated_at' => $part->updated_at]
         );
     }
