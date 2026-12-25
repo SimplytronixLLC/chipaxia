@@ -4,6 +4,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { formatMoney, formatNumber } from '@/lib/labels';
 
 defineProps<{
+    expansion: { enabled: boolean; admitted_today: number; daily_limit: number; outcomes: {outcome: string; total: number}[]; top_mpns: {mpn: string; total: number}[] };
     discovery: {
         candidate_pairs: number;
         matched_originals: number;
@@ -126,6 +127,22 @@ defineProps<{
                         <tr v-if="!discovery.progress.length"><td colspan="3" class="p-2 text-slate-500">No batch progress recorded.</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </section>
+
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 text-slate-950 shadow-sm">
+            <h2 class="text-lg font-semibold">On-demand Catalog Expansion</h2>
+            <p class="text-sm">Expansion {{ expansion.enabled ? 'enabled' : 'disabled' }} · Today's admitted requests: {{ expansion.admitted_today }} / {{ expansion.daily_limit }}</p>
+            <p class="text-xs text-slate-500">Last 30 days of admitted lookup jobs, not all searches or unique customers. Pending records may include interrupted jobs.</p>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <div><h3 class="font-semibold">Job outcomes</h3>
+                    <p v-for="item in expansion.outcomes" :key="item.outcome" class="mt-2 text-sm">{{ item.outcome.replaceAll('_', ' ') }}: {{ item.total }}</p>
+                    <p v-if="!expansion.outcomes.length" class="text-sm text-slate-500">No jobs recorded.</p>
+                </div>
+                <div><h3 class="font-semibold">Most requested missing MPNs</h3>
+                    <p v-for="item in expansion.top_mpns" :key="item.mpn" class="mt-2 text-sm">{{ item.mpn }} · {{ item.total }}</p>
+                    <p v-if="!expansion.top_mpns.length" class="text-sm text-slate-500">No requests recorded.</p>
+                </div>
             </div>
         </section>
 
