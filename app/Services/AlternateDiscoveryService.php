@@ -19,7 +19,7 @@ class AlternateDiscoveryService
     /**
      * @return array{scanned:int,created:int,updated:int}
      */
-    public function discoverFor(Part $original, int $limit = 200): array
+    public function discoverFor(Part $original, int $limit = 2): array
     {
         if (! $this->isIc($original)) {
             return ['scanned' => 0, 'created' => 0, 'updated' => 0];
@@ -38,7 +38,7 @@ class AlternateDiscoveryService
 
         $scanned = 0;
         $ranked = [];
-        $keep = max(1, min($limit, 20));
+        $keep = max(1, min($limit, 2));
         $rejected = ['critical_conflict' => 0, 'insufficient_match' => 0];
 
         foreach ($candidates as $candidate) {
