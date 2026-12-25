@@ -120,6 +120,17 @@ class AlternateDiscoveryService
         return ['scanned' => $scanned, 'created' => $created, 'updated' => $updated, 'rejected' => $rejected];
     }
 
+    public function missingDiscoverySpecs(Part $part): array
+    {
+        if (!$this->isIc($part)) return [];
+        return array_values(array_diff($this->requiredSpecs($part), array_keys($this->normalizeSpecs($part->specifications ?? []))));
+    }
+
+    public function enrichmentFields(Part $part, array $evidence): array
+    {
+        return array_intersect_key($this->normalizeSpecs($evidence), array_flip($this->missingDiscoverySpecs($part)));
+    }
+
     public function hasDiscoveryEvidence(Part $part): bool
     {
         $required = $this->requiredSpecs($part);
