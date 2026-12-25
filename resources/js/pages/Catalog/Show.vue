@@ -91,6 +91,7 @@ const props = defineProps<{
     part: PartItem;
     offers: OfferItem[];
     replacements: ReplacementItem[];
+    discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; matched_specs: Record<string, { original: string; candidate: string }>; stock: number; price: string | null }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
 }>();
@@ -558,7 +559,7 @@ const toggleWatch = () => {
                     class="flex items-center gap-2 text-lg font-semibold text-foreground"
                 >
                     <GitCompareArrows class="size-5 text-brand" />
-                    Cross-References ({{ props.replacements.length }})
+                    Drop-in Replacements &amp; Cross-References ({{ props.replacements.length }})
                 </h2>
 
                 <div class="mt-4 space-y-3">
@@ -615,11 +616,25 @@ const toggleWatch = () => {
                     </div>
 
                     <div
-                        v-if="props.replacements.length === 0"
+                        v-if="props.replacements.length === 0 && props.discovered_alternates.length === 0"
                         class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
                     >
                         No cross-references published for this part yet. Request
                         an engineering cross-reference through the RFQ form.
+                    </div>
+                </div>
+                <div v-if="props.discovered_alternates.length" class="mt-6 space-y-3">
+                    <h3 class="text-sm font-semibold">Automatically discovered potential alternatives</h3>
+                    <p class="text-sm text-muted-foreground">Engineering review required. These are catalog matches, not verified drop-ins. Confirm pinout, footprint and electrical limits before use.</p>
+                    <div v-for="alternate in props.discovered_alternates" :key="alternate.id" class="rounded-xl border border-border bg-card p-4">
+                        <StatusPill kind="confidence" value="engineering_review" />
+                        <Link :href="`/catalog/${alternate.part_id}`" class="mt-2 block font-mono font-semibold hover:text-brand">{{ alternate.part_number }}</Link>
+                        <p class="text-sm text-muted-foreground">{{ alternate.manufacturer }} · {{ alternate.package_type }}</p>
+                        <p class="mt-2 text-sm">Listed stock: {{ formatNumber(alternate.stock) }} pcs · Indicative price: {{ formatMoney(alternate.price) }}</p>
+                        <details class="mt-2 text-sm">
+                            <summary class="cursor-pointer">Matching catalog specifications</summary>
+                            <p v-for="(spec, name) in alternate.matched_specs" :key="name">{{ name }}: {{ spec.candidate }}</p>
+                        </details>
                     </div>
                 </div>
             </section>
