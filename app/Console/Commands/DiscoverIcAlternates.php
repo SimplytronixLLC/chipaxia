@@ -77,7 +77,7 @@ class DiscoverIcAlternates extends Command
                         return $result;
                     });
                     if ($this->option('external-import')) {
-                        if ($result['scanned'] > 0 && ($result['created'] + $result['updated']) < 2) {
+                        if ($discovery->hasDiscoveryEvidence($part) && ($result['created'] + $result['updated']) < 2) {
                             $this->newLine();
                             $exit = $this->call('chipaxia:discover-external-alternates', [
                                 'part' => $part->part_number, '--part-id' => $part->id,
@@ -85,7 +85,7 @@ class DiscoverIcAlternates extends Command
                             ]);
                             if ($exit !== self::SUCCESS) throw new \RuntimeException('External discovery incomplete');
                         }
-                        $this->recordProgress($part, 'processed', 30);
+                        $this->recordProgress($part, $discovery->hasDiscoveryEvidence($part) ? 'processed' : 'missing_evidence', 30);
                     }
                 } catch (\Throwable $e) {
                     report($e);
@@ -124,7 +124,7 @@ class DiscoverIcAlternates extends Command
 
     private function progressVersion(): string
     {
-        return $this->option('external-import') ? 'v54-external-'.$this->option('source') : 'v4';
+        return $this->option('external-import') ? 'v541-external-'.$this->option('source') : 'v4';
     }
 
     private function recordProgress(Part $part, string $outcome, int $days): void
