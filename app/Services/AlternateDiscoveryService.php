@@ -33,6 +33,7 @@ class AlternateDiscoveryService
             ->where('id', '!=', $original->getKey())
             ->where('category', $original->category)
             ->whereNotNull('specifications')
+            ->orderBy('id')
             ->limit(max(1, min($limit, 1000)))
             ->get();
 
@@ -42,7 +43,10 @@ class AlternateDiscoveryService
             }
 
             $comparison = $this->compare($original, $candidate, $originalSpecs);
-            if ($comparison['score'] < 25) {
+            if ($comparison['score'] < 60 || count($comparison['matched']) < 3 || $this->hasGateDriverConflict($original, $comparison)) {
+                AlternateCandidate::where('original_part_id', $original->id)
+                    ->where('candidate_part_id', $candidate->id)->where('status', 'candidate')
+                    ->update(['score' => 0]);
                 continue;
             }
 
@@ -96,6 +100,9 @@ class AlternateDiscoveryService
                 continue;
             }
             $key = Str::of((string) $name)->lower()->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->toString();
+            if (in_array($key, ['programmable', 'packaging', 'product status', 'manufacturer', 'series', 'base product number'], true) || preg_match('/digi.?key|mouser/', $key) || in_array(strtolower(trim((string) $value)), ['not verified', 'unknown', 'n/a', '-'], true)) {
+                continue;
+            }
             $normalized[$key] = trim((string) $value);
         }
 
@@ -126,16 +133,17 @@ class AlternateDiscoveryService
             }
         }
 
-        $packageMatches = filled($original->package_type)
-            && filled($candidate->package_type)
-            && $this->normalizeValue($original->package_type) === $this->normalizeValue($candidate->package_type);
+        $originalPackage = $originalSpecs['package case'] ?? $original->package_type;
+        $candidatePackage = $candidateSpecs['package case'] ?? $candidate->package_type;
+        $packageMatches = filled($originalPackage) && filled($candidatePackage)
+            && $this->normalizeValue($originalPackage) === $this->normalizeValue($candidatePackage);
 
         $compared = count($matched) + count($different);
         if ($compared === 0 && ! $packageMatches) {
             return ['score' => 0, 'compatibility' => 'functional_alternate', 'matched' => [], 'different' => [], 'unknown' => $unknown];
         }
 
-        $specRatio = $compared > 0 ? count($matched) / $compared : 0;
+        $specRatio = count($originalSpecs) > 0 ? count($matched) / count($originalSpecs) : 0;
         $score = 30 + ($packageMatches ? 25 : 0) + ($specRatio * 45);
         $score = round(min(100, $score), 2);
 
@@ -147,6 +155,21 @@ class AlternateDiscoveryService
             'different' => $different,
             'unknown' => $unknown,
         ];
+    }
+
+    private function hasGateDriverConflict(Part $original, array $comparison): bool
+    {
+        if (! preg_match('/gate drivers?/i', $original->category)) {
+            return false;
+        }
+
+        foreach (['driven configuration', 'channel type', 'number of drivers', 'gate type', 'voltage supply', 'high side voltage max bootstrap', 'isolation voltage', 'logic voltage vil vih'] as $key) {
+            if (isset($comparison['different'][$key])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function normalizeValue(string $value): string
