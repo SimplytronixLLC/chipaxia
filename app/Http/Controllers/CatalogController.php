@@ -113,6 +113,7 @@ class CatalogController extends Controller
 
         return Inertia::render('Catalog/Show', [
             'discovered_alternates' => $alternates,
+            'ordering_variants' => app(\App\Services\AlternateDiscoveryService::class)->orderingVariants($part),
             'part' => ChipaxiaPresenter::part($part, $request->user()?->id),
             'offers' => $part->activeStockOffers->map(fn ($offer) => ChipaxiaPresenter::offer($offer))->all(),
             'replacements' => $part->originalReplacements
