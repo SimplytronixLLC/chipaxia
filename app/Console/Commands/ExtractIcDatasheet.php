@@ -10,11 +10,11 @@ use Symfony\Component\Process\Process;
 
 class ExtractIcDatasheet extends Command
 {
-    protected $signature = 'chipaxia:extract-ic-datasheet {part : Exact MPN} {--force : Refresh cached PDF and text}';
+    protected $signature = 'chipaxia:extract-ic-datasheet {part : Exact MPN} {--force : Refresh cached PDF and text} {--url= : Alternative trusted datasheet URL for this extraction}';
     protected $description = 'Extract page-separated datasheet text from an existing catalog URL without modifying specifications';
 
     private const MAX_BYTES = 20 * 1024 * 1024;
-    private const HOSTS = ['www.mouser.com','mouser.com','www.infineon.com','infineon.com','www.ti.com','ti.com','www.st.com','st.com','www.analog.com','analog.com','ww1.microchip.com','www.microchip.com','assets.nexperia.com','www.nxp.com','www.onsemi.com','www.renesas.com','media.digikey.com','www.digikey.com'];
+    private const HOSTS = ['www.mouser.com','mouser.com','www.infineon.com','infineon.com','www.infineon.cn','www.ti.com','ti.com','www.st.com','st.com','www.analog.com','analog.com','ww1.microchip.com','www.microchip.com','assets.nexperia.com','www.nxp.com','www.onsemi.com','www.renesas.com','media.digikey.com','www.digikey.com'];
 
     public function handle(): int
     {
@@ -24,7 +24,7 @@ class ExtractIcDatasheet extends Command
             return self::FAILURE;
         }
         $part = $parts->first();
-        $url = (string) $part->datasheet_url;
+        $url = trim((string) ($this->option('url') ?: $part->datasheet_url));
         $parsed = parse_url($url);
         if (!$parsed || ($parsed['scheme'] ?? '') !== 'https'
             || !in_array(strtolower($parsed['host'] ?? ''), self::HOSTS, true)
@@ -32,6 +32,7 @@ class ExtractIcDatasheet extends Command
             $this->error('Missing or unsupported datasheet URL. HTTPS trusted hosts only.');
             return self::FAILURE;
         }
+        $this->line('Datasheet source host: '.($parsed['host'] ?? ''));
         $key = hash('sha256', $url);
         $dir = storage_path('app/private/ic-datasheets/'.$key);
         $probe = new Process([(string) config('harvest.pdftotext', 'pdftotext'), '-v']);
