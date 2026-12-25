@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  */
 class AlternateDiscoveryService
 {
-    private const IC_CATEGORY_PATTERN = '/\b(ic|integrated circuit|mcu|microcontroller|microprocessor|memory|logic|amplifier|interface|converter|regulator|driver|transceiver|fpga|cpld|asic|sensor|clock|timing)\b/i';
+    private const IC_CATEGORY_PATTERN = '/\b(ics?|integrated circuits?|mcu|microcontrollers?|microprocessors?|memory|logic|amplifiers?|interface|converters?|regulators?|drivers?|transceivers?|fpga|cpld|asic|clock|timing|flash|eeprom|dram|sram|nvram|pmic|comparators?|isolators?|flip-flops|latches|dsp|adcs?|dacs?|supervisory|voltage references|battery management|switching controllers|counter shift registers|signal conditioning|inverters|phase locked loops|emmc|fifo|f-ram|serdes)\b/i';
 
     /**
      * @return array{scanned:int,created:int,updated:int}
@@ -76,7 +76,12 @@ class AlternateDiscoveryService
 
     private function isIc(Part $part): bool
     {
-        return preg_match(self::IC_CATEGORY_PATTERN, (string) $part->category) === 1;
+        $category = (string) $part->category;
+        if (preg_match('/\\b(tools?|accessories|boards?|kits?|modules?|cables?|connectors?|sockets?|relays?|oscillators?|industrial|cards?|drives?|analysers?|programmers?|screwdrivers?|fibre optic|thermal interface|ac\\/dc|dc\\/dc)\\b/i', $category)) {
+            return false;
+        }
+
+        return preg_match(self::IC_CATEGORY_PATTERN, $category) === 1;
     }
 
     /**
