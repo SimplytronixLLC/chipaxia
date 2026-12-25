@@ -66,6 +66,16 @@ class PublishHarvestCandidates extends Command
                 if ($part) {
                     $published++;
                     $this->info($part->part_number.' | Published #'.$part->id);
+                    try {
+                        $discovery = app(\App\Services\AlternateDiscoveryService::class);
+                        if ($discovery->hasDiscoveryEvidence($part)) {
+                            Cache::lock('ic-discovery:part:'.$part->id, 180)->get(fn () =>
+                                DB::transaction(fn () => $discovery->discoverFor($part, 2)));
+                        }
+                    } catch (\Throwable $e) {
+                        report($e);
+                        $this->warn('Local alternate discovery failed; published part retained.');
+                    }
                 } else {
                     $this->warn($candidate->part_number.' | Changed during validation; retained.');
                 }
