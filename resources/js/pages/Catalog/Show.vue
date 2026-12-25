@@ -94,7 +94,7 @@ const props = defineProps<{
     offers: OfferItem[];
     replacements: ReplacementItem[];
     required_quantity: number;
-    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; spec_comparison: SpecComparison; distributor_inventory: {provider: string; quantity: number | null; moq: number | null; checked_at: string; fresh: boolean}[] }[];
+    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; spec_comparison: SpecComparison }[];
     discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; spec_comparison: SpecComparison; stock: number; price: string | null }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
@@ -643,10 +643,7 @@ const toggleWatch = () => {
                         <Link :href="`/catalog/${variant.part_id}`" class="block font-mono font-semibold hover:text-brand">{{ variant.part_number }}</Link>
                         <p class="text-sm text-muted-foreground">{{ variant.manufacturer }}</p>
                         <p class="mt-2 text-sm">{{ variant.stock > 0 ? formatNumber(variant.stock) + ' pcs verified listed stock' : 'No verified stock listed' }}<span v-if="variant.lead_time_days !== null"> · Lead time from {{ variant.lead_time_days }} days</span></p>
-                        <p class="mt-2 text-sm font-medium">{{ variant.rank === 0 ? 'Catalog lot covers requested quantity' : variant.rank === 1 ? 'Distributor reports sufficient quantity and MOQ' : variant.rank === 2 ? 'Partial availability or MOQ unconfirmed' : 'No current positive availability confirmed' }}</p>
-                        <p v-for="snapshot in variant.distributor_inventory" :key="snapshot.provider" class="mt-1 text-sm text-muted-foreground">
-                            {{ snapshot.provider }}: {{ snapshot.quantity === null ? 'Quantity unknown' : formatNumber(snapshot.quantity) + ' pcs' }} · {{ snapshot.fresh ? 'Reported' : 'Stale' }} · {{ snapshot.checked_at }} · MOQ {{ snapshot.moq ?? 'unknown' }}
-                        </p>
+                        <p class="mt-2 text-sm font-medium">{{ variant.rank === 0 ? 'Catalog lot covers requested quantity' : variant.rank === 2 ? 'Partial verified catalog availability' : 'Request availability confirmation' }}</p>
                         <details class="mt-3 text-sm" open>
                             <summary class="cursor-pointer font-medium">Technical specification comparison</summary>
                             <div class="mt-2 overflow-x-auto">
