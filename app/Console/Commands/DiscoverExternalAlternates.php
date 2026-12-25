@@ -70,11 +70,18 @@ class DiscoverExternalAlternates extends Command
             $mpn = strtoupper(trim((string) ($product['ManufacturerProductNumber'] ?? '')));
             $maker = trim((string) ($product['Manufacturer']['Name'] ?? ''));
             $category = trim((string) ($product['Category']['Name'] ?? ''));
+            $description = (string) ($product['Description']['ProductDescription'] ?? '');
+            $categoryEvidence = $category.' '.json_encode($product['Category'] ?? []).' '.$description;
+            if (preg_match('/gate drivers?/i', $original->category)
+                && preg_match('/gate[ -]+drivers?/i', $categoryEvidence)) {
+                $category = $original->category;
+            }
             if (!$mpn || !$maker || strlen($mpn)>255 || strlen($maker)>255 || strcasecmp($category, $original->category)!==0 || strcasecmp($mpn, $original->part_number)===0) {
                 $skipped['identity_or_category']++;
                 $this->line('Skipped: '.$mpn.' | category: '.$category);
                 continue;
             }
+            $category = $original->category;
             $specs = collect($product['Parameters'] ?? [])->filter(fn ($p) => filled($p['ParameterText'] ?? null) && filled($p['ValueText'] ?? null))->mapWithKeys(fn ($p) => [$p['ParameterText'] => $p['ValueText']])->all();
             $part = new Part([
                 'part_number' => $mpn, 'manufacturer' => $maker, 'category' => $category,
