@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 class DiscoverExternalAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey}';
+    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey} {--force : Ignore cached unsuccessful preview}';
     protected $description = 'Search Mouser and DigiKey for technical candidates and optionally import eligible parts';
 
     public function handle(AlternateDiscoveryService $discovery): int
@@ -40,6 +40,15 @@ class DiscoverExternalAlternates extends Command
         $excluded = $local->pluck('candidate_part_id')
             ->merge($original->originalReplacements()->pluck('replacement_part_id'))
             ->merge(AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id'))->all();
+        $cacheKey = 'ic-external:v53:'.hash('sha256', json_encode([
+            $original->id, $original->part_number, $original->manufacturer, $original->category,
+            $original->specifications, $source, $slots, $excluded,
+        ], JSON_THROW_ON_ERROR));
+        if (!$this->option('import') && !$this->option('force') && Cache::has($cacheKey)) {
+            $this->info('Recent external preview found no eligible candidates; search skipped.');
+            return self::SUCCESS;
+        }
+        $complete = true;
         $mouserProducts = [];
         if ($source !== 'digikey') {
             try {
@@ -57,6 +66,7 @@ class DiscoverExternalAlternates extends Command
                     ];
                 }
             } catch (\Throwable) {
+                $complete = false;
                 $this->warn('Mouser lookup failed or quota exhausted.');
                 if ($source === 'mouser') {
                     return self::FAILURE;
@@ -78,21 +88,17 @@ class DiscoverExternalAlternates extends Command
             return self::FAILURE;
         }
         try {
-            $products = $source === 'mouser' ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original) {
+            $products = $source === 'mouser' ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original, &$complete) {
                 $counter = 'digikey:calls:'.now()->toDateString();
                 Cache::add($counter, 0, now()->addDays(2));
                 
                 $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
                     ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
-                $specs = $original->specifications ?? [];
-                $queries = [$original->part_number, $original->category];
-                if (stripos($original->category, 'gate driver') !== false) {
-                    $queries[] = 'high side gate driver';
-                    $queries[] = 'gate driver SOIC';
-                }
+                $queries = $this->searchQueries($original);
                 $products = [];
                 foreach (array_unique($queries) as $keyword) {
                     if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
+                        $complete = false;
                         break;
                     }
                     $rows = Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(15)
@@ -170,6 +176,39 @@ class DiscoverExternalAlternates extends Command
         if ($this->option('import')) {
             $discovery->discoverFor($original, 2);
         }
+        if (!$this->option('import') && $complete && $eligible === 0) {
+            Cache::put($cacheKey, true, now()->addDays(30));
+        }
         return self::SUCCESS;
+    }
+
+    private function searchQueries(Part $original): array
+    {
+        $specs = [];
+        foreach ($original->specifications ?? [] as $key => $value) {
+            if (is_scalar($value)) {
+                $specs[Str::of((string) $key)->lower()->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->toString()] = trim((string) $value);
+            }
+        }
+        $package = $specs['package case'] ?? '';
+        $package = trim(explode('(', $package)[0]);
+        $keys = match (true) {
+            (bool) preg_match('/gate drivers?/i', $original->category) => ['driven configuration', 'high side voltage max bootstrap', 'gate type'],
+            (bool) preg_match('/microcontrollers?|mcu/i', $original->category) => ['core processor', 'program memory size'],
+            (bool) preg_match('/ldo|linear voltage regulator/i', $original->category) => ['voltage output min fixed', 'current output'],
+            (bool) preg_match('/flash|eeprom/i', $original->category) => ['memory size', 'memory interface'],
+            default => ['type', 'number of bits', 'protocol'],
+        };
+        $terms = [];
+        foreach ($keys as $key) {
+            if (isset($specs[$key]) && !in_array(strtolower($specs[$key]), ['', '-', 'unknown', 'n/a', 'not verified'], true)) {
+                $terms[] = $specs[$key];
+            }
+        }
+        return array_values(array_unique(array_filter([
+            $original->part_number,
+            Str::limit(trim(implode(' ', array_merge([$original->category, $package], $terms))), 180, ''),
+            Str::limit(trim($original->category.' '.$package), 180, ''),
+        ])));
     }
 }
