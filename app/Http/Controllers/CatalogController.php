@@ -99,7 +99,7 @@ class CatalogController extends Controller
             ->with('candidatePart.activeStockOffers')
             ->orderByDesc('score')->orderBy('id')->get()
             ->filter(fn ($a) => count($a->matched_specs ?? []) >= 3 && empty($a->different_specs) && empty($a->unknown_specs))
-            ->take(10)->map(fn ($a) => [
+            ->take(2)->map(fn ($a) => [
                 'id' => $a->id,
                 'part_id' => $a->candidatePart->id,
                 'part_number' => $a->candidatePart->part_number,
