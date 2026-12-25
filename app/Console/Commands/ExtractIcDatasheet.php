@@ -34,6 +34,14 @@ class ExtractIcDatasheet extends Command
         }
         $key = hash('sha256', $url);
         $dir = storage_path('app/private/ic-datasheets/'.$key);
+        $probe = new Process([(string) config('harvest.pdftotext', 'pdftotext'), '-v']);
+        try {
+            $probe->setTimeout(10);
+            $probe->mustRun();
+        } catch (\Throwable) {
+            $this->error('Poppler pdftotext is unavailable. Check PDFTOTEXT_PATH and Windows PATH.');
+            return self::FAILURE;
+        }
         try {
             return Cache::lock('ic-datasheet:'.$key, 180)->block(5, function () use ($dir, $url, $part) {
                 if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new \RuntimeException('Cannot create cache directory.');
@@ -49,7 +57,10 @@ class ExtractIcDatasheet extends Command
                                 if ($total > self::MAX_BYTES || $downloaded > self::MAX_BYTES) throw new \RuntimeException('PDF size limit exceeded.');
                             },
                         ])->get($url);
-                        if (!$response->successful() || !is_file($tmp) || filesize($tmp) > self::MAX_BYTES
+                        $this->line('Datasheet HTTP status: '.$response->status());
+                        if ($response->redirect()) throw new \RuntimeException('Datasheet URL redirects; redirects are currently disabled.');
+                        if (!$response->successful()) throw new \RuntimeException('Datasheet server returned HTTP '.$response->status());
+                        if (!is_file($tmp) || filesize($tmp) > self::MAX_BYTES
                             || file_get_contents($tmp, false, null, 0, 5) !== '%PDF-') throw new \RuntimeException('URL did not return an accepted PDF.');
                         if (!rename($tmp, $pdf)) throw new \RuntimeException('Cannot store PDF.');
                         if (is_file($txt)) unlink($txt);
@@ -58,10 +69,12 @@ class ExtractIcDatasheet extends Command
                     }
                 }
                 if (!is_file($txt)) {
+                    $this->line('PDF available locally; starting Poppler extraction.');
                     $process = new Process([(string) config('harvest.pdftotext', 'pdftotext'), '-layout', '-enc', 'UTF-8', '-f', '1', '-l', '100', $pdf, $txt.'.tmp']);
                     $process->setTimeout(60);
                     try {
-                        $process->mustRun();
+                        $process->run();
+                        if (!$process->isSuccessful()) throw new \RuntimeException('Poppler extraction failed with exit code '.$process->getExitCode().'.');
                         if (!is_file($txt.'.tmp') || filesize($txt.'.tmp') > 10 * 1024 * 1024) throw new \RuntimeException('Text extraction limit exceeded.');
                         if (!rename($txt.'.tmp', $txt)) throw new \RuntimeException('Cannot store text.');
                     } finally {
@@ -78,7 +91,7 @@ class ExtractIcDatasheet extends Command
                 return $pages ? self::SUCCESS : self::FAILURE;
             });
         } catch (\Throwable $e) {
-            $this->error('Datasheet extraction failed. Check URL, PDF limits and PDFTOTEXT_PATH.');
+            $this->error('Datasheet extraction failed: '.($e instanceof \RuntimeException && !$e instanceof \Illuminate\Http\Client\ConnectionException && !$e instanceof \Symfony\Component\Process\Exception\RuntimeException ? $e->getMessage() : get_class($e)));
             return self::FAILURE;
         }
     }
