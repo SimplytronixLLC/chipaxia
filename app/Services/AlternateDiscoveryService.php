@@ -95,6 +95,20 @@ class AlternateDiscoveryService
         return ['scanned' => $scanned, 'created' => $created, 'updated' => $updated, 'rejected' => $rejected];
     }
 
+    public function eligible(Part $part): bool
+    {
+        return $this->isIc($part);
+    }
+
+    public function qualifies(Part $original, Part $candidate): bool
+    {
+        $comparison = $this->compare($original, $candidate, $this->normalizeSpecs($original->specifications ?? []));
+        return $this->isIc($original) && $this->isIc($candidate)
+            && $original->category === $candidate->category
+            && $comparison['score'] >= 60 && count($comparison['matched']) >= 3
+            && !$this->hasGateDriverConflict($original, $comparison);
+    }
+
     private function isIc(Part $part): bool
     {
         $category = (string) $part->category;
