@@ -19,6 +19,13 @@ return [
         'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
     ],
 
+    'discovery_schedule' => [
+        'local' => (bool) env('IC_DISCOVERY_SCHEDULE', false),
+        'external' => (bool) env('IC_EXTERNAL_SCHEDULE', false),
+        'ordering' => (bool) env('IC_ORDERING_SCHEDULE', false),
+        'source' => env('IC_DISCOVERY_SOURCE', 'both'),
+    ],
+
     // Time of the daily run, in the app's timezone.
     'run_at' => env('HARVEST_RUN_AT', '02:00'),
 ];
