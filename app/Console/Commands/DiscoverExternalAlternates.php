@@ -89,6 +89,9 @@ class DiscoverExternalAlternates extends Command
                 $skipped['technical_screen']++;
                 continue;
             }
+            if ($eligible >= 2) {
+                break;
+            }
             $eligible++;
             $this->line($mpn.' | '.$maker.' | potential alternate');
             if (!$this->option('import')) {
@@ -105,7 +108,7 @@ class DiscoverExternalAlternates extends Command
         }
         $this->info("External results: ".count($products)."; eligible: {$eligible}; imported: {$imported}");
         if ($this->option('import')) {
-            $discovery->discoverFor($original, 20);
+            $discovery->discoverFor($original, 2);
         }
         return self::SUCCESS;
     }
