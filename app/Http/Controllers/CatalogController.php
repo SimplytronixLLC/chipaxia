@@ -106,7 +106,7 @@ class CatalogController extends Controller
                 'part_number' => $a->candidatePart->part_number,
                 'manufacturer' => $a->candidatePart->manufacturer,
                 'package_type' => $a->candidatePart->package_type,
-                'matched_specs' => $a->matched_specs,
+                'spec_comparison' => app(\App\Services\AlternateDiscoveryService::class)->publicSpecComparison($part, $a->candidatePart),
                 'stock' => $a->candidatePart->activeStockOffers->sum('quantity'),
                 'price' => $a->candidatePart->activeStockOffers->min('unit_price'),
             ])->values();
