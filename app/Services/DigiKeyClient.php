@@ -23,6 +23,11 @@ class DigiKeyClient
             throw new RuntimeException('CA API keys are not set.');
         }
 
+        return Cache::lock('digikey:call', 90)->block(5, fn () => $this->lookupLocked($candidate, $id, $secret));
+    }
+
+    private function lookupLocked(PartCandidate $candidate, string $id, string $secret): bool
+    {
         $counter = 'digikey:calls:'.now()->toDateString();
         Cache::add($counter, 0, now()->addDays(2));
 
