@@ -41,7 +41,7 @@ class DiscoverExternalAlternates extends Command
         $excluded = $local->pluck('candidate_part_id')
             ->merge($original->originalReplacements()->pluck('replacement_part_id'))
             ->merge(AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id'))->all();
-        $cacheKey = 'ic-external:v53:'.hash('sha256', json_encode([
+        $cacheKey = 'ic-external:v71:'.hash('sha256', json_encode([
             $original->id, $original->part_number, $original->manufacturer, $original->category,
             $original->specifications, $source, $slots, $excluded,
         ], JSON_THROW_ON_ERROR));
@@ -53,78 +53,17 @@ class DiscoverExternalAlternates extends Command
             $this->error('External import requires permission for every selected provider.');
             return self::FAILURE;
         }
-        $complete = true;
-        $mouserProducts = [];
-        if ($source !== 'digikey') {
-            try {
-                $suggestions = app(\App\Services\MouserAlternateSearch::class)->suggestions($original);
-                $this->line('Mouser suggested references: '.(implode(', ', $suggestions['references']) ?: 'none'));
-                foreach ($suggestions['products'] as $row) {
-                    $mouserProducts[] = [
-                        'ManufacturerProductNumber' => $row['ManufacturerPartNumber'] ?? '',
-                        'Manufacturer' => ['Name' => $row['Manufacturer'] ?? ''],
-                        'Category' => ['Name' => $row['Category'] ?? ''],
-                        'Description' => ['ProductDescription' => $row['Description'] ?? ''],
-                        'DatasheetUrl' => $row['DataSheetUrl'] ?? null,
-                        'Parameters' => array_map(fn ($a) => ['ParameterText' => $a['AttributeName'] ?? '', 'ValueText' => $a['AttributeValue'] ?? ''], $row['ProductAttributes'] ?? []),
-                        '_source' => 'Mouser',
-                    ];
-                }
-            } catch (\Throwable) {
-                $complete = false;
-                $this->warn('Mouser lookup failed or quota exhausted.');
-                if ($source === 'mouser') {
-                    return self::FAILURE;
-                }
-            }
+        if (!$discovery->hasDiscoveryEvidence($original)) {
+            $this->info('Missing mandatory discovery evidence or unsupported category; external search skipped.');
+            return self::SUCCESS;
         }
-        if ($this->option('import') && $source !== 'digikey' && !config('harvest.mouser_show_on_site')) {
-            $this->error('Mouser import requires permission and MOUSER_SHOW_ON_SITE=true.');
-            return self::FAILURE;
-        }
-        if ($this->option('import') && $source !== 'mouser' && !config('harvest.digikey.show_on_site')) {
-            $this->error('Catalog import requires DigiKey permission and DIGIKEY_SHOW_ON_SITE=true.');
-            return self::FAILURE;
-        }
-        $id = (string) config('harvest.digikey.client_id');
-        $secret = (string) config('harvest.digikey.client_secret');
-        if ($source !== 'mouser' && (!$id || !$secret)) {
-            $this->error('DigiKey credentials are missing.');
-            return self::FAILURE;
-        }
-        try {
-            $products = $source === 'mouser' ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original, &$complete) {
-                $counter = 'digikey:calls:'.now()->toDateString();
-                Cache::add($counter, 0, now()->addDays(2));
-                
-                $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
-                    ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
-                $queries = $this->searchQueries($original);
-                $products = [];
-                foreach (array_unique($queries) as $keyword) {
-                    if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
-                        $complete = false;
-                        break;
-                    }
-                    $rows = Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(15)
-                        ->post('https://api.digikey.com/products/v4/search/keyword', ['Keywords' => $keyword, 'Limit' => 50])->throw()->json('Products') ?? [];
-                    $this->line("Search: ".$keyword."; results: ".count($rows));
-                    foreach ($rows as $row) {
-                        $products[strtolower(($row['Manufacturer']['Name'] ?? '').'|'.($row['ManufacturerProductNumber'] ?? ''))] = $row;
-                    }
-                }
-                return array_values($products);
-            });
-        } catch (\Throwable) {
-            $this->error('External search failed or quota exhausted. Check credentials and API access.');
-            return self::FAILURE;
-        }
-        $products = array_merge($mouserProducts, $products);
         $seen = [];
         $eligible = 0;
         $imported = 0;
         $skipped = ['identity_or_category' => 0, 'technical_screen' => 0];
+        $screen = function (array $products) use ($original, $discovery, $slots, $excluded, &$seen, &$eligible, &$imported, &$skipped) {
         foreach ($products as $product) {
+            if ($eligible >= $slots) break;
             $mpn = strtoupper(trim((string) ($product['ManufacturerProductNumber'] ?? '')));
             $maker = trim((string) ($product['Manufacturer']['Name'] ?? ''));
             $category = trim((string) ($product['Category']['Name'] ?? ''));
@@ -182,6 +121,81 @@ class DiscoverExternalAlternates extends Command
                 if ($added) $imported++;
             }
         }
+        };
+        $complete = true;
+        $mouserProducts = [];
+        if ($source !== 'digikey') {
+            try {
+                $suggestions = app(\App\Services\MouserAlternateSearch::class)->suggestions($original);
+                $this->line('Mouser suggested references: '.(implode(', ', $suggestions['references']) ?: 'none'));
+                foreach ($suggestions['products'] as $row) {
+                    $mouserProducts[] = [
+                        'ManufacturerProductNumber' => $row['ManufacturerPartNumber'] ?? '',
+                        'Manufacturer' => ['Name' => $row['Manufacturer'] ?? ''],
+                        'Category' => ['Name' => $row['Category'] ?? ''],
+                        'Description' => ['ProductDescription' => $row['Description'] ?? ''],
+                        'DatasheetUrl' => $row['DataSheetUrl'] ?? null,
+                        'Parameters' => array_map(fn ($a) => ['ParameterText' => $a['AttributeName'] ?? '', 'ValueText' => $a['AttributeValue'] ?? ''], $row['ProductAttributes'] ?? []),
+                        '_source' => 'Mouser',
+                    ];
+                }
+            } catch (\Throwable) {
+                $complete = false;
+                $this->warn('Mouser lookup failed or quota exhausted.');
+                if ($source === 'mouser') {
+                    return self::FAILURE;
+                }
+            }
+        }
+        if ($this->option('import') && $source !== 'digikey' && !config('harvest.mouser_show_on_site')) {
+            $this->error('Mouser import requires permission and MOUSER_SHOW_ON_SITE=true.');
+            return self::FAILURE;
+        }
+        if ($this->option('import') && $source !== 'mouser' && !config('harvest.digikey.show_on_site')) {
+            $this->error('Catalog import requires DigiKey permission and DIGIKEY_SHOW_ON_SITE=true.');
+            return self::FAILURE;
+        }
+        $screen($mouserProducts);
+        $id = (string) config('harvest.digikey.client_id');
+        $secret = (string) config('harvest.digikey.client_secret');
+        if ($eligible < $slots && $source !== 'mouser' && (!$id || !$secret)) {
+            $this->error('DigiKey credentials are missing.');
+            return self::FAILURE;
+        }
+        try {
+            $products = ($source === 'mouser' || $eligible >= $slots) ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original, &$complete, $screen, &$eligible, $slots) {
+                $counter = 'digikey:calls:'.now()->toDateString();
+                Cache::add($counter, 0, now()->addDays(2));
+                
+                $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
+                    ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
+                $queries = $this->searchQueries($original);
+                $products = [];
+                foreach (array_unique($queries) as $keyword) {
+                    if ($eligible >= $slots) break;
+                    if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
+                        $complete = false;
+                        break;
+                    }
+                    $rows = Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(15)
+                        ->post('https://api.digikey.com/products/v4/search/keyword', ['Keywords' => $keyword, 'Limit' => 50])->throw()->json('Products') ?? [];
+                    $this->line("Search: ".$keyword."; results: ".count($rows));
+                    $fresh = [];
+                    foreach ($rows as $row) {
+                        $key = strtolower(($row['Manufacturer']['Name'] ?? '').'|'.($row['ManufacturerProductNumber'] ?? ''));
+                        if (!isset($products[$key])) $fresh[] = $row;
+                        $products[$key] = $row;
+                    }
+                    $screen($fresh);
+                }
+                return array_values($products);
+            });
+        } catch (\Throwable) {
+            $this->error('External search failed or quota exhausted. Check credentials and API access.');
+            return self::FAILURE;
+        }
+        $products = array_merge($mouserProducts, $products);
+        if ($eligible >= $slots) $this->info('Candidate target reached; remaining searches skipped.');
         foreach ($skipped as $reason => $count) {
             $this->line("Rejected {$reason}: {$count}");
         }
