@@ -8,8 +8,10 @@ use App\Models\PartCandidate;
 use App\Services\CatalogImportService;
 use App\Services\DatasheetReader;
 use App\Services\DigiKeyClient;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -22,12 +24,19 @@ use Throwable;
 
 class PartCandidateController extends Controller
 {
-    public function index(CatalogImportService $importer, DatasheetReader $reader): Response
+    /** How many parts one "publish all" click handles. */
+    private const BULK_LIMIT = 200;
+
+    public function index(Request $request, CatalogImportService $importer, DatasheetReader $reader): Response
     {
+        $search = $request->string('q')->trim()->toString();
+
         return Inertia::render('Admin/Candidates/Index', [
-            'candidates' => PartCandidate::where('status', 'pending')
-                ->oldest('id')
+            'q' => $search,
+            'digikeyDefault' => (bool) config('harvest.digikey.show_on_site'),
+            'candidates' => $this->pending($search)
                 ->paginate(30)
+                ->withQueryString()
                 ->through(function (PartCandidate $candidate) use ($importer, $reader) {
                     $raw = json_decode($candidate->raw_data, true) ?: [];
 
@@ -35,14 +44,8 @@ class PartCandidateController extends Controller
                         // Another maker, or a brand since bought, may use the same number.
                         'also_listed_under' => Part::where('part_number', $candidate->part_number)->pluck('manufacturer'),
                         ...$candidate->only(['id', 'source', 'manufacturer', 'part_number', 'category', 'description']),
-                        'suggestions' => collect($importer->siblingSpecs($candidate))
-                            ->concat($raw['DatasheetSuggestions'] ?? [])
-                            ->concat($reader->suggest((string) $candidate->description))
-                            ->unique('name')
-                            ->reject(fn (array $s) => array_key_exists($s['name'], $importer->candidateSpecs($candidate)))
-                            ->values(),
+                        'suggestions' => $this->suggestions($candidate, $importer, $reader),
                         'digikey' => $raw['DigiKey']['specs'] ?? null,
-                        'digikey_publishes' => (bool) config('harvest.digikey.show_on_site'),
                         'image_url' => $raw['ImagePath'] ?? null,
                         'datasheet_url' => $raw['DataSheetUrl'] ?? null,
                         'source_url' => $raw['ProductDetailUrl'] ?? null,
@@ -57,41 +60,104 @@ class PartCandidateController extends Controller
     public function update(Request $request, CatalogImportService $importer): RedirectResponse
     {
         $data = $request->validate([
-            'ids' => ['required', 'array', 'max:30'],
+            'ids' => ['required_without:all', 'array', 'max:30'],
             'ids.*' => ['integer'],
+            'all' => ['boolean'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'include_digikey' => ['boolean'],
             'status' => ['required', Rule::in(['approved', 'rejected'])],
         ]);
 
+        $all = $request->boolean('all');
+
+        // Rejecting is one click from losing the whole queue, so it needs chosen rows.
+        if ($all && $data['status'] === 'rejected') {
+            throw ValidationException::withMessages(['status' => 'Select the parts to reject.']);
+        }
+
+        if ($request->has('include_digikey')) {
+            config(['harvest.digikey.show_on_site' => $request->boolean('include_digikey')]);
+        }
+
+        $query = $all
+            ? $this->pending((string) ($data['q'] ?? ''))
+            : PartCandidate::where('status', 'pending')->whereIn('id', $data['ids']);
+
+        $done = 0;
         $skipped = 0;
 
-        $done = DB::transaction(function () use ($data, $importer, &$skipped) {
-            // Only pending rows, so a second click cannot publish twice.
-            $candidates = PartCandidate::whereIn('id', $data['ids'])
-                ->where('status', 'pending')
-                ->lockForUpdate()
-                ->get();
-
-            foreach ($candidates as $candidate) {
-                // Without specs it stays in the queue.
-                if ($data['status'] === 'approved' && $importer->candidateSpecs($candidate) === []) {
-                    $skipped++;
-
-                    continue;
-                }
-
-                if ($data['status'] === 'approved') {
-                    $importer->publishCandidate($candidate);
-                }
-
-                $candidate->forceFill(['status' => $data['status']])->save();
+        // Publishing everything works in batches so the request does not time out.
+        $query->select('id')->pluck('id')->chunk(50)->each(function ($ids) use ($data, $importer, $all, &$done, &$skipped) {
+            if ($all && $done >= self::BULK_LIMIT) {
+                return false;
             }
 
-            return $candidates->count() - $skipped;
+            DB::transaction(function () use ($ids, $data, $importer, &$done, &$skipped) {
+                // Only pending rows, so a second click cannot publish twice.
+                $candidates = PartCandidate::whereIn('id', $ids)
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($candidates as $candidate) {
+                    // Without specs it stays in the queue.
+                    if ($data['status'] === 'approved' && $importer->candidateSpecs($candidate) === []) {
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    if ($data['status'] === 'approved') {
+                        $importer->publishCandidate($candidate);
+                    }
+
+                    $candidate->forceFill(['status' => $data['status']])->save();
+                    $done++;
+                }
+            });
         });
 
         $note = $skipped ? " {$skipped} left in the queue: no specs." : '';
 
+        if ($all && $done >= self::BULK_LIMIT) {
+            $note .= ' Click again to publish more.';
+        }
+
         Inertia::flash('toast', ['type' => $skipped ? 'warning' : 'success', 'message' => "{$done} {$data['status']}.{$note}"]);
+
+        return back();
+    }
+
+    /**
+     * Add every suggested value to the chosen parts.
+     */
+    public function accept(Request $request, CatalogImportService $importer, DatasheetReader $reader): RedirectResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:30'], 'ids.*' => ['integer']])['ids'];
+        $parts = 0;
+
+        DB::transaction(function () use ($ids, $importer, $reader, &$parts) {
+            $candidates = PartCandidate::whereIn('id', $ids)->where('status', 'pending')->lockForUpdate()->get();
+
+            foreach ($candidates as $candidate) {
+                $suggestions = $this->suggestions($candidate, $importer, $reader);
+
+                if ($suggestions->isEmpty()) {
+                    continue;
+                }
+
+                $raw = json_decode($candidate->raw_data, true) ?: [];
+
+                foreach ($suggestions as $s) {
+                    $raw['ProductAttributes'][] = ['AttributeName' => $s['name'], 'AttributeValue' => $s['value']];
+                }
+
+                $candidate->forceFill(['raw_data' => json_encode($raw)])->save();
+                $parts++;
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Suggested specs added to {$parts} part(s)."]);
 
         return back();
     }
@@ -193,5 +259,30 @@ class PartCandidateController extends Controller
         $candidate->update(['raw_data' => json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
 
         return back();
+    }
+    /** The review queue, optionally narrowed by part number or maker. */
+    private function pending(string $search): Builder
+    {
+        return PartCandidate::where('status', 'pending')
+            ->when($search !== '', fn (Builder $query) => $query->where(
+                fn (Builder $match) => $match
+                    ->where('part_number', 'like', "%{$search}%")
+                    ->orWhere('manufacturer', 'like', "%{$search}%")
+            ))
+            ->oldest('id');
+    }
+
+    /** Values from sibling parts, the datasheet and the description, not yet in the specs. */
+    private function suggestions(PartCandidate $candidate, CatalogImportService $importer, DatasheetReader $reader): Collection
+    {
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $have = $importer->candidateSpecs($candidate);
+
+        return collect($importer->siblingSpecs($candidate))
+            ->concat($raw['DatasheetSuggestions'] ?? [])
+            ->concat($reader->suggest((string) $candidate->description))
+            ->unique('name')
+            ->reject(fn (array $s) => array_key_exists($s['name'], $have))
+            ->values();
     }
 }

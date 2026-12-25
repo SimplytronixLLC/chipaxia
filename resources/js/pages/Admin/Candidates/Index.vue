@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 const props = defineProps<{
+    q: string;
+    digikeyDefault: boolean;
     candidates: {
         data: Array<{
             id: number;
@@ -17,7 +19,6 @@ const props = defineProps<{
             source_url: string | null;
             specs: string[];
             digikey: Record<string, string> | null;
-            digikey_publishes: boolean;
             suggestions: Array<{ name: string; value: string; line: string }>;
             also_listed_under: string[];
         }>;
@@ -26,8 +27,69 @@ const props = defineProps<{
     };
 }>();
 
+const includeDigikey = ref(props.digikeyDefault);
+const search = ref(props.q);
+const selected = ref<number[]>([]);
+
+// Never act on rows that are no longer on screen.
+watch(
+    () => props.candidates.data,
+    (rows) => {
+        selected.value = selected.value.filter((id) => rows.some((row) => row.id === id));
+    },
+);
+
+const allSelected = computed({
+    get: () => props.candidates.data.length > 0 && selected.value.length === props.candidates.data.length,
+    set: (on: boolean) => {
+        selected.value = on ? props.candidates.data.map((row) => row.id) : [];
+    },
+});
+
+const canPublish = (row: (typeof props.candidates.data)[number]) =>
+    row.specs.length > 0 || (includeDigikey.value && !!row.digikey);
+
+const digikeyNote = () =>
+    includeDigikey.value ? ' DigiKey specs will be shown publicly: only do this if DigiKey approved that in writing.' : '';
+
 const decide = (ids: number[], status: 'approved' | 'rejected') =>
-    router.patch('/admin/candidates', { ids, status }, { preserveScroll: true });
+    router.patch('/admin/candidates', { ids, status, include_digikey: includeDigikey.value }, { preserveScroll: true });
+
+const publishSelected = () => {
+    const rows = props.candidates.data.filter((row) => selected.value.includes(row.id));
+    const flagged = rows.filter((row) => row.also_listed_under.length).length;
+    const warning = flagged ? ` ${flagged} may be duplicates.` : '';
+
+    if (window.confirm(`Publish ${rows.length} selected parts?${warning}${digikeyNote()}`)) {
+        decide(selected.value, 'approved');
+    }
+};
+
+const rejectSelected = () => {
+    if (window.confirm(`Reject ${selected.value.length} selected parts?`)) {
+        decide(selected.value, 'rejected');
+    }
+};
+
+const acceptSelected = () => {
+    if (window.confirm(`Add every suggested value to ${selected.value.length} selected parts? Check the values first.`)) {
+        router.post('/admin/candidates/accept', { ids: selected.value }, { preserveScroll: true });
+    }
+};
+
+const publishAll = () => {
+    const scope = props.q ? ` matching "${props.q}"` : '';
+
+    if (window.confirm(`Publish every waiting part${scope} that has specs (up to about 200 per click)? Possible duplicates are included.${digikeyNote()}`)) {
+        router.patch(
+            '/admin/candidates',
+            { all: true, q: props.q, status: 'approved', include_digikey: includeDigikey.value },
+            { preserveScroll: true },
+        );
+    }
+};
+
+const runSearch = () => router.get('/admin/candidates', search.value ? { q: search.value } : {}, { preserveState: true });
 
 const addSpecs = (id: number) => {
     const specs = window.prompt('Specs from the datasheet, as Name: value. Separate several with ;');
@@ -67,17 +129,6 @@ const acceptAll = (id: number, suggestions: Array<{ name: string; value: string 
 
 const fromDigiKey = (ids: number[]) =>
     router.post('/admin/candidates/digikey', { ids }, { preserveScroll: true });
-
-const approvePage = () => {
-    const ids = props.candidates.data.map((row) => row.id);
-
-    const flagged = props.candidates.data.filter((row) => row.also_listed_under.length).length;
-    const warning = flagged ? ` ${flagged} may be duplicates.` : '';
-
-    if (window.confirm(`Publish all ${ids.length} parts on this page?${warning}`)) {
-        decide(ids, 'approved');
-    }
-};
 </script>
 
 <template>
@@ -88,20 +139,31 @@ const approvePage = () => {
             <button
                 v-if="candidates.data.length"
                 type="button"
-                class="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
-                @click="fromDigiKey(candidates.data.map((row) => row.id))"
-            >
-                DigiKey specs for this page
-            </button>
-            <button
-                v-if="candidates.data.length"
-                type="button"
                 class="rounded-md bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-amber-400"
-                @click="approvePage"
+                @click="publishAll"
             >
-                Publish this page
+                Publish all ready
             </button>
         </template>
+
+        <div class="mb-4 flex flex-wrap items-center gap-3 text-xs">
+            <form class="flex gap-2" @submit.prevent="runSearch">
+                <input v-model="search" type="search" placeholder="Part number or manufacturer" class="w-64 rounded-md border border-slate-300 px-3 py-1.5" />
+                <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 font-semibold text-slate-700">Search</button>
+            </form>
+            <label class="flex items-center gap-2 text-slate-700">
+                <input v-model="includeDigikey" type="checkbox" />
+                Include DigiKey specs when publishing
+            </label>
+        </div>
+
+        <div v-if="selected.length" class="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <span class="font-semibold text-slate-950">{{ selected.length }} selected</span>
+            <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="publishSelected">Publish</button>
+            <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="acceptSelected">Accept suggestions</button>
+            <button type="button" class="font-semibold text-slate-700 hover:underline" @click="fromDigiKey(selected)">Fetch DigiKey specs</button>
+            <button type="button" class="font-semibold text-red-600 hover:underline" @click="rejectSelected">Reject</button>
+        </div>
 
         <p v-if="datasheetError" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
             {{ datasheetError }}
@@ -111,6 +173,9 @@ const approvePage = () => {
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase">
                     <tr>
+                        <th class="w-8 py-3 pl-5">
+                            <input v-model="allSelected" type="checkbox" aria-label="Select all on this page" />
+                        </th>
                         <th class="px-5 py-3">Part</th>
                         <th class="px-5 py-3">Details</th>
                         <th class="px-5 py-3">Source</th>
@@ -119,6 +184,9 @@ const approvePage = () => {
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                     <tr v-for="row in candidates.data" :key="row.id" class="align-top">
+                        <td class="py-3 pl-5">
+                            <input v-model="selected" type="checkbox" :value="row.id" :aria-label="`Select ${row.part_number}`" />
+                        </td>
                         <td class="px-5 py-3">
                             <div class="flex gap-3">
                                 <img v-if="row.image_url" :src="row.image_url" :alt="row.part_number" class="size-12 object-contain" loading="lazy" />
@@ -138,12 +206,12 @@ const approvePage = () => {
                                 <summary class="cursor-pointer text-slate-500">{{ row.specs.length }} specs</summary>
                                 <p v-for="(spec, i) in row.specs" :key="i">{{ spec }}</p>
                             </details>
-                            <p v-if="!row.specs.length" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
+                            <p v-if="!canPublish(row)" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
                             <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="addSpecs(row.id)">Add specs</button>
                             <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="fromDigiKey([row.id])">DigiKey specs</button>
                             <details v-if="row.digikey" class="mt-1">
                                 <summary class="cursor-pointer text-slate-500">
-                                    DigiKey: {{ Object.keys(row.digikey).length }} specs{{ row.digikey_publishes ? '' : ' (not published)' }}
+                                    DigiKey: {{ Object.keys(row.digikey).length }} specs{{ includeDigikey ? '' : ' (not published)' }}
                                 </summary>
                                 <p v-for="(value, name) in row.digikey" :key="name">{{ name }}: {{ value }}</p>
                             </details>
@@ -167,12 +235,12 @@ const approvePage = () => {
                             <a v-if="row.datasheet_url" :href="row.datasheet_url" target="_blank" rel="noopener noreferrer" class="block hover:underline">Datasheet</a>
                         </td>
                         <td class="px-5 py-3 text-right whitespace-nowrap">
-                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40" :disabled="!row.specs.length" @click="decide([row.id], 'approved')">Publish</button>
+                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40" :disabled="!canPublish(row)" @click="decide([row.id], 'approved')">Publish</button>
                             <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide([row.id], 'rejected')">Reject</button>
                         </td>
                     </tr>
                     <tr v-if="!candidates.data.length">
-                        <td colspan="4" class="px-5 py-10 text-center text-xs text-slate-500">Nothing waiting for review.</td>
+                        <td colspan="5" class="px-5 py-10 text-center text-xs text-slate-500">Nothing waiting for review.</td>
                     </tr>
                 </tbody>
             </table>

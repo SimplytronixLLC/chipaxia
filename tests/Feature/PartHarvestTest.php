@@ -201,3 +201,59 @@ test('DigiKey specs stay private until showing them is approved', function () {
     expect(Part::sole()->specifications)->toBe(['Core' => '8051'])
         ->and(Part::sole()->specs_source)->toBe('DigiKey');
 });
+
+test('publish all takes every part with specs and matching the search', function () {
+    $spec = json_encode(['ProductAttributes' => [['AttributeName' => 'Core', 'AttributeValue' => '8051']]]);
+
+    foreach (['AB1' => $spec, 'AB2' => '{}', 'ZZ9' => $spec] as $number => $raw) {
+        PartCandidate::create(['source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => $number, 'raw_data' => $raw]);
+    }
+
+    $this->actingAs(harvestAdmin())
+        ->patch('/admin/candidates', ['all' => true, 'q' => 'AB', 'status' => 'approved'])
+        ->assertSessionHasNoErrors();
+
+    expect(Part::pluck('part_number')->all())->toBe(['AB1'])
+        ->and(PartCandidate::where('status', 'pending')->pluck('part_number')->all())->toBe(['AB2', 'ZZ9']);
+});
+
+test('the whole queue cannot be rejected at once', function () {
+    PartCandidate::create(['source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1', 'raw_data' => '{}']);
+
+    $this->actingAs(harvestAdmin())
+        ->patch('/admin/candidates', ['all' => true, 'status' => 'rejected'])
+        ->assertSessionHasErrors('status');
+
+    expect(PartCandidate::sole()->status)->toBe('pending');
+});
+
+test('an admin chooses whether DigiKey specs are published', function () {
+    $candidate = PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1',
+        'raw_data' => json_encode(['DigiKey' => ['specs' => ['Core' => '8051']]]),
+    ]);
+    $admin = harvestAdmin();
+    $publish = fn (bool $include) => $this->actingAs($admin)->patch('/admin/candidates', [
+        'ids' => [$candidate->id], 'status' => 'approved', 'include_digikey' => $include,
+    ]);
+
+    $publish(false);
+    expect(Part::count())->toBe(0);
+
+    $publish(true);
+    expect(Part::sole()->specs_source)->toBe('DigiKey');
+});
+
+test('suggestions can be accepted for several parts at once', function () {
+    $ids = collect(['A1', 'A2'])->map(fn (string $number) => PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => $number,
+        'description' => 'MCU 256KB Flash QFN-48', 'raw_data' => '{}',
+    ])->id)->all();
+
+    $this->actingAs(harvestAdmin())->post('/admin/candidates/accept', ['ids' => $ids])->assertSessionHasNoErrors();
+
+    foreach (PartCandidate::all() as $candidate) {
+        expect(app(CatalogImportService::class)->candidateSpecs($candidate))
+            ->toBe(['Package' => 'QFN-48', 'Flash Memory' => '256KB']);
+    }
+});

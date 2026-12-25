@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::post('candidates/{candidate}/datasheet', [PartCandidateController::class, 'datasheet'])->name('candidates.datasheet');
 
+        Route::post('candidates/accept', [PartCandidateController::class, 'accept'])->name('candidates.accept');
         Route::post('candidates/digikey', [PartCandidateController::class, 'digikey'])->name('candidates.digikey');
 
         Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
