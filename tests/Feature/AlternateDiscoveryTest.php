@@ -97,11 +97,14 @@ test('ordering variants use fresh permitted inventory without combining distribu
     $inventory->capture($variant, ['_source'=>'Mouser','_availability'=>'1,200 In Stock','_moq'=>'1']);
     $inventory->capture($variant, ['QuantityAvailable'=>900]);
     $service = app(\App\Services\AlternateDiscoveryService::class);
-    $row = $service->orderingVariants($original, 1500)[0];
+    $row = $service->orderingVariants($original, 1500, true)[0];
     expect($row['rank'])->toBe(2)->and($row['coverage'])->toBe(1200);
-    expect($service->orderingVariants($original, 1000)[0]['rank'])->toBe(1);
+    expect($service->orderingVariants($original, 1000, true)[0]['rank'])->toBe(1);
+    $public = $service->orderingVariants($original, 1000)[0];
+    expect($public)->not->toHaveKey('distributor_inventory')
+        ->and($public['rank'])->toBe(3)->and($public['coverage'])->toBe(0);
     \Illuminate\Support\Facades\DB::table('distributor_inventory')->update(['checked_at'=>now()->subDays(2)]);
-    expect($service->orderingVariants($original, 1000)[0]['rank'])->toBe(3);
+    expect($service->orderingVariants($original, 1000, true)[0]['rank'])->toBe(3);
     config(['harvest.mouser_show_on_site'=>false, 'harvest.digikey.show_on_site'=>false]);
-    expect($service->orderingVariants($original, 1000)[0]['distributor_inventory'])->toBe([]);
+    expect($service->orderingVariants($original, 1000, true)[0]['distributor_inventory'])->toBe([]);
 });

@@ -13,7 +13,7 @@ use Inertia\Response;
 
 class CatalogController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|\Illuminate\Http\RedirectResponse
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
@@ -23,6 +23,12 @@ class CatalogController extends Controller
             'has_replacement' => ['nullable', 'boolean'],
             'sort' => ['nullable', 'string', 'in:part_number,stock,price,lifecycle'],
         ]);
+
+        if ($request->boolean('direct') && filled($filters['q'] ?? null)) {
+            $matches = Part::whereRaw('LOWER(part_number) = ?', [strtolower(trim($filters['q']))])->limit(2)->pluck('id');
+            if ($matches->count() === 1) return redirect('/catalog/'.$matches->first());
+            return redirect('/catalog?'.http_build_query(['q' => trim($filters['q'])]));
+        }
 
         $query = Part::query()
             ->search($filters['q'] ?? null)
