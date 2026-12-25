@@ -52,7 +52,39 @@ class CatalogController extends Controller
             ->withQueryString()
             ->through(fn (Part $part) => ChipaxiaPresenter::part($part, $userId));
 
+        $expansion = null;
+        $mpn = trim($filters['q'] ?? '');
+        if (config('harvest.catalog_expansion.enabled')
+            && config('queue.default') === 'database'
+            && $parts->total() === 0
+            && !filled($filters['status'] ?? null) && !filled($filters['category'] ?? null)
+            && empty($filters['in_stock']) && empty($filters['has_replacement'])
+            && preg_match('/^[A-Za-z0-9][A-Za-z0-9.+#_\/-]{2,119}$/D', $mpn)
+            && preg_match('/[0-9]/', $mpn)) {
+            $key = \App\Jobs\ExpandCatalogMpn::key($mpn);
+            $expansion = \Illuminate\Support\Facades\Cache::get($key);
+            if (!$expansion) {
+                $expansion = \Illuminate\Support\Facades\Cache::lock('catalog-expansion:admission', 10)->get(function () use ($key, $mpn) {
+                    $cache = \Illuminate\Support\Facades\Cache::class;
+                    if ($state = $cache::get($key)) return $state;
+                    $counter = 'catalog-expansion:daily:'.now()->toDateString();
+                    $cache::add($counter, 0, now()->addDays(2));
+                    if ((int) $cache::get($counter) >= config('harvest.catalog_expansion.daily_requests')) return 'unavailable';
+                    $cache::increment($counter);
+                    $cache::put($key, 'pending', now()->addMinutes(15));
+                    try {
+                        \App\Jobs\ExpandCatalogMpn::dispatch($mpn)->onConnection('database')->onQueue('catalog-expansion');
+                    } catch (\Throwable) {
+                        $cache::put($key, 'unavailable', now()->addMinutes(15));
+                        return 'unavailable';
+                    }
+                    return 'pending';
+                }) ?: 'unavailable';
+            }
+        }
+
         return Inertia::render('Catalog/Index', [
+            'expansion' => $expansion,
             'parts' => $parts,
             'stats' => [
                 'tracked' => Part::count(),
