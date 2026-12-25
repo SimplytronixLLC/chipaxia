@@ -34,7 +34,9 @@ class PartCandidateController extends Controller
                         // Another maker, or a brand since bought, may use the same number.
                         'also_listed_under' => Part::where('part_number', $candidate->part_number)->pluck('manufacturer'),
                         ...$candidate->only(['id', 'source', 'manufacturer', 'part_number', 'category', 'description']),
-                        'suggestions' => collect($raw['DatasheetSuggestions'] ?? [])
+                        'suggestions' => collect($importer->siblingSpecs($candidate))
+                            ->concat($raw['DatasheetSuggestions'] ?? [])
+                            ->unique('name')
                             ->reject(fn (array $s) => array_key_exists($s['name'], $importer->candidateSpecs($candidate)))
                             ->values(),
                         'image_url' => $raw['ImagePath'] ?? null,

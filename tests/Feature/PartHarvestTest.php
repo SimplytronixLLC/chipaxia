@@ -155,3 +155,18 @@ test('datasheet values are suggested, not saved as specs', function () {
     expect(array_column($raw['DatasheetSuggestions'], 'value', 'name'))->toBe(['Supply Voltage' => '2.7 V to 5.5 V', 'Flash Memory' => '64 KB'])
         ->and(app(CatalogImportService::class)->candidateSpecs($candidate->fresh()))->toBe([]);
 });
+
+test('specs are suggested from the same chip in other packaging', function () {
+    Part::create([
+        'part_number' => 'ATSAMD20G18A-MU', 'manufacturer' => 'Microchip Technology', 'category' => 'MCU',
+        'description' => '', 'specifications' => ['Core' => 'ARM Cortex M0+', 'Packaging' => 'Tray'],
+    ]);
+    $candidate = PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Microchip Technology / Atmel',
+        'part_number' => 'ATSAMD20G18A-MUT', 'raw_data' => '{}',
+    ]);
+
+    $suggestions = app(CatalogImportService::class)->siblingSpecs($candidate);
+
+    expect(array_column($suggestions, 'value', 'name'))->toBe(['Core' => 'ARM Cortex M0+']);
+});

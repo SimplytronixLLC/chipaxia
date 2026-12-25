@@ -145,7 +145,7 @@ class PartHarvester
     }
 
     /** "Microchip", "Microchip Technology" and "Microchip Technology / Atmel" are one maker. */
-    private static function makerKey(string $name): string
+    public static function makerKey(string $name): string
     {
         $name = Str::lower(Str::before($name, '/'));
         $name = preg_replace('/\b(technology|technologies|semiconductors?|inc|incorporated|corp|corporation|ltd)\b/', '', $name);

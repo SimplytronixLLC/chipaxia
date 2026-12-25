@@ -56,6 +56,13 @@ const upload = (id: number, event: Event) => {
 const accept = (id: number, name: string, value: string) =>
     router.post(`/admin/candidates/${id}/specs`, { specs: `${name}: ${value}` }, { preserveScroll: true });
 
+const acceptAll = (id: number, suggestions: Array<{ name: string; value: string }>) =>
+    router.post(
+        `/admin/candidates/${id}/specs`,
+        { specs: suggestions.map((s) => `${s.name}: ${s.value}`).join('\n') },
+        { preserveScroll: true },
+    );
+
 const approvePage = () => {
     const ids = props.candidates.data.map((row) => row.id);
 
@@ -125,6 +132,9 @@ const approvePage = () => {
                                 Upload datasheet PDF
                                 <input type="file" accept="application/pdf" class="hidden" @change="upload(row.id, $event)" />
                             </label>
+                            <button v-if="row.suggestions.length > 1" type="button" class="mt-2 block font-semibold text-emerald-700 underline" @click="acceptAll(row.id, row.suggestions)">
+                                Accept all {{ row.suggestions.length }}
+                            </button>
                             <div v-for="s in row.suggestions" :key="s.name" class="mt-2 rounded border border-amber-200 bg-amber-50 p-2">
                                 <p class="font-semibold">{{ s.name }}: {{ s.value }}</p>
                                 <p class="text-slate-500">“{{ s.line }}”</p>

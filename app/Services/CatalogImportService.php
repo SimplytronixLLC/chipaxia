@@ -68,6 +68,47 @@ class CatalogImportService
         );
     }
 
+    /**
+     * Specs of the same chip in other packaging, already in the catalog. Only the
+     * maker's own reel and tube endings are swapped, and an admin still confirms.
+     *
+     * @return array<int, array{name: string, value: string, line: string}>
+     */
+    public function siblingSpecs(PartCandidate $candidate): array
+    {
+        $mpn = $candidate->part_number;
+        $maker = PartHarvester::makerKey($candidate->manufacturer);
+
+        $variants = match (true) {
+            // ATSAMD20G18A-MUT and -MU; PIC16F877AT-I/PT and PIC16F877A-I/PT.
+            str_starts_with($maker, 'microchip') => [preg_replace('/T$/', '', $mpn), preg_replace('/T(?=-)/', '', $mpn), $mpn.'T'],
+            // DBVR and DBVT are two reel sizes.
+            $maker === 'texasinstruments' => [preg_replace('/R$/', 'T', $mpn), preg_replace('/T$/', 'R', $mpn), preg_replace('/R$/', '', $mpn)],
+            $maker === 'infineon' => [preg_replace('/TRPBF$/', 'PBF', $mpn), preg_replace('/PBF$/', 'TRPBF', $mpn)],
+            $maker === 'micron' => [preg_replace('/ TR$/', '', $mpn), $mpn.' TR'],
+            default => [],
+        };
+
+        $sibling = Part::whereIn('part_number', array_diff(array_unique($variants), [$mpn]))
+            ->whereNotNull('specifications')
+            ->get()
+            ->first(fn (Part $part) => PartHarvester::makerKey($part->manufacturer) === $maker);
+
+        if (! $sibling) {
+            return [];
+        }
+
+        return collect($sibling->specifications)
+            ->reject(fn ($value, $name) => preg_match('/packaging|pack (qty|quantity)|lead time|availability|stock/i', (string) $name))
+            ->map(fn ($value, $name) => [
+                'name' => (string) $name,
+                'value' => (string) $value,
+                'line' => "Same as {$sibling->part_number} in your catalog",
+            ])
+            ->values()
+            ->all();
+    }
+
     /** Adds a reviewed candidate to the catalog. */
     public function publishCandidate(PartCandidate $candidate): void
     {
