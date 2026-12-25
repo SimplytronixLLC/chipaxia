@@ -175,3 +175,15 @@ if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
         ->hourlyAt(50)->when(fn () => config('harvest.discovery_schedule.ordering') && $providerReady())
         ->withoutOverlapping(120);
 }
+
+
+// Process the existing backlog independently of keyword harvesting.
+Schedule::command('chipaxia:process-harvest')
+    ->hourlyAt(15)
+    ->when(fn () => config('harvest.automation.enabled')
+        && config('harvest.mouser_show_on_site')
+        && config('harvest.digikey.show_on_site')
+        && filled(config('harvest.digikey.client_id'))
+        && filled(config('harvest.digikey.client_secret')))
+    ->withoutOverlapping(120)
+    ->runInBackground();
