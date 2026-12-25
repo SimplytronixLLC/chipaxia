@@ -46,22 +46,37 @@ const allSelected = computed({
     },
 });
 
-const canPublish = (row: (typeof props.candidates.data)[number]) =>
-    row.specs.length > 0 || (includeDigikey.value && !!row.digikey);
+type Row = (typeof props.candidates.data)[number];
 
-const digikeyNote = () =>
-    includeDigikey.value ? ' CA specs will be shown publicly: only do this if CA approved that in writing.' : '';
+const canPublish = (row: Row) => row.specs.length > 0 || !!row.digikey;
 
-const decide = (ids: number[], status: 'approved' | 'rejected') =>
-    router.patch('/admin/candidates', { ids, status, include_digikey: includeDigikey.value }, { preserveScroll: true });
+// A part with no other specs can only be published with its CA specs.
+const needsDigikey = (row: Row) => row.specs.length === 0 && !!row.digikey;
+
+const digikeyNote = (include: boolean) =>
+    include ? ' CA specs will be shown publicly: only do this if CA approved that in writing.' : '';
+
+const decide = (ids: number[], status: 'approved' | 'rejected', include = includeDigikey.value) =>
+    router.patch('/admin/candidates', { ids, status, include_digikey: include }, { preserveScroll: true });
+
+const approve = (row: Row) => {
+    const include = includeDigikey.value || needsDigikey(row);
+
+    // Ask when the box is not ticked but this part depends on CA specs.
+    if (includeDigikey.value || !include || window.confirm(`Publish ${row.part_number}?${digikeyNote(include)}`)) {
+        decide([row.id], 'approved', include);
+    }
+};
 
 const publishSelected = () => {
     const rows = props.candidates.data.filter((row) => selected.value.includes(row.id));
     const flagged = rows.filter((row) => row.also_listed_under.length).length;
     const warning = flagged ? ` ${flagged} may be duplicates.` : '';
 
-    if (window.confirm(`Publish ${rows.length} selected parts?${warning}${digikeyNote()}`)) {
-        decide(selected.value, 'approved');
+    const include = includeDigikey.value || rows.some(needsDigikey);
+
+    if (window.confirm(`Publish ${rows.length} selected parts?${warning}${digikeyNote(include)}`)) {
+        decide(selected.value, 'approved', include);
     }
 };
 
@@ -80,7 +95,7 @@ const acceptSelected = () => {
 const publishAll = () => {
     const scope = props.q ? ` matching "${props.q}"` : '';
 
-    if (window.confirm(`Publish every waiting part${scope} that has specs (up to about 200 per click)? Possible duplicates are included.${digikeyNote()}`)) {
+    if (window.confirm(`Publish every waiting part${scope} that has specs (up to about 200 per click)? Possible duplicates are included.${digikeyNote(includeDigikey.value)}`)) {
         router.patch(
             '/admin/candidates',
             { all: true, q: props.q, status: 'approved', include_digikey: includeDigikey.value },
@@ -235,7 +250,7 @@ const fromDigiKey = (ids: number[]) =>
                             <a v-if="row.datasheet_url" :href="row.datasheet_url" target="_blank" rel="noopener noreferrer" class="block hover:underline">Datasheet</a>
                         </td>
                         <td class="px-5 py-3 text-right whitespace-nowrap">
-                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40" :disabled="!canPublish(row)" @click="decide([row.id], 'approved')">Publish</button>
+                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-40" :disabled="!canPublish(row)" @click="approve(row)">Publish</button>
                             <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide([row.id], 'rejected')">Reject</button>
                         </td>
                     </tr>
