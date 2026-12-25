@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  */
 class AlternateDiscoveryService
 {
-    private const IC_CATEGORY_PATTERN = '/\b(ic|integrated circuit|microcontroller|microprocessor|memory|logic|amplifier|interface|converter|regulator|driver|transceiver|fpga|cpld|asic|sensor|clock|timing)\b/i';
+    private const IC_CATEGORY_PATTERN = '/\b(ic|integrated circuit|mcu|microcontroller|microprocessor|memory|logic|amplifier|interface|converter|regulator|driver|transceiver|fpga|cpld|asic|sensor|clock|timing)\b/i';
 
     /**
      * @return array{scanned:int,created:int,updated:int}
