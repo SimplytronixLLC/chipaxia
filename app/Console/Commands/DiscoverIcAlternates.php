@@ -5,14 +5,30 @@ namespace App\Console\Commands;
 use App\Models\Part;
 use App\Services\AlternateDiscoveryService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 
 class DiscoverIcAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID}';
+    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID} {--pending : Skip recently processed unchanged originals}';
 
     protected $description = 'Automatically discover and rank IC alternate candidates in the local catalog';
 
     public function handle(AlternateDiscoveryService $discovery): int
+    {
+        $lock = Cache::lock('chipaxia:ic-discovery-batch', 3600);
+        if (!$lock->get()) {
+            $this->warn('Another discovery batch is running.');
+            return self::FAILURE;
+        }
+        try {
+            return $this->runBatch($discovery);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function runBatch(AlternateDiscoveryService $discovery): int
     {
         $scanned = 0;
         $created = 0;
@@ -24,14 +40,40 @@ class DiscoverIcAlternates extends Command
             $parts->where('part_number', $mpn);
         }
 
+        if ($this->option('pending') && !$this->option('part')) {
+            $parts->whereNotExists(function ($query) {
+                $query->selectRaw('1')->from('ic_discovery_progress as p')
+                    ->whereColumn('p.part_id', 'parts.id')
+                    ->where('p.rules_version', 'v4')
+                    ->where('p.retry_at', '>', now())
+                    ->where(function ($q) {
+                        $q->where('p.outcome', 'failed')
+                            ->orWhereColumn('p.source_updated_at', '>=', 'parts.updated_at');
+                    });
+            });
+        }
+
         $found = false;
         $lastId = (int) $this->option('after-id');
-        $batch = $parts->where('id', '>', $lastId)->orderBy('id')->limit(max(1, (int) $this->option('limit')))->get();
+        $batch = $parts->where('id', '>', $lastId)->orderBy('id')->limit(max(1, min(500, (int) $this->option('limit'))))->get();
         $bar = $this->output->createProgressBar($batch->count());
         $bar->start();
         foreach ($batch as $part) {
                 $found = true;
-                $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
+                try {
+                    $result = DB::transaction(function () use ($discovery, $part) {
+                        $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
+                        $outcome = ($result['created'] + $result['updated']) > 0 ? 'matched' : 'no_candidate';
+                        $this->recordProgress($part, $outcome, 30);
+                        return $result;
+                    });
+                } catch (\Throwable $e) {
+                    report($e);
+                    $this->recordProgress($part, 'failed', 1);
+                    $this->newLine();
+                    $this->error('Discovery failed for part ID '.$part->id.'; retry after 24 hours.');
+                    return self::FAILURE;
+                }
                 $scanned += $result['scanned'];
                 $created += $result['created'];
                 $updated += $result['updated'];
@@ -58,5 +100,13 @@ class DiscoverIcAlternates extends Command
         $this->comment('All results remain candidates for engineering review. No verified replacements were created.');
 
         return self::SUCCESS;
+    }
+
+    private function recordProgress(Part $part, string $outcome, int $days): void
+    {
+        DB::table('ic_discovery_progress')->updateOrInsert(
+            ['part_id' => $part->id, 'rules_version' => 'v4'],
+            ['outcome' => $outcome, 'retry_at' => now()->addDays($days), 'source_updated_at' => $part->updated_at]
+        );
     }
 }
