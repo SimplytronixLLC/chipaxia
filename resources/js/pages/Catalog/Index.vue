@@ -41,6 +41,7 @@ const props = defineProps<{
         prev_page_url: string | null;
         next_page_url: string | null;
     };
+    expansion?: string | null;
     stats: { tracked: number; with_lots: number; with_replacements: number };
     categories: string[];
     statuses: string[];
@@ -287,6 +288,13 @@ const watch = (part: PartItem) => {
                 <p class="mt-1 text-sm text-muted-foreground">
                     Our brokerage desk sources on demand — submit your
                     requirement and we will find verified supply.
+                </p>
+                <div v-if="props.expansion === 'pending'" class="mt-4 text-sm" role="status">
+                    Checking additional catalog sources.
+                    <button type="button" class="ml-2 underline" @click="router.reload()">Check again</button>
+                </div>
+                <p v-else-if="props.expansion === 'unavailable'" class="mt-4 text-sm text-muted-foreground">
+                    No additional catalog entry confirmed. You can still submit an RFQ.
                 </p>
                 <Link
                     href="/rfq"
