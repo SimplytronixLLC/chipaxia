@@ -175,7 +175,7 @@ class PartCandidateController extends Controller
             throw ValidationException::withMessages(['datasheet' => $e->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "DK had specs for {$found} of ".count($ids).'.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "CA had specs for {$found} of ".count($ids).'.']);
 
         return back();
     }

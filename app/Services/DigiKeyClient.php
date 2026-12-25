@@ -20,14 +20,14 @@ class DigiKeyClient
         $secret = (string) config('harvest.digikey.client_secret');
 
         if ($id === '' || $secret === '') {
-            throw new RuntimeException('DK API keys are not set.');
+            throw new RuntimeException('CA API keys are not set.');
         }
 
         $counter = 'digikey:calls:'.now()->toDateString();
         Cache::add($counter, 0, now()->addDays(2));
 
         if ((int) Cache::get($counter) >= (int) config('harvest.digikey.daily_calls')) {
-            throw new RuntimeException('Today\'s DK limit is used up.');
+            throw new RuntimeException('Today\'s CA limit is used up.');
         }
 
         try {
@@ -49,7 +49,7 @@ class DigiKeyClient
         } catch (Throwable $e) {
             report($e);
 
-            throw new RuntimeException('DK did not answer. Check the log.');
+            throw new RuntimeException('CA did not answer. Check the log.');
         }
 
         $maker = PartHarvester::makerKey($candidate->manufacturer);
