@@ -228,21 +228,46 @@ test('the whole queue cannot be rejected at once', function () {
     expect(PartCandidate::sole()->status)->toBe('pending');
 });
 
-test('an admin chooses whether DigiKey specs are published', function () {
+test('an admin chooses whether DigiKey specs are published within server permissions', function () {
+    config(['harvest.mouser_show_on_site' => true, 'harvest.digikey.show_on_site' => false]);
     $candidate = PartCandidate::create([
         'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1',
-        'raw_data' => json_encode(['DigiKey' => ['specs' => ['Core' => '8051']]]),
+        'category' => 'Microcontrollers', 'description' => '8051 MCU',
+        'raw_data' => json_encode([
+            'ManufacturerPartNumber' => 'A1', 'Manufacturer' => 'Acme',
+            'DigiKey' => ['fetched_at' => now()->toIso8601String(), 'specs' => [
+                'Core' => '8051', 'Package' => 'QFN-48', 'Clock Frequency' => '48 MHz',
+            ]],
+        ]),
     ]);
     $admin = harvestAdmin();
     $publish = fn (bool $include) => $this->actingAs($admin)->patch('/admin/candidates', [
         'ids' => [$candidate->id], 'status' => 'approved', 'include_digikey' => $include,
     ]);
 
+    $publish(true);
+    expect(Part::count())->toBe(0)->and($candidate->fresh()->status)->toBe('pending');
+
+    config(['harvest.digikey.show_on_site' => true]);
     $publish(false);
     expect(Part::count())->toBe(0);
 
+    // The opt-out is request-local in production; restore config in this test process.
+    config(['harvest.digikey.show_on_site' => true]);
     $publish(true);
     expect(Part::sole()->specs_source)->toBe('DigiKey');
+});
+
+test('manual CA approval leaves incomplete evidence pending', function () {
+    config(['harvest.mouser_show_on_site' => true, 'harvest.digikey.show_on_site' => true]);
+    $candidate = PartCandidate::create([
+        'source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1',
+        'raw_data' => json_encode(['DigiKey' => ['specs' => ['Core' => '8051']]]),
+    ]);
+    $this->actingAs(harvestAdmin())->patch('/admin/candidates', [
+        'ids' => [$candidate->id], 'status' => 'approved', 'include_digikey' => true,
+    ])->assertRedirect();
+    expect(Part::count())->toBe(0)->and($candidate->fresh()->status)->toBe('pending');
 });
 
 test('suggestions can be accepted for several parts at once', function () {
