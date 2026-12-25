@@ -44,7 +44,8 @@ class PartHarvester
     }
 
     /**
-     * Makes one API call, for the given search or the one that has waited longest.
+     * Makes one API call for the given search. Without one, it stays on the keyword
+     * it is part way through, then moves to the one that has waited longest.
      * Returns null when there is nothing to search or today's limit is used up.
      */
     public function step(string $trigger, ?HarvestSearch $search = null): ?HarvestLog
@@ -63,7 +64,10 @@ class PartHarvester
 
             $search = $search
                 ? $search->fresh()
-                : HarvestSearch::where('is_active', true)->orderBy('last_run_at')->orderBy('id')->first();
+                : HarvestSearch::where('is_active', true)
+                    // A keyword whose last call failed gives up its place, so it cannot block the rest.
+                    ->orderByRaw('case when next_page > 1 and last_failed = 0 then 0 else 1 end')
+                    ->orderBy('last_run_at')->orderBy('id')->first();
 
             if (! $search) {
                 return null;
@@ -94,6 +98,7 @@ class PartHarvester
             }
 
             $search->last_run_at = now();
+            $search->last_failed = $error !== null;
             $search->queued_total += count($queued);
             $search->save();
 

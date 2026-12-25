@@ -265,3 +265,20 @@ test('the bulk fetch list leaves out parts already looked up', function () {
     $this->actingAs(harvestAdmin())->get('/admin/candidates')
         ->assertInertia(fn ($page) => $page->where('digikeyQueue', [$waiting->id]));
 });
+
+test('a keyword is finished before the next one is started', function () {
+    Sleep::fake();
+    config(['harvest.mouser_key' => 'test-key']);
+    HarvestSearch::query()->delete();
+    HarvestSearch::create(['keyword' => 'AAA']);
+    HarvestSearch::create(['keyword' => 'BBB']);
+    // 60 results make two pages of 50.
+    Http::fake(['api.mouser.com/*' => Http::response([
+        'SearchResults' => ['NumberOfResult' => 60, 'Parts' => [['ManufacturerPartNumber' => 'X1', 'Manufacturer' => 'Acme']]],
+    ])]);
+
+    $this->artisan('chipaxia:harvest', ['--calls' => 3])->assertSuccessful();
+
+    expect(HarvestLog::orderBy('id')->get()->map(fn ($log) => "{$log->label} {$log->page}")->all())
+        ->toBe(['AAA 1', 'AAA 2', 'BBB 1']);
+});

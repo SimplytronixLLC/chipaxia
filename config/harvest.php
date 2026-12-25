@@ -5,7 +5,7 @@ return [
     'mouser_key' => env('MOUSER_API_KEY'),
 
     // Scheduled and manual runs share this limit. Mouser allows 1,000 a day per key.
-    'daily_calls' => (int) env('HARVEST_DAILY_CALLS', 200),
+    'daily_calls' => (int) env('HARVEST_DAILY_CALLS', 750),
 
     // Used to read datasheets (part of poppler-utils). Give the full path if it is not found.
     'pdftotext' => env('PDFTOTEXT_PATH', 'pdftotext'),

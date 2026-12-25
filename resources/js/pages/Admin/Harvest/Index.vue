@@ -57,11 +57,11 @@ const step = (searchId: number | null, total: number) => {
         preserveState: true,
         onSuccess: () => {
             done.value++;
-            // A single search stops after its last page.
+            // Once this search has no pages left, carry on with the next keyword.
             const finished = searchId && props.searches.find((s) => s.id === searchId)?.next_page === 1;
 
-            if (running.value && done.value < total && !finished) {
-                timer = setTimeout(() => step(searchId, total), 300);
+            if (running.value && done.value < total) {
+                timer = setTimeout(() => step(finished ? null : searchId, total), 300);
             } else {
                 stop();
             }
