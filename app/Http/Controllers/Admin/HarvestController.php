@@ -20,6 +20,14 @@ class HarvestController extends Controller
     public function index(): Response
     {
         return Inertia::render('Admin/Harvest/Index', [
+            'automation' => \App\Services\HarvestAutomationSettings::current() + [
+                'ca_used'=>(int) \Illuminate\Support\Facades\Cache::get('digikey:calls:'.now()->toDateString(),0),
+                'ca_limit'=>(int) config('harvest.digikey.daily_calls'),
+                'ca_waiting'=>PartCandidate::where('status','pending')->where('ca_retry_at','>',now())->count(),
+                'publish_waiting'=>PartCandidate::where('status','pending')->where('publish_retry_at','>',now())->count(),
+                'approved_today'=>PartCandidate::where('status','approved')->where('updated_at','>=',now()->startOfDay())->count(),
+                'permissions'=>(bool) (config('harvest.mouser_show_on_site') && config('harvest.digikey.show_on_site')),
+            ],
             'searches' => HarvestSearch::orderBy('manufacturer')->orderBy('keyword')->get(),
             'logs' => HarvestLog::latest('id')->limit(30)->get(),
             'usage' => ['used' => HarvestLog::callsToday(), 'limit' => (int) config('harvest.daily_calls')],
@@ -27,6 +35,17 @@ class HarvestController extends Controller
             'has_key' => filled(config('harvest.mouser_key')),
             'run_at' => config('harvest.run_at').' '.config('app.timezone'),
         ]);
+    }
+
+    public function automation(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled'=>['required','boolean'],
+            'batch_size'=>['required','integer','min:1','max:100'],
+            'ca_reserve'=>['required','integer','min:0','max:'.max(0,(int) config('harvest.digikey.daily_calls'))],
+        ]);
+        \Illuminate\Support\Facades\DB::table('harvest_automation_settings')->updateOrInsert(['id'=>1], $data + ['updated_at'=>now()]);
+        return back();
     }
 
     public function store(Request $request): RedirectResponse
