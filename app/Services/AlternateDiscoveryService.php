@@ -120,6 +120,13 @@ class AlternateDiscoveryService
         return ['scanned' => $scanned, 'created' => $created, 'updated' => $updated, 'rejected' => $rejected];
     }
 
+    public function hasDiscoveryEvidence(Part $part): bool
+    {
+        $required = $this->requiredSpecs($part);
+        return $this->isIc($part) && $required !== []
+            && !array_diff($required, array_keys($this->normalizeSpecs($part->specifications ?? [])));
+    }
+
     public function eligible(Part $part): bool
     {
         return $this->isIc($part);
