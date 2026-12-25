@@ -242,21 +242,21 @@ class AlternateDiscoveryService
         return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
     }
 
-    public function orderingVariants(Part $original, int $quantity = 100): array
+    public function orderingVariants(Part $original, int $quantity = 100, bool $includePrivateInventory = false): array
     {
         if (!$this->isIc($original)) return [];
         $key = $this->orderingKey($original);
         $numbers = $this->orderingNumbers($original);
         return Part::whereIn('part_number', $numbers)->where('category', $original->category)
             ->where('id', '!=', $original->id)->with('activeStockOffers')->get()
-            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity, $original) {
+            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity, $original, $includePrivateInventory) {
                 $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
                     && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
                     && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
                     && $offer->quantity > 0);
                 $providers = [];
-                if (config('harvest.mouser_show_on_site')) $providers[] = 'mouser';
-                if (config('harvest.digikey.show_on_site')) $providers[] = 'digikey';
+                if ($includePrivateInventory && config('harvest.mouser_show_on_site')) $providers[] = 'mouser';
+                if ($includePrivateInventory && config('harvest.digikey.show_on_site')) $providers[] = 'digikey';
                 $snapshots = \Illuminate\Support\Facades\DB::table('distributor_inventory')->where('part_id', $part->id)
                     ->whereIn('provider', $providers)->get()->map(function ($row) {
                         return ['provider'=>$row->provider,'quantity'=>$row->quantity === null ? null : (int) $row->quantity,
@@ -270,7 +270,7 @@ class AlternateDiscoveryService
                 $rank = $local >= $quantity ? 0 : ($external >= $quantity ? 1 : (max($local, $reported) > 0 ? 2 : 3));
                 return ['part_id'=>$part->id,'part_number'=>$part->part_number,'manufacturer'=>$part->manufacturer,
                     'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days'),
-                    'distributor_inventory'=>$snapshots->values()->all(),'rank'=>$rank,'coverage'=>max($local,$external),
+                    ...($includePrivateInventory ? ['distributor_inventory'=>$snapshots->values()->all()] : []),'rank'=>$rank,'coverage'=>max($local,$external),
                     'spec_comparison'=>$this->publicSpecComparison($original, $part)];
             })->sortBy([['rank','asc'],['coverage','desc'],['part_id','asc']])->values()->all();
     }
