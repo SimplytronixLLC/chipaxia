@@ -20,6 +20,12 @@ class HarvestController extends Controller
     public function index(): Response
     {
         return Inertia::render('Admin/Harvest/Index', [
+            'credential_usage' => collect(array_merge([['id'=>config('harvest.digikey.client_id'),'secret'=>config('harvest.digikey.client_secret')]],config('harvest.digikey.credentials',[])))->map(fn ($p,$i)=>[
+                'slot'=>$i+1,'configured'=>filled($p['id']) && filled($p['secret']),
+                'used'=>filled($p['id']) ? (int) \Illuminate\Support\Facades\Cache::get('digikey:credential:calls:'.hash('sha256',$p['id']).':'.now()->toDateString(),0) : 0,
+            ])->values(),
+            'backlog_status'=>\Illuminate\Support\Facades\Cache::get('harvest:backlog:status','idle'),
+            'enriched_pending'=>PartCandidate::where('status','pending')->select('id','raw_data')->lazyById(200)->filter(fn ($c)=>!empty(json_decode($c->raw_data,true)['DigiKey']['specs']))->count(),
             'automation' => \App\Services\HarvestAutomationSettings::current() + [
                 'ca_used'=>(int) \Illuminate\Support\Facades\Cache::get('digikey:calls:'.now()->toDateString(),0),
                 'ca_limit'=>(int) config('harvest.digikey.daily_calls'),
@@ -35,6 +41,33 @@ class HarvestController extends Controller
             'has_key' => filled(config('harvest.mouser_key')),
             'run_at' => config('harvest.run_at').' '.config('app.timezone'),
         ]);
+    }
+
+    public function backlog(Request $request): RedirectResponse
+    {
+        $data=$request->validate(['action'=>'required|in:start,pause']);
+        $cache=\Illuminate\Support\Facades\Cache::class;
+        if ($data['action']==='pause') {
+            $cache::put('harvest:backlog:pause',true,now()->addDay());
+            return back();
+        }
+        if (!\App\Services\HarvestAutomationSettings::enabled() || !config('harvest.mouser_show_on_site') || !config('harvest.digikey.show_on_site')) {
+            throw ValidationException::withMessages(['harvest'=>'Enable automation and configure publication permissions first.']);
+        }
+        if (config('queue.default')!=='database') throw ValidationException::withMessages(['harvest'=>'Database queue required.']);
+        $cache::lock('harvest:backlog:admission',10)->block(3,function () use ($cache) {
+            if ($cache::has('harvest:backlog:queued')) return;
+            $cache::forget('harvest:backlog:pause');
+            $cache::put('harvest:backlog:queued',true,now()->addHours(2));
+            try {
+                \App\Jobs\ProcessHarvestBacklog::dispatch()->onConnection('database')->onQueue('harvest');
+                $cache::put('harvest:backlog:status','queued',now()->addDay());
+            } catch (\Throwable $e) {
+                $cache::forget('harvest:backlog:queued');
+                throw $e;
+            }
+        });
+        return back();
     }
 
     public function automation(Request $request): RedirectResponse
