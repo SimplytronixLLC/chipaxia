@@ -82,9 +82,9 @@ const advantages = [
     },
     {
         icon: LockKeyhole,
-        eyebrow: '03 / Zero inventory',
+        eyebrow: '03 / Confidential network',
         title: 'Anonymous factory surplus',
-        body: 'We never hold stock. Buyers receive verified OEM excess and authorized factory surplus through anonymized supplier codes, with identity released only under NDA or at PO.',
+        body: 'Buyers access screened OEM excess and authorized factory-surplus opportunities through a confidential supplier network, with identities released under NDA or at PO.',
     },
 ];
 
@@ -116,7 +116,7 @@ const steps = [
     <Head title="Chipaxia — EOL &amp; Obsolete Semiconductor Sourcing">
         <meta
             name="description"
-            content="Zero-inventory B2B sourcing for EOL, obsolete, and hard-to-find semiconductors. Verified drop-in replacements and anonymous OEM excess inventory recovery."
+            content="Network-driven semiconductor sourcing for obsolete, EOL, and hard-to-find components. Access verified supply opportunities, engineering-led alternatives, and confidential OEM excess."
         />
     </Head>
 
@@ -134,20 +134,15 @@ const steps = [
                             class="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-amber-300 uppercase"
                         >
                             <span class="size-1.5 rounded-full bg-amber-400" />
-                            Zero-inventory component brokerage
+                            Network-driven semiconductor sourcing
                         </div>
 
                         <h1 class="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
-                            When a part goes <span class="text-amber-400">EOL</span>,<br />
-                            we find the way forward.
+                            Network-Driven <span class="text-amber-400">Semiconductor</span> Sourcing
                         </h1>
 
                         <p class="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                            Chipaxia connects electronics buyers, EMS providers, and OEMs with
-                            <strong class="font-semibold text-white">verified drop-in replacements</strong>
-                            and <strong class="font-semibold text-white">anonymous factory surplus</strong>
-                            for the obsolete, NRND, and hard-to-find semiconductors that standard
-                            distribution can no longer supply.
+                            A confidential sourcing network for obsolete, EOL and hard-to-find components. Access verified supply opportunities, engineering-led alternatives and confidential OEM excess.
                         </p>
 
                         <div class="mt-8 flex flex-wrap gap-3">
