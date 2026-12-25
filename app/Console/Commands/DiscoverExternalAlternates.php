@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 class DiscoverExternalAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey} {--force : Ignore cached unsuccessful search} {--part-id= : Exact original catalog ID}';
+    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey} {--force : Ignore cached unsuccessful search} {--part-id= : Exact original catalog ID} {--ordering : Search known ordering variants independently}';
     protected $description = 'Search Mouser and DigiKey for technical candidates and optionally import eligible parts';
 
     public function handle(AlternateDiscoveryService $discovery): int
@@ -35,16 +35,17 @@ class DiscoverExternalAlternates extends Command
             ->filter(fn ($row) => $row->candidatePart && $discovery->qualifies($original, $row->candidatePart));
         $local = $local->unique(fn ($row) => $discovery->orderingKey($row->candidatePart));
         $slots = max(0, 2 - $local->count());
-        if (!$slots) {
+        $ordering = (bool) $this->option('ordering');
+        if (!$slots && !$ordering) {
             $this->info('Two current internal candidates already qualify; external search skipped.');
             return self::SUCCESS;
         }
         $excluded = $local->pluck('candidate_part_id')
             ->merge($original->originalReplacements()->pluck('replacement_part_id'))
             ->merge(AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id'))->all();
-        $cacheKey = 'ic-external:v72:'.hash('sha256', json_encode([
+        $cacheKey = 'ic-external:v74:'.hash('sha256', json_encode([
             $original->id, $original->part_number, $original->manufacturer, $original->category,
-            $original->specifications, $source, $slots, $excluded,
+            $original->specifications, $source, $slots, $excluded, $ordering,
         ], JSON_THROW_ON_ERROR));
         if (!$this->option('force') && Cache::has($cacheKey)) {
             $this->info('Recent external preview found no eligible candidates; search skipped.');
@@ -54,7 +55,7 @@ class DiscoverExternalAlternates extends Command
             $this->error('External import requires permission for every selected provider.');
             return self::FAILURE;
         }
-        if (!$discovery->hasDiscoveryEvidence($original)) {
+        if (!$ordering && !$discovery->hasDiscoveryEvidence($original)) {
             $this->info('Missing mandatory discovery evidence or unsupported category; external search skipped.');
             return self::SUCCESS;
         }
@@ -63,11 +64,13 @@ class DiscoverExternalAlternates extends Command
             $seen[$discovery->orderingKey($excludedPart)] = true;
         }
         $eligible = 0;
+        $variantCount = 0;
+        $variantSeen = [];
         $imported = 0;
         $skipped = ['identity_or_category' => 0, 'technical_screen' => 0, 'ordering_variant' => 0];
-        $screen = function (array $products) use ($original, $discovery, $slots, $excluded, &$seen, &$eligible, &$imported, &$skipped) {
+        $screen = function (array $products) use ($original, $discovery, $slots, $excluded, $ordering, &$variantCount, &$variantSeen, &$seen, &$eligible, &$imported, &$skipped) {
         foreach ($products as $product) {
-            if ($eligible >= $slots) break;
+            if (!$ordering && $eligible >= $slots) break;
             $mpn = strtoupper(trim((string) ($product['ManufacturerProductNumber'] ?? '')));
             $maker = trim((string) ($product['Manufacturer']['Name'] ?? ''));
             $category = trim((string) ($product['Category']['Name'] ?? ''));
@@ -94,6 +97,28 @@ class DiscoverExternalAlternates extends Command
                 'sourcing_note' => ($product['_source'] ?? 'DigiKey').' external discovery; engineering review required.',
             ]);
             $orderingKey = $discovery->orderingKey($part);
+            if ($ordering && $discovery->qualifiesOrderingVariant($original, $part)) {
+                $identity = strtolower($mpn).'|'.PartHarvester::makerKey($maker);
+                if (isset($variantSeen[$identity])) continue;
+                $variantSeen[$identity] = true;
+                $existing = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->first(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
+                if ($existing && (in_array($existing->id, $excluded) || !$discovery->qualifiesOrderingVariant($original, $existing))) continue;
+                $variantCount++;
+                $this->line($mpn.' | '.$maker.' | ordering variant');
+                if ($this->option('import') && !$existing) {
+                    $added = Cache::lock('ic-external-import:'.hash('sha256', $identity), 120)->block(5, function () use ($part, $mpn, $maker) {
+                        return DB::transaction(function () use ($part, $mpn, $maker) {
+                            if (Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->contains(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker))) return false;
+                            $part->sourcing_note = 'External ordering variant; confirm packing and assembly requirements.';
+                            $part->save();
+                            return true;
+                        });
+                    });
+                    if ($added) $imported++;
+                }
+                continue;
+            }
+            if ($ordering) continue;
             if ($orderingKey === $discovery->orderingKey($original) || isset($seen[$orderingKey])) {
                 $skipped['ordering_variant']++;
                 continue;
@@ -167,18 +192,18 @@ class DiscoverExternalAlternates extends Command
         $screen($mouserProducts);
         $id = (string) config('harvest.digikey.client_id');
         $secret = (string) config('harvest.digikey.client_secret');
-        if ($eligible < $slots && $source !== 'mouser' && (!$id || !$secret)) {
+        if (($ordering || $eligible < $slots) && $source !== 'mouser' && (!$id || !$secret)) {
             $this->error('DigiKey credentials are missing.');
             return self::FAILURE;
         }
         try {
-            $products = ($source === 'mouser' || $eligible >= $slots) ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original, &$complete, $screen, &$eligible, $slots) {
+            $products = ($source === 'mouser' || (!$ordering && $eligible >= $slots)) ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original, &$complete, $screen, &$eligible, $slots, $ordering, $discovery) {
                 $counter = 'digikey:calls:'.now()->toDateString();
                 Cache::add($counter, 0, now()->addDays(2));
                 
                 $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
                     ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
-                $queries = $this->searchQueries($original);
+                $queries = $ordering ? array_values(array_filter($discovery->orderingNumbers($original), fn ($number) => strcasecmp($number, $original->part_number) !== 0)) : $this->searchQueries($original);
                 $products = [];
                 foreach (array_unique($queries) as $keyword) {
                     if ($eligible >= $slots) break;
@@ -204,15 +229,15 @@ class DiscoverExternalAlternates extends Command
             return self::FAILURE;
         }
         $products = array_merge($mouserProducts, $products);
-        if ($eligible >= $slots) $this->info('Candidate target reached; remaining searches skipped.');
+        if (!$ordering && $eligible >= $slots) $this->info('Candidate target reached; remaining searches skipped.');
         foreach ($skipped as $reason => $count) {
             $this->line("Rejected {$reason}: {$count}");
         }
-        $this->info("External results: ".count($products)."; eligible: {$eligible}; imported: {$imported}");
-        if ($this->option('import')) {
+        $this->info("External results: ".count($products)."; eligible: {$eligible}; ordering variants: {$variantCount}; imported: {$imported}");
+        if (!$ordering && $this->option('import')) {
             $discovery->discoverFor($original, 2);
         }
-        if ($complete && $eligible === 0) {
+        if ($complete && $eligible === 0 && $variantCount === 0) {
             Cache::put($cacheKey, true, now()->addDays(30));
         }
         return $complete ? self::SUCCESS : self::FAILURE;
