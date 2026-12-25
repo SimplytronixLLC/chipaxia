@@ -9,16 +9,17 @@ use App\Services\PartHarvester;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DiscoverExternalAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey} {--force : Ignore cached unsuccessful preview}';
+    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey} {--force : Ignore cached unsuccessful search} {--part-id= : Exact original catalog ID}';
     protected $description = 'Search Mouser and DigiKey for technical candidates and optionally import eligible parts';
 
     public function handle(AlternateDiscoveryService $discovery): int
     {
-        $original = Part::where('part_number', $this->argument('part'))->first();
+        $original = Part::where('part_number', $this->argument('part'))->when($this->option('part-id'), fn ($q) => $q->whereKey((int) $this->option('part-id')))->first();
         if (!$original || !$discovery->eligible($original)) {
             $this->error('Original IC not found or unsupported.');
             return self::FAILURE;
@@ -44,9 +45,13 @@ class DiscoverExternalAlternates extends Command
             $original->id, $original->part_number, $original->manufacturer, $original->category,
             $original->specifications, $source, $slots, $excluded,
         ], JSON_THROW_ON_ERROR));
-        if (!$this->option('import') && !$this->option('force') && Cache::has($cacheKey)) {
+        if (!$this->option('force') && Cache::has($cacheKey)) {
             $this->info('Recent external preview found no eligible candidates; search skipped.');
             return self::SUCCESS;
+        }
+        if ($this->option('import') && (($source !== 'digikey' && !config('harvest.mouser_show_on_site')) || ($source !== 'mouser' && !config('harvest.digikey.show_on_site')))) {
+            $this->error('External import requires permission for every selected provider.');
+            return self::FAILURE;
         }
         $complete = true;
         $mouserProducts = [];
@@ -165,8 +170,16 @@ class DiscoverExternalAlternates extends Command
                 continue;
             }
             if (!$existing) {
-                $part->save();
-                $imported++;
+                $added = Cache::lock('ic-external-import:'.hash('sha256', $identity), 120)->block(5, function () use ($part, $mpn, $maker, $original, $discovery) {
+                    return DB::transaction(function () use ($part, $mpn, $maker, $original, $discovery) {
+                        $duplicate = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->contains(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
+                        if ($duplicate) return false;
+                        $part->save();
+                        $discovery->discoverFor($original, 2);
+                        return true;
+                    });
+                });
+                if ($added) $imported++;
             }
         }
         foreach ($skipped as $reason => $count) {
@@ -176,10 +189,10 @@ class DiscoverExternalAlternates extends Command
         if ($this->option('import')) {
             $discovery->discoverFor($original, 2);
         }
-        if (!$this->option('import') && $complete && $eligible === 0) {
+        if ($complete && $eligible === 0) {
             Cache::put($cacheKey, true, now()->addDays(30));
         }
-        return self::SUCCESS;
+        return $complete ? self::SUCCESS : self::FAILURE;
     }
 
     private function searchQueries(Part $original): array
