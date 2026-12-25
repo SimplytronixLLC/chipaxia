@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class DiscoverIcAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=200 : Maximum candidates per original part} {--after-id=0 : Resume after this catalog ID}';
+    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=20 : Maximum retained candidates per original part (cap 20)} {--after-id=0 : Resume after this catalog ID}';
 
     protected $description = 'Automatically discover and rank IC alternate candidates in the local catalog';
 
@@ -17,6 +17,7 @@ class DiscoverIcAlternates extends Command
         $scanned = 0;
         $created = 0;
         $updated = 0;
+        $rejected = [];
 
         $parts = Part::query();
         if ($mpn = trim((string) $this->option('part'))) {
@@ -34,6 +35,9 @@ class DiscoverIcAlternates extends Command
                 $scanned += $result['scanned'];
                 $created += $result['created'];
                 $updated += $result['updated'];
+                foreach ($result['rejected'] ?? [] as $reason => $count) {
+                    $rejected[$reason] = ($rejected[$reason] ?? 0) + $count;
+                }
             $lastId = $part->id;
             $bar->advance();
         }
@@ -48,6 +52,9 @@ class DiscoverIcAlternates extends Command
         }
 
         $this->info("Scanned {$scanned} possible ICs; {$created} candidates created; {$updated} refreshed.");
+        foreach ($rejected as $reason => $count) {
+            $this->line("Rejected {$reason}: {$count}");
+        }
         $this->comment('All results remain candidates for engineering review. No verified replacements were created.');
 
         return self::SUCCESS;
