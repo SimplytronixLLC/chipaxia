@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 
 class DiscoverIcAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID} {--pending : Skip recently processed unchanged originals} {--external-import : Search and import eligible missing alternatives} {--source=both : External provider}';
+    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID} {--pending : Skip recently processed unchanged originals} {--external-import : Search and import eligible missing alternatives} {--source=both : External provider} {--ordering : Discover ordering variants instead of engineering candidates}';
 
     protected $description = 'Automatically discover and rank IC alternate candidates in the local catalog';
 
@@ -30,6 +30,10 @@ class DiscoverIcAlternates extends Command
 
     private function runBatch(AlternateDiscoveryService $discovery): int
     {
+        if ($this->option('ordering') && !$this->option('external-import')) {
+            $this->error('Ordering batch requires --external-import.');
+            return self::FAILURE;
+        }
         if ($this->option('external-import')) {
             $source = $this->option('source');
             if (!in_array($source, ['both', 'mouser', 'digikey'], true)
@@ -70,6 +74,21 @@ class DiscoverIcAlternates extends Command
         foreach ($batch as $part) {
                 $found = true;
                 try {
+                    if ($this->option('ordering')) {
+                        $numbers = $discovery->eligible($part) ? $discovery->orderingNumbers($part) : [];
+                        $numbers = array_filter($numbers, fn ($number) => strcasecmp($number, $part->part_number) !== 0);
+                        if ($numbers) {
+                            $exit = $this->call('chipaxia:discover-external-alternates', [
+                                'part'=>$part->part_number, '--part-id'=>$part->id,
+                                '--source'=>$this->option('source'), '--import'=>true, '--ordering'=>true,
+                            ]);
+                            if ($exit !== self::SUCCESS) throw new \RuntimeException('Ordering discovery incomplete');
+                        }
+                        $this->recordProgress($part, $numbers ? 'processed' : 'unsupported', 30);
+                        $lastId = $part->id;
+                        $bar->advance();
+                        continue;
+                    }
                     $result = DB::transaction(function () use ($discovery, $part) {
                         $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
                         $outcome = ($result['created'] + $result['updated']) > 0 ? 'matched' : 'no_candidate';
@@ -124,6 +143,7 @@ class DiscoverIcAlternates extends Command
 
     private function progressVersion(): string
     {
+        if ($this->option('ordering')) return 'v78-ordering-'.$this->option('source');
         return $this->option('external-import') ? 'v541-external-'.$this->option('source') : 'v4';
     }
 
