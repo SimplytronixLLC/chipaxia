@@ -257,3 +257,11 @@ test('suggestions can be accepted for several parts at once', function () {
             ->toBe(['Package' => 'QFN-48', 'Flash Memory' => '256KB']);
     }
 });
+
+test('the bulk fetch list leaves out parts already looked up', function () {
+    PartCandidate::create(['source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1', 'raw_data' => json_encode(['DigiKey' => ['specs' => []]])]);
+    $waiting = PartCandidate::create(['source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A2', 'raw_data' => '{}']);
+
+    $this->actingAs(harvestAdmin())->get('/admin/candidates')
+        ->assertInertia(fn ($page) => $page->where('digikeyQueue', [$waiting->id]));
+});

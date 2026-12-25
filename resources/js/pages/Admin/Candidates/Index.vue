@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 const props = defineProps<{
     q: string;
     digikeyDefault: boolean;
+    digikeyQueue: number[];
     candidates: {
         data: Array<{
             id: number;
@@ -144,6 +145,52 @@ const acceptAll = (id: number, suggestions: Array<{ name: string; value: string 
 
 const fromDigiKey = (ids: number[]) =>
     router.post('/admin/candidates/digikey', { ids }, { preserveScroll: true });
+
+// Bulk fetch: one part per request, with a second between requests.
+const fetching = ref(false);
+const fetched = ref(0);
+const toFetch = ref(0);
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const stopFetch = () => {
+    fetching.value = false;
+    clearTimeout(timer);
+};
+
+const fetchNext = (ids: number[]) => {
+    router.post(
+        '/admin/candidates/digikey',
+        { ids: [ids[fetched.value]], quiet: true },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                fetched.value++;
+
+                if (fetching.value && fetched.value < ids.length) {
+                    timer = setTimeout(() => fetchNext(ids), 1000);
+                } else {
+                    stopFetch();
+                }
+            },
+            onError: stopFetch,
+            onCancel: stopFetch,
+        },
+    );
+};
+
+const fetchMany = (ids: number[]) => {
+    if (fetching.value || !ids.length) {
+        return;
+    }
+
+    fetched.value = 0;
+    toFetch.value = ids.length;
+    fetching.value = true;
+    fetchNext([...ids]);
+};
+
+onUnmounted(stopFetch);
 </script>
 
 <template>
@@ -151,6 +198,14 @@ const fromDigiKey = (ids: number[]) =>
     <AdminLayout>
         <template #title>New Parts ({{ candidates.total }})</template>
         <template #actions>
+            <button
+                v-if="digikeyQueue.length && !fetching"
+                type="button"
+                class="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
+                @click="fetchMany(digikeyQueue)"
+            >
+                Fetch CA specs ({{ digikeyQueue.length }})
+            </button>
             <button
                 v-if="candidates.data.length"
                 type="button"
@@ -172,11 +227,16 @@ const fromDigiKey = (ids: number[]) =>
             </label>
         </div>
 
+        <div v-if="fetching || toFetch" class="mb-4 flex items-center gap-4 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
+            <span>{{ fetching ? 'Fetching' : 'Fetched' }} CA specs: {{ fetched }} of {{ toFetch }}{{ fetching ? '. Keep this page open.' : '' }}</span>
+            <button v-if="fetching" type="button" class="font-semibold text-red-600 hover:underline" @click="stopFetch">Stop</button>
+        </div>
+
         <div v-if="selected.length" class="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
             <span class="font-semibold text-slate-950">{{ selected.length }} selected</span>
             <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="publishSelected">Publish</button>
             <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="acceptSelected">Accept suggestions</button>
-            <button type="button" class="font-semibold text-slate-700 hover:underline" @click="fromDigiKey(selected)">Fetch CA specs</button>
+            <button type="button" class="font-semibold text-slate-700 hover:underline" :disabled="fetching" @click="fetchMany(selected)">Fetch CA specs</button>
             <button type="button" class="font-semibold text-red-600 hover:underline" @click="rejectSelected">Reject</button>
         </div>
 

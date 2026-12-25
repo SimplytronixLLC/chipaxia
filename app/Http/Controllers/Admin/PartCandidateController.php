@@ -34,6 +34,8 @@ class PartCandidateController extends Controller
         return Inertia::render('Admin/Candidates/Index', [
             'q' => $search,
             'digikeyDefault' => (bool) config('harvest.digikey.show_on_site'),
+            // Parts never looked up yet, so a second run does not spend calls twice.
+            'digikeyQueue' => $this->pending($search)->where('raw_data', 'not like', '%"DigiKey":%')->pluck('id'),
             'candidates' => $this->pending($search)
                 ->paginate(30)
                 ->withQueryString()
@@ -175,7 +177,10 @@ class PartCandidateController extends Controller
             throw ValidationException::withMessages(['datasheet' => $e->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "CA had specs for {$found} of ".count($ids).'.']);
+        // A bulk run shows its own progress instead of a message per part.
+        if (! $request->boolean('quiet')) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => "CA had specs for {$found} of ".count($ids).'.']);
+        }
 
         return back();
     }
