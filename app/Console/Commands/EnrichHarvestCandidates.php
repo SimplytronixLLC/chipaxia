@@ -23,7 +23,7 @@ class EnrichHarvestCandidates extends Command
         }
         try {
             $attempted = $found = $missing = 0;
-            foreach (PartCandidate::where('status', 'pending')->where('source', 'mouser')->lazyById(200) as $candidate) {
+            foreach (PartCandidate::where('status', 'pending')->where('source', 'mouser')->where(fn ($q) => $q->whereNull('ca_retry_at')->orWhere('ca_retry_at', '<=', now()))->lazyById(200) as $candidate) {
                 $raw = json_decode($candidate->raw_data, true);
                 if (!is_array($raw) || !empty($raw['DigiKey']['specs'])) continue;
                 $key = 'harvest:ca-retry:'.$candidate->id;
@@ -36,7 +36,7 @@ class EnrichHarvestCandidates extends Command
                     }
                 }
                 if ($attempted >= $limit) break;
-                if ($apply && (int) Cache::get('digikey:calls:'.now()->toDateString(), 0) >= max(0, (int) config('harvest.digikey.daily_calls') - 100)) {
+                if ($apply && (int) Cache::get('digikey:calls:'.now()->toDateString(), 0) >= max(0, (int) config('harvest.digikey.daily_calls') - max(0, (int) config('harvest.automation.ca_reserve', 100)))) {
                     $this->warn('CA reserve reached; remaining candidates retained.');
                     break;
                 }
@@ -46,13 +46,16 @@ class EnrichHarvestCandidates extends Command
                     continue;
                 }
                 try {
-                    if ($client->lookup($candidate)) {
+                    if ($client->lookup($candidate, max(0, (int) config('harvest.automation.ca_reserve', 100)))) {
                         $found++;
+                        $candidate->forceFill(['ca_retry_at'=>null])->save();
                     } else {
                         $missing++;
+                        $candidate->forceFill(['ca_retry_at'=>now()->addDays(7)])->save();
                         Cache::put($key, true, now()->addDays(7));
                     }
                 } catch (\Throwable) {
+                    $candidate->forceFill(['ca_retry_at'=>now()->addHour()])->save();
                     Cache::put($key, true, now()->addHour());
                     $this->warn('CA lookup failed; stopping batch. Candidate retained.');
                     return self::FAILURE;
