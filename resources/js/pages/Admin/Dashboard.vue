@@ -4,6 +4,16 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import { formatMoney, formatNumber } from '@/lib/labels';
 
 defineProps<{
+    discovery: {
+        candidate_pairs: number;
+        matched_originals: number;
+        processed_originals: number;
+        progress: {rules_version: string; outcome: string; total: number}[];
+        inventory: {provider: string; total: number; fresh: number}[];
+        mouser_calls: number; mouser_limit: number;
+        digikey_calls: number; digikey_limit: number;
+        as_of: string;
+    };
     stats: {
         tracked_parts: number;
         verified_lots: number;
@@ -83,6 +93,41 @@ defineProps<{
                 </p>
             </div>
         </div>
+
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 text-slate-950 shadow-sm">
+            <h2 class="text-lg font-semibold">IC Alternate Discovery</h2>
+            <p class="text-xs text-slate-500">Recorded progress across rule versions; candidates require engineering review. Snapshot: {{ discovery.as_of }}</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                <div v-for="metric in [{label:'Parts with progress records', value:discovery.processed_originals},{label:'Originals with current-rule candidate rows',value:discovery.matched_originals},{label:'Current-rule candidate pairs',value:discovery.candidate_pairs}]" :key="metric.label" class="rounded-lg border border-slate-200 p-4">
+                    <p class="text-xs text-slate-600">{{ metric.label }}</p>
+                    <p class="mt-1 text-2xl font-semibold">{{ formatNumber(metric.value) }}</p>
+                </div>
+            </div>
+            <div class="mt-5 grid gap-4 md:grid-cols-2">
+                <div>
+                    <h3 class="font-semibold">Recorded API usage today</h3>
+                    <p class="mt-2 text-sm">Mouser: {{ discovery.mouser_calls }} / {{ discovery.mouser_limit }}</p>
+                    <p class="mt-2 text-sm">DigiKey: {{ discovery.digikey_calls }} / {{ discovery.digikey_limit }}</p>
+                    <p class="text-xs text-slate-500">Application counters, not provider billing totals.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Distributor snapshots</h3>
+                    <p v-for="item in discovery.inventory" :key="item.provider" class="mt-2 text-sm">{{ item.provider }}: {{ item.total }} records · {{ item.fresh }} fresh · {{ Number(item.total) - Number(item.fresh) }} stale</p>
+                    <p v-if="!discovery.inventory.length" class="text-sm text-slate-500">No observations stored.</p>
+                    <p class="text-xs text-slate-500">Fresh means checked within 24 hours, not confirmed stock.</p>
+                </div>
+            </div>
+            <h3 class="mt-5 font-semibold">Discovery progress by rules version</h3>
+            <div class="mt-2 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-200"><th class="p-2">Rules</th><th class="p-2">Outcome</th><th class="p-2 text-right">Records</th></tr></thead>
+                    <tbody>
+                        <tr v-for="item in discovery.progress" :key="item.rules_version + ':' + item.outcome" class="border-b border-slate-100"><td class="p-2">{{ item.rules_version }}</td><td class="p-2">{{ item.outcome }}</td><td class="p-2 text-right">{{ formatNumber(item.total) }}</td></tr>
+                        <tr v-if="!discovery.progress.length"><td colspan="3" class="p-2 text-slate-500">No batch progress recorded.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
         <!-- Tables -->
         <div class="mt-6 grid gap-6 lg:grid-cols-2">

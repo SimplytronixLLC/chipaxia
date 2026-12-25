@@ -3,6 +3,7 @@
 return [
     // The agent does nothing until a key is set.
     'mouser_key' => env('MOUSER_API_KEY'),
+    'mouser_show_on_site' => (bool) env('MOUSER_SHOW_ON_SITE', false),
 
     // Scheduled and manual runs share this limit. Mouser allows 1,000 a day per key.
     'daily_calls' => (int) env('HARVEST_DAILY_CALLS', 750),
@@ -16,6 +17,13 @@ return [
         'daily_calls' => (int) env('DIGIKEY_DAILY_CALLS', 1000),
         // Turn on only with DigiKey's written approval to show their data.
         'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
+    ],
+
+    'discovery_schedule' => [
+        'local' => (bool) env('IC_DISCOVERY_SCHEDULE', false),
+        'external' => (bool) env('IC_EXTERNAL_SCHEDULE', false),
+        'ordering' => (bool) env('IC_ORDERING_SCHEDULE', false),
+        'source' => env('IC_DISCOVERY_SOURCE', 'both'),
     ],
 
     // Time of the daily run, in the app's timezone.

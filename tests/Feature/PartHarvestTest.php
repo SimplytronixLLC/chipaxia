@@ -180,6 +180,7 @@ test('specs named in the description are suggested', function () {
 });
 
 test('DigiKey specs stay private until showing them is approved', function () {
+    config(['harvest.digikey.show_on_site' => false]);
     config(['harvest.digikey.client_id' => 'id', 'harvest.digikey.client_secret' => 'secret']);
     Http::fake([
         '*/oauth2/token' => Http::response(['access_token' => 't']),

@@ -153,3 +153,25 @@ Schedule::command('chipaxia:harvest')
     ->dailyAt(config('harvest.run_at'))
     ->when(fn () => filled(config('harvest.mouser_key')))
     ->withoutOverlapping();
+
+
+// Opt-in bounded batches. All automatic matches require engineering review.
+Schedule::command('chipaxia:discover-ic-alternates --pending --limit=50')
+    ->hourlyAt(10)->when(fn () => config('harvest.discovery_schedule.local'))
+    ->withoutOverlapping(120);
+
+$discoverySource = config('harvest.discovery_schedule.source');
+if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
+    $providerReady = fn () =>
+        ($discoverySource === 'digikey' || (config('harvest.mouser_show_on_site') && filled(config('harvest.mouser_key'))
+            && \App\Models\HarvestLog::callsToday() + 10 < config('harvest.daily_calls')))
+        && ($discoverySource === 'mouser' || (config('harvest.digikey.show_on_site') && filled(config('harvest.digikey.client_id'))
+            && filled(config('harvest.digikey.client_secret'))
+            && (int) \Illuminate\Support\Facades\Cache::get('digikey:calls:'.now()->toDateString(), 0) + 10 < config('harvest.digikey.daily_calls')));
+    Schedule::command('chipaxia:discover-ic-alternates --pending --limit=2 --external-import --source='.$discoverySource)
+        ->hourlyAt(30)->when(fn () => config('harvest.discovery_schedule.external') && $providerReady())
+        ->withoutOverlapping(120);
+    Schedule::command('chipaxia:discover-ic-alternates --pending --limit=2 --external-import --ordering --source='.$discoverySource)
+        ->hourlyAt(50)->when(fn () => config('harvest.discovery_schedule.ordering') && $providerReady())
+        ->withoutOverlapping(120);
+}
