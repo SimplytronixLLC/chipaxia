@@ -632,7 +632,7 @@ const toggleWatch = () => {
                 </div>
                 <div v-if="props.ordering_variants?.length" class="mt-6 space-y-3">
                     <h3 class="text-sm font-semibold">Ordering &amp; packaging alternatives</h3>
-                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Catalog stock includes verified, non-demo lots only.</p>
+                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Catalog stock includes verified lots only; sample listings are excluded.</p>
                     <form class="flex items-end gap-2" @submit.prevent="updateQuantity">
                         <label class="text-sm">Required quantity
                             <input v-model.number="requestedQuantity" type="number" min="1" max="100000000" required class="block rounded border border-border bg-card p-2" />
