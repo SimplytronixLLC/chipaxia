@@ -85,6 +85,7 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
         Route::post('harvest', [HarvestController::class, 'store'])->name('harvest.store');
+        Route::post('harvest/backlog', [HarvestController::class, 'backlog'])->name('harvest.backlog');
         Route::post('harvest/automation', [HarvestController::class, 'automation'])->name('harvest.automation');
         Route::post('harvest/run', [HarvestController::class, 'run'])->name('harvest.run');
         Route::patch('harvest/{search}', [HarvestController::class, 'update'])->name('harvest.update');
