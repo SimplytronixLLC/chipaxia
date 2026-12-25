@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Part;
+use App\Models\AlternateCandidate;
 use App\Models\Replacement;
 use App\Models\StockOffer;
 use App\Support\ChipaxiaPresenter;
@@ -88,7 +89,29 @@ class CatalogController extends Controller
             ->map(fn (Part $p) => ChipaxiaPresenter::part($p, $request->user()?->id))
             ->all();
 
+        // Discovery is a shortlist, not a verified cross-reference.
+        $alternates = AlternateCandidate::query()
+            ->where('original_part_id', $part->id)
+            ->where('status', 'candidate')
+            ->where('compatibility', 'engineering_review')
+            ->where('score', '>=', 85)
+            ->whereNotIn('candidate_part_id', $part->originalReplacements->pluck('replacement_part_id'))
+            ->with('candidatePart.activeStockOffers')
+            ->orderByDesc('score')->orderBy('id')->get()
+            ->filter(fn ($a) => count($a->matched_specs ?? []) >= 3 && empty($a->different_specs) && empty($a->unknown_specs))
+            ->take(10)->map(fn ($a) => [
+                'id' => $a->id,
+                'part_id' => $a->candidatePart->id,
+                'part_number' => $a->candidatePart->part_number,
+                'manufacturer' => $a->candidatePart->manufacturer,
+                'package_type' => $a->candidatePart->package_type,
+                'matched_specs' => $a->matched_specs,
+                'stock' => $a->candidatePart->activeStockOffers->sum('quantity'),
+                'price' => $a->candidatePart->activeStockOffers->min('unit_price'),
+            ])->values();
+
         return Inertia::render('Catalog/Show', [
+            'discovered_alternates' => $alternates,
             'part' => ChipaxiaPresenter::part($part, $request->user()?->id),
             'offers' => $part->activeStockOffers->map(fn ($offer) => ChipaxiaPresenter::offer($offer))->all(),
             'replacements' => $part->originalReplacements
