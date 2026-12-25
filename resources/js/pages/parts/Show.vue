@@ -1,5 +1,5 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     part: { type: Object, required: true },
@@ -17,28 +17,23 @@ const props = defineProps({
         <div class="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
             <div>
                 <p class="text-xs uppercase tracking-wider text-gray-500">
-                    {{ part.manufacturer || 'Manufacturer Pending' }}
+                    {{ part.manufacturer || 'Manufacturer not specified' }}
                 </p>
                 <h1 class="text-3xl font-semibold tracking-tight">{{ part.mpn }}</h1>
             </div>
 
-            <div class="flex items-center gap-2 text-xs font-medium">
-                <span class="rounded bg-gray-100 px-2.5 py-1 text-gray-800">
-                    Enrichment: {{ part.status }}
-                </span>
-                <span
-                    class="rounded px-2.5 py-1"
-                    :class="seo.is_indexable ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'"
-                >
-                    {{ seo.robots }}
-                </span>
-            </div>
+            <Link
+                :href="`/rfq?part=${encodeURIComponent(part.mpn)}`"
+                class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400"
+            >
+                Request a quote
+            </Link>
         </div>
 
         <section class="rounded-lg border p-5 space-y-2">
             <h2 class="text-lg font-medium">Engineering &amp; Lifecycle Notes</h2>
             <p class="text-sm text-gray-700">
-                {{ part.engineering_summary || 'On-demand datasheet extraction queued. Check back shortly for verified EOL/PCN notes and pin-to-pin deltas.' }}
+                {{ part.engineering_summary || 'This part is not in our catalog yet. Request a quote and we will check sourcing and replacement options.' }}
             </p>
             <p v-if="part.pcn_eol_notes" class="text-sm text-amber-800">
                 PCN / EOL: {{ part.pcn_eol_notes }}
@@ -59,7 +54,7 @@ const props = defineProps({
                 </div>
             </div>
             <p v-else class="text-sm text-gray-500">
-                No verified drop-in alternates indexed yet. Submit an RFQ to trigger brokerage sourcing.
+                No verified drop-in replacements are listed for this part yet.
             </p>
         </section>
     </main>

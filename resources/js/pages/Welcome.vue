@@ -180,7 +180,7 @@ const steps = [
                                         v-model="lookup.mpn"
                                         type="text"
                                         name="mpn"
-                                        placeholder="Enter an MPN for instant part intelligence…"
+                                        placeholder="Enter a part number (MPN)…"
                                         class="w-full rounded-md border-0 bg-transparent py-2.5 pr-3 pl-10 text-sm text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-400 focus:outline-none"
                                     />
                                 </div>
@@ -194,8 +194,9 @@ const steps = [
                                 </button>
                             </div>
                         </form>
+                        <p v-if="lookup.errors.mpn" class="mt-2 text-xs font-semibold text-red-400">{{ lookup.errors.mpn }}</p>
                         <p class="mt-2.5 text-xs text-slate-400">
-                            On-demand PCN / EOL intelligence and pin-to-pin cross-references. Try
+                            Search our catalog, or request a quote for a part we do not list yet. Try
                             <button
                                 type="button"
                                 class="font-mono text-amber-400 underline-offset-2 hover:underline"
