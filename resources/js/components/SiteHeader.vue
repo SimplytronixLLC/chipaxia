@@ -23,7 +23,7 @@ const nav = [
                 <div class="flex items-center gap-5 uppercase">
                     <span class="flex items-center gap-1.5">
                         <span class="size-1.5 rounded-full bg-brand" />
-                        Zero-inventory semiconductor brokerage
+                        Network-driven semiconductor sourcing
                     </span>
                     <span class="text-slate-400">EOL · Obsolete · Hard-to-Find · OEM Excess Recovery</span>
                 </div>
