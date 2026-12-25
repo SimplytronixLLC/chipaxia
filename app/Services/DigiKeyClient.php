@@ -14,7 +14,7 @@ class DigiKeyClient
     private const URL = 'https://api.digikey.com';
 
     /** @return bool Whether specs were found for exactly this part. */
-    public function lookup(PartCandidate $candidate): bool
+    public function lookup(PartCandidate $candidate, int $reserve = 0): bool
     {
         $id = (string) config('harvest.digikey.client_id');
         $secret = (string) config('harvest.digikey.client_secret');
@@ -23,15 +23,15 @@ class DigiKeyClient
             throw new RuntimeException('CA API keys are not set.');
         }
 
-        return Cache::lock('digikey:call', 90)->block(5, fn () => $this->lookupLocked($candidate, $id, $secret));
+        return Cache::lock('digikey:call', 90)->block(5, fn () => $this->lookupLocked($candidate, $id, $secret, $reserve));
     }
 
-    private function lookupLocked(PartCandidate $candidate, string $id, string $secret): bool
+    private function lookupLocked(PartCandidate $candidate, string $id, string $secret, int $reserve): bool
     {
         $counter = 'digikey:calls:'.now()->toDateString();
         Cache::add($counter, 0, now()->addDays(2));
 
-        if ((int) Cache::get($counter) >= (int) config('harvest.digikey.daily_calls')) {
+        if ((int) Cache::get($counter) >= max(0, (int) config('harvest.digikey.daily_calls') - max(0, $reserve))) {
             throw new RuntimeException('Today\'s CA limit is used up.');
         }
 
