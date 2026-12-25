@@ -253,6 +253,8 @@ class AlternateDiscoveryService
                 $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
                     && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
                     && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
+                    && !str_starts_with(strtoupper((string) $offer->lot_code), 'ASSOCIATE-FILL-')
+                    && strtoupper((string) $offer->supplier_code) !== 'ASSOCIATE-SAMPLE'
                     && $offer->quantity > 0);
                 $providers = [];
                 if ($includePrivateInventory && config('harvest.mouser_show_on_site')) $providers[] = 'mouser';
