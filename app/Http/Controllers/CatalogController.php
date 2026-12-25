@@ -111,9 +111,11 @@ class CatalogController extends Controller
                 'price' => $a->candidatePart->activeStockOffers->min('unit_price'),
             ])->values();
 
+        $quantity = max(1, min(100000000, (int) $request->query('qty', 100)));
         return Inertia::render('Catalog/Show', [
+            'required_quantity' => $quantity,
             'discovered_alternates' => $alternates,
-            'ordering_variants' => app(\App\Services\AlternateDiscoveryService::class)->orderingVariants($part),
+            'ordering_variants' => app(\App\Services\AlternateDiscoveryService::class)->orderingVariants($part, $quantity),
             'part' => ChipaxiaPresenter::part($part, $request->user()?->id),
             'offers' => $part->activeStockOffers->map(fn ($offer) => ChipaxiaPresenter::offer($offer))->all(),
             'replacements' => $part->originalReplacements
