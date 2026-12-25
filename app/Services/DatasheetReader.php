@@ -13,6 +13,7 @@ use RuntimeException;
 class DatasheetReader
 {
     private const PATTERNS = [
+        'Package' => '/\b((?:VQFN|WQFN|QFN|TQFP|LQFP|TSSOP|SSOP|MSOP|SOIC|DFN|TFBGA|FBGA|BGA)-?\d{1,3}|SOT-?23(?:-\d)?)\b/u',
         'Supply Voltage' => '/(?:supply|input|operating)\h+voltage[^\n]{0,40}?(\d+(?:\.\d+)?\h*V?\h*(?:to|–|~)\h*\d+(?:\.\d+)?\h*V)\b/iu',
         'Operating Temperature' => '/([-–−]\h?\d{2}\h*°?\h*C?\h*(?:to|~)\h*\+?\h?\d{2,3}\h*°\h*C)/u',
         'Clock Frequency' => '/(\d+(?:\.\d+)?\h*MHz)\b/u',

@@ -6,6 +6,7 @@ use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Models\User;
 use App\Services\CatalogImportService;
+use App\Services\DatasheetReader;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -169,4 +170,11 @@ test('specs are suggested from the same chip in other packaging', function () {
     $suggestions = app(CatalogImportService::class)->siblingSpecs($candidate);
 
     expect(array_column($suggestions, 'value', 'name'))->toBe(['Core' => 'ARM Cortex M0+']);
+});
+
+test('specs named in the description are suggested', function () {
+    $found = app(DatasheetReader::class)->suggest('32-bit MCU 256KB Flash 48MHz QFN-48');
+
+    expect(array_column($found, 'value', 'name'))
+        ->toBe(['Package' => 'QFN-48', 'Clock Frequency' => '48MHz', 'Flash Memory' => '256KB']);
 });

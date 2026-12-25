@@ -21,13 +21,13 @@ use Throwable;
 
 class PartCandidateController extends Controller
 {
-    public function index(CatalogImportService $importer): Response
+    public function index(CatalogImportService $importer, DatasheetReader $reader): Response
     {
         return Inertia::render('Admin/Candidates/Index', [
             'candidates' => PartCandidate::where('status', 'pending')
                 ->oldest('id')
                 ->paginate(30)
-                ->through(function (PartCandidate $candidate) use ($importer) {
+                ->through(function (PartCandidate $candidate) use ($importer, $reader) {
                     $raw = json_decode($candidate->raw_data, true) ?: [];
 
                     return [
@@ -36,6 +36,7 @@ class PartCandidateController extends Controller
                         ...$candidate->only(['id', 'source', 'manufacturer', 'part_number', 'category', 'description']),
                         'suggestions' => collect($importer->siblingSpecs($candidate))
                             ->concat($raw['DatasheetSuggestions'] ?? [])
+                            ->concat($reader->suggest((string) $candidate->description))
                             ->unique('name')
                             ->reject(fn (array $s) => array_key_exists($s['name'], $importer->candidateSpecs($candidate)))
                             ->values(),
