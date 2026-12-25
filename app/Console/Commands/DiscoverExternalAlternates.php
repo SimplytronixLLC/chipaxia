@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Part;
+use App\Models\AlternateCandidate;
 use App\Services\AlternateDiscoveryService;
 use App\Services\PartHarvester;
 use Illuminate\Console\Command;
@@ -27,6 +28,18 @@ class DiscoverExternalAlternates extends Command
             $this->error('Invalid source.');
             return self::FAILURE;
         }
+        $local = AlternateCandidate::where('original_part_id', $original->id)
+            ->where('status', 'candidate')->where('discovery_method', 'catalog_similarity_v4')
+            ->where('score', '>=', 85)->with('candidatePart')->get()
+            ->filter(fn ($row) => $row->candidatePart && $discovery->qualifies($original, $row->candidatePart));
+        $slots = max(0, 2 - $local->count());
+        if (!$slots) {
+            $this->info('Two current internal candidates already qualify; external search skipped.');
+            return self::SUCCESS;
+        }
+        $excluded = $local->pluck('candidate_part_id')
+            ->merge($original->originalReplacements()->pluck('replacement_part_id'))
+            ->merge(AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id'))->all();
         $mouserProducts = [];
         if ($source !== 'digikey') {
             try {
@@ -130,18 +143,21 @@ class DiscoverExternalAlternates extends Command
                 $skipped['technical_screen']++;
                 continue;
             }
-            if ($eligible >= 2) {
+            if ($eligible >= $slots) {
                 break;
             }
             $identity = strtolower($mpn).'|'.PartHarvester::makerKey($maker);
             if (isset($seen[$identity])) { continue; }
             $seen[$identity] = true;
+            $existing = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->first(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
+            if ($existing && (in_array($existing->id, $excluded) || !$discovery->qualifies($original, $existing))) {
+                continue;
+            }
             $eligible++;
             $this->line($mpn.' | '.$maker.' | potential alternate');
             if (!$this->option('import')) {
                 continue;
             }
-            $existing = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->first(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
             if (!$existing) {
                 $part->save();
                 $imported++;
