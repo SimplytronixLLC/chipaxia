@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PartCandidate;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
+
+/** Looks up one queued part at a time, with one account and within its daily limit. */
+class DigiKeyClient
+{
+    private const URL = 'https://api.digikey.com';
+
+    /** @return bool Whether specs were found for exactly this part. */
+    public function lookup(PartCandidate $candidate): bool
+    {
+        $id = (string) config('harvest.digikey.client_id');
+        $secret = (string) config('harvest.digikey.client_secret');
+
+        if ($id === '' || $secret === '') {
+            throw new RuntimeException('DIGIKEY_CLIENT_ID and DIGIKEY_CLIENT_SECRET are not set.');
+        }
+
+        $counter = 'digikey:calls:'.now()->toDateString();
+        Cache::add($counter, 0, now()->addDays(2));
+
+        if ((int) Cache::get($counter) >= (int) config('harvest.digikey.daily_calls')) {
+            throw new RuntimeException('Today\'s DigiKey limit is used up.');
+        }
+
+        try {
+            $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(30)
+                ->post(self::URL.'/v1/oauth2/token', [
+                    'client_id' => $id,
+                    'client_secret' => $secret,
+                    'grant_type' => 'client_credentials',
+                ])->throw()->json('access_token'));
+
+            Cache::increment($counter);
+
+            $products = Http::withToken($token)
+                ->withHeaders(['X-DIGIKEY-Client-Id' => $id])
+                ->timeout(30)
+                ->post(self::URL.'/products/v4/search/keyword', ['Keywords' => $candidate->part_number, 'Limit' => 10])
+                ->throw()
+                ->json('Products') ?? [];
+        } catch (Throwable $e) {
+            report($e);
+
+            throw new RuntimeException('DigiKey did not answer. Check the log.');
+        }
+
+        $maker = PartHarvester::makerKey($candidate->manufacturer);
+
+        // A near match may be a different chip, so only the exact part counts.
+        $product = collect($products)->first(fn (array $p) => strcasecmp((string) ($p['ManufacturerProductNumber'] ?? ''), $candidate->part_number) === 0
+            && PartHarvester::makerKey((string) ($p['Manufacturer']['Name'] ?? '')) === $maker);
+
+        $specs = collect($product['Parameters'] ?? [])
+            ->filter(fn (array $p) => ! in_array(trim((string) ($p['ValueText'] ?? '')), ['', '-'], true)
+                && ! preg_match('/packaging/i', (string) ($p['ParameterText'] ?? '')))
+            ->mapWithKeys(fn (array $p) => [(string) $p['ParameterText'] => (string) $p['ValueText']])
+            ->all();
+
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $raw['DigiKey'] = ['specs' => $specs, 'url' => $product['ProductUrl'] ?? null, 'fetched_at' => now()->toIso8601String()];
+        $candidate->update(['raw_data' => json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+
+        return $specs !== [];
+    }
+}

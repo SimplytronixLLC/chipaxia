@@ -7,6 +7,7 @@ use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Services\CatalogImportService;
 use App\Services\DatasheetReader;
+use App\Services\DigiKeyClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,8 @@ class PartCandidateController extends Controller
                             ->unique('name')
                             ->reject(fn (array $s) => array_key_exists($s['name'], $importer->candidateSpecs($candidate)))
                             ->values(),
+                        'digikey' => $raw['DigiKey']['specs'] ?? null,
+                        'digikey_publishes' => (bool) config('harvest.digikey.show_on_site'),
                         'image_url' => $raw['ImagePath'] ?? null,
                         'datasheet_url' => $raw['DataSheetUrl'] ?? null,
                         'source_url' => $raw['ProductDetailUrl'] ?? null,
@@ -89,6 +92,24 @@ class PartCandidateController extends Controller
         $note = $skipped ? " {$skipped} left in the queue: no specs." : '';
 
         Inertia::flash('toast', ['type' => $skipped ? 'warning' : 'success', 'message' => "{$done} {$data['status']}.{$note}"]);
+
+        return back();
+    }
+
+    public function digikey(Request $request, DigiKeyClient $client): RedirectResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:30'], 'ids.*' => ['integer']])['ids'];
+        $found = 0;
+
+        try {
+            foreach (PartCandidate::whereIn('id', $ids)->where('status', 'pending')->get() as $candidate) {
+                $found += $client->lookup($candidate) ? 1 : 0;
+            }
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['datasheet' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "DigiKey had specs for {$found} of ".count($ids).'.']);
 
         return back();
     }

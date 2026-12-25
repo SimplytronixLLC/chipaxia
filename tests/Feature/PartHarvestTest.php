@@ -178,3 +178,26 @@ test('specs named in the description are suggested', function () {
     expect(array_column($found, 'value', 'name'))
         ->toBe(['Package' => 'QFN-48', 'Clock Frequency' => '48MHz', 'Flash Memory' => '256KB']);
 });
+
+test('DigiKey specs stay private until showing them is approved', function () {
+    config(['harvest.digikey.client_id' => 'id', 'harvest.digikey.client_secret' => 'secret']);
+    Http::fake([
+        '*/oauth2/token' => Http::response(['access_token' => 't']),
+        '*/search/keyword' => Http::response(['Products' => [[
+            'ManufacturerProductNumber' => 'A1', 'Manufacturer' => ['Name' => 'Acme Inc'],
+            'Parameters' => [['ParameterText' => 'Core', 'ValueText' => '8051']],
+        ]]]),
+    ]);
+    $candidate = PartCandidate::create(['source' => 'mouser', 'manufacturer' => 'Acme', 'part_number' => 'A1', 'raw_data' => '{}']);
+
+    $this->actingAs(harvestAdmin())->post('/admin/candidates/digikey', ['ids' => [$candidate->id]])->assertSessionHasNoErrors();
+
+    $importer = app(CatalogImportService::class);
+    expect($importer->candidateSpecs($candidate->fresh()))->toBe([]);
+
+    config(['harvest.digikey.show_on_site' => true]);
+    $importer->publishCandidate($candidate->fresh());
+
+    expect(Part::sole()->specifications)->toBe(['Core' => '8051'])
+        ->and(Part::sole()->specs_source)->toBe('DigiKey');
+});

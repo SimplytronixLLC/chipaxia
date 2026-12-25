@@ -61,8 +61,11 @@ class CatalogImportService
      */
     public function candidateSpecs(PartCandidate $candidate): array
     {
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $digikey = config('harvest.digikey.show_on_site') ? ($raw['DigiKey']['specs'] ?? []) : [];
+
         return array_filter(
-            $this->extractSpecifications(json_decode($candidate->raw_data, true) ?: []),
+            $this->extractSpecifications($raw) + $digikey,
             fn (string $name) => ! preg_match('/packaging|pack (qty|quantity)/i', $name),
             ARRAY_FILTER_USE_KEY,
         );
@@ -141,7 +144,11 @@ class CatalogImportService
 
         Part::where('manufacturer', $candidate->manufacturer)
             ->where('part_number', $candidate->part_number)
-            ->update(['data_source' => $candidate->source]);
+            ->update([
+                'data_source' => $candidate->source,
+                'specs_source' => config('harvest.digikey.show_on_site')
+                    && ! empty(json_decode($candidate->raw_data, true)['DigiKey']['specs']) ? 'DigiKey' : null,
+            ]);
     }
 
     /** Mouser's lifecycle wording inside the stored API response, if there is any. */

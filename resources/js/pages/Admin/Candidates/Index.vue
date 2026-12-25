@@ -16,6 +16,8 @@ const props = defineProps<{
             datasheet_url: string | null;
             source_url: string | null;
             specs: string[];
+            digikey: Record<string, string> | null;
+            digikey_publishes: boolean;
             suggestions: Array<{ name: string; value: string; line: string }>;
             also_listed_under: string[];
         }>;
@@ -63,6 +65,9 @@ const acceptAll = (id: number, suggestions: Array<{ name: string; value: string 
         { preserveScroll: true },
     );
 
+const fromDigiKey = (ids: number[]) =>
+    router.post('/admin/candidates/digikey', { ids }, { preserveScroll: true });
+
 const approvePage = () => {
     const ids = props.candidates.data.map((row) => row.id);
 
@@ -80,6 +85,14 @@ const approvePage = () => {
     <AdminLayout>
         <template #title>New Parts ({{ candidates.total }})</template>
         <template #actions>
+            <button
+                v-if="candidates.data.length"
+                type="button"
+                class="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700"
+                @click="fromDigiKey(candidates.data.map((row) => row.id))"
+            >
+                DigiKey specs for this page
+            </button>
             <button
                 v-if="candidates.data.length"
                 type="button"
@@ -127,6 +140,13 @@ const approvePage = () => {
                             </details>
                             <p v-if="!row.specs.length" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
                             <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="addSpecs(row.id)">Add specs</button>
+                            <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="fromDigiKey([row.id])">DigiKey specs</button>
+                            <details v-if="row.digikey" class="mt-1">
+                                <summary class="cursor-pointer text-slate-500">
+                                    DigiKey: {{ Object.keys(row.digikey).length }} specs{{ row.digikey_publishes ? '' : ' (not published)' }}
+                                </summary>
+                                <p v-for="(value, name) in row.digikey" :key="name">{{ name }}: {{ value }}</p>
+                            </details>
                             <button v-if="row.datasheet_url" type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="readDatasheet(row.id)">Read datasheet</button>
                             <label class="mt-1 block cursor-pointer font-semibold text-slate-700 underline">
                                 Upload datasheet PDF

@@ -30,6 +30,7 @@ class ChipaxiaPresenter
             'datasheet_url' => $part->datasheet_url,
             'image_url' => $part->image_url,
             'specifications' => $part->specifications ?? [],
+            'specs_source' => $part->specs_source,
             'sourcing_note' => $part->sourcing_note,
             'featured' => $part->featured,
             'offer_count' => $offers->count(),

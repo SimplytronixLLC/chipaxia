@@ -10,6 +10,14 @@ return [
     // Used to read datasheets (part of poppler-utils). Give the full path if it is not found.
     'pdftotext' => env('PDFTOTEXT_PATH', 'pdftotext'),
 
+    'digikey' => [
+        'client_id' => env('DIGIKEY_CLIENT_ID'),
+        'client_secret' => env('DIGIKEY_CLIENT_SECRET'),
+        'daily_calls' => (int) env('DIGIKEY_DAILY_CALLS', 1000),
+        // Turn on only with DigiKey's written approval to show their data.
+        'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
+    ],
+
     // Time of the daily run, in the app's timezone.
     'run_at' => env('HARVEST_RUN_AT', '02:00'),
 ];
