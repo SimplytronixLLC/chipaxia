@@ -157,5 +157,3 @@ Schedule::command('chipaxia:harvest')
 
 // Refresh the IC alternate candidate queue daily. Results remain unpublished until reviewed.
 // Automatic alternate discovery paused pending V2 pilot validation.
-    ->dailyAt('03:00')
-    ->withoutOverlapping();
