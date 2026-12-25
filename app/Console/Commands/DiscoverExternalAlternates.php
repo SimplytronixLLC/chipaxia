@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Part;
+use App\Services\AlternateDiscoveryService;
+use App\Services\PartHarvester;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+class DiscoverExternalAlternates extends Command
+{
+    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches}';
+    protected $description = 'Search DigiKey for technical candidates and optionally import eligible parts';
+
+    public function handle(AlternateDiscoveryService $discovery): int
+    {
+        $original = Part::where('part_number', $this->argument('part'))->first();
+        if (!$original || !$discovery->eligible($original)) {
+            $this->error('Original IC not found or unsupported.');
+            return self::FAILURE;
+        }
+        if ($this->option('import') && !config('harvest.digikey.show_on_site')) {
+            $this->error('Catalog import requires DigiKey permission and DIGIKEY_SHOW_ON_SITE=true.');
+            return self::FAILURE;
+        }
+        $id = (string) config('harvest.digikey.client_id');
+        $secret = (string) config('harvest.digikey.client_secret');
+        if (!$id || !$secret) {
+            $this->error('DigiKey credentials are missing.');
+            return self::FAILURE;
+        }
+        try {
+            $products = Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original) {
+                $counter = 'digikey:calls:'.now()->toDateString();
+                Cache::add($counter, 0, now()->addDays(2));
+                if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
+                    throw new \RuntimeException('Daily limit reached.');
+                }
+                $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(20)
+                    ->post('https://api.digikey.com/v1/oauth2/token', ['client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials'])->throw()->json('access_token'));
+                $specs = $original->specifications ?? [];
+                $keyword = $original->category.' '.($specs['Package / Case'] ?? $original->package_type ?? '');
+                return Http::withToken($token)->withHeaders(['X-DIGIKEY-Client-Id' => $id])->timeout(30)
+                    ->post('https://api.digikey.com/products/v4/search/keyword', ['Keywords' => $keyword, 'Limit' => 50])->throw()->json('Products') ?? [];
+            });
+        } catch (\Throwable) {
+            $this->error('External search failed or quota exhausted. Check credentials and API access.');
+            return self::FAILURE;
+        }
+        $eligible = 0;
+        $imported = 0;
+        foreach ($products as $product) {
+            $mpn = strtoupper(trim((string) ($product['ManufacturerProductNumber'] ?? '')));
+            $maker = trim((string) ($product['Manufacturer']['Name'] ?? ''));
+            $category = trim((string) ($product['Category']['Name'] ?? ''));
+            if (!$mpn || !$maker || strlen($mpn)>255 || strlen($maker)>255 || strcasecmp($category, $original->category)!==0 || strcasecmp($mpn, $original->part_number)===0) {
+                continue;
+            }
+            $specs = collect($product['Parameters'] ?? [])->filter(fn ($p) => filled($p['ParameterText'] ?? null) && filled($p['ValueText'] ?? null))->mapWithKeys(fn ($p) => [$p['ParameterText'] => $p['ValueText']])->all();
+            $part = new Part([
+                'part_number' => $mpn, 'manufacturer' => $maker, 'category' => $category,
+                'description' => Str::limit((string) ($product['Description']['ProductDescription'] ?? ''), 250, ''),
+                'package_type' => Str::limit((string) ($specs['Package / Case'] ?? ''), 250, '') ?: null,
+                'specifications' => $specs, 'lifecycle_status' => 'unknown',
+                'rohs_status' => 'unknown', 'rohs_compliant' => false,
+                'datasheet_url' => filter_var($product['DatasheetUrl'] ?? '', FILTER_VALIDATE_URL) ?: null,
+                'sourcing_note' => 'DigiKey external discovery; engineering review required.',
+            ]);
+            if (!$discovery->qualifies($original, $part)) {
+                continue;
+            }
+            $eligible++;
+            $this->line($mpn.' | '.$maker.' | potential alternate');
+            if (!$this->option('import')) {
+                continue;
+            }
+            $existing = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->first(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
+            if (!$existing) {
+                $part->save();
+                $imported++;
+            }
+        }
+        $this->info("External results: ".count($products)."; eligible: {$eligible}; imported: {$imported}");
+        if ($this->option('import')) {
+            $discovery->discoverFor($original, 20);
+        }
+        return self::SUCCESS;
+    }
+}
