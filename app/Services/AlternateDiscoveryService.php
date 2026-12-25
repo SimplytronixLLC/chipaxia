@@ -126,6 +126,10 @@ class AlternateDiscoveryService
             && $this->normalizeValue($original->package_type) === $this->normalizeValue($candidate->package_type);
 
         $compared = count($matched) + count($different);
+        if ($compared === 0 && ! $packageMatches) {
+            return ['score' => 0, 'compatibility' => 'functional_alternate', 'matched' => [], 'different' => [], 'unknown' => $unknown];
+        }
+
         $specRatio = $compared > 0 ? count($matched) / $compared : 0;
         $score = 30 + ($packageMatches ? 25 : 0) + ($specRatio * 45);
         $score = round(min(100, $score), 2);
