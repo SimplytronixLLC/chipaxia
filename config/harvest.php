@@ -14,6 +14,10 @@ return [
     'digikey' => [
         'client_id' => env('DIGIKEY_CLIENT_ID'),
         'client_secret' => env('DIGIKEY_CLIENT_SECRET'),
+        'credentials' => array_map(fn ($n) => [
+            'id' => env('DIGIKEY_CLIENT_ID_'.$n),
+            'secret' => env('DIGIKEY_CLIENT_SECRET_'.$n),
+        ], range(1, 6)),
         'daily_calls' => (int) env('DIGIKEY_DAILY_CALLS', 1000),
         // Turn on only with DigiKey's written approval to show their data.
         'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
