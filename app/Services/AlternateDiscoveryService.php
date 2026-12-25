@@ -35,10 +35,12 @@ class AlternateDiscoveryService
             return ['scanned' => 0, 'created' => 0, 'updated' => 0, 'rejected' => ['unsupported_or_missing_evidence' => 1]];
         }
 
+        $packageKey = $this->packageKey($original->specifications ?? []);
         $candidates = Part::query()
             ->where('id', '!=', $original->getKey())
             ->where('category', $original->category)
             ->whereNotNull('specifications')
+            ->when(config('ic_discovery.use_package_index', false), fn ($q) => $q->where(fn ($p) => $p->where('discovery_package_key', $packageKey)->orWhereNull('discovery_package_key')))
             ->orderBy('id')
             ->cursor();
 
@@ -355,6 +357,12 @@ class AlternateDiscoveryService
             }
         }
         return $values;
+    }
+
+    public function packageKey(array $specs): string
+    {
+        $package = $this->normalizeSpecs($specs)['package case'] ?? '';
+        return hash('sha256', $this->normalizeValue($package));
     }
 
     private function normalizeValue(string $value): string
