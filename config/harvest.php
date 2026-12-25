@@ -3,6 +3,7 @@
 return [
     // The agent does nothing until a key is set.
     'mouser_key' => env('MOUSER_API_KEY'),
+    'mouser_show_on_site' => (bool) env('MOUSER_SHOW_ON_SITE', false),
 
     // Scheduled and manual runs share this limit. Mouser allows 1,000 a day per key.
     'daily_calls' => (int) env('HARVEST_DAILY_CALLS', 750),
