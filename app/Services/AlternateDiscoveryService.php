@@ -29,6 +29,12 @@ class AlternateDiscoveryService
         $updated = 0;
         $originalSpecs = $this->normalizeSpecs($original->specifications ?? []);
 
+        $required = $this->requiredSpecs($original);
+        if (!$required || array_diff($required, array_keys($originalSpecs))) {
+            AlternateCandidate::where('original_part_id', $original->id)->where('status', 'candidate')->update(['score' => 0]);
+            return ['scanned' => 0, 'created' => 0, 'updated' => 0, 'rejected' => ['unsupported_or_missing_evidence' => 1]];
+        }
+
         $candidates = Part::query()
             ->where('id', '!=', $original->getKey())
             ->where('category', $original->category)
@@ -40,7 +46,7 @@ class AlternateDiscoveryService
         $scanned = 0;
         $ranked = [];
         $keep = max(1, min($limit, 2));
-        $rejected = ['critical_conflict' => 0, 'insufficient_match' => 0];
+        $rejected = ['critical_conflict' => 0, 'insufficient_match' => 0, 'package_prefilter' => 0, 'ordering_variant' => 0];
 
         foreach ($candidates as $candidate) {
             $scanned++;
@@ -48,6 +54,15 @@ class AlternateDiscoveryService
                 continue;
             }
 
+            $candidateSpecs = $this->normalizeSpecs($candidate->specifications ?? []);
+            if (!isset($candidateSpecs['package case']) || $this->normalizeValue($originalSpecs['package case']) !== $this->normalizeValue($candidateSpecs['package case'])) {
+                $rejected['package_prefilter']++;
+                continue;
+            }
+            if ($this->orderingKey($original) === $this->orderingKey($candidate)) {
+                $rejected['ordering_variant']++;
+                continue;
+            }
             $comparison = $this->compare($original, $candidate, $originalSpecs);
             if ($this->hasGateDriverConflict($original, $comparison)) {
                 $rejected['critical_conflict']++;
@@ -57,7 +72,9 @@ class AlternateDiscoveryService
                 $rejected['insufficient_match']++;
                 continue;
             }
-            $ranked[] = [$candidate->id, $comparison];
+            $key = $this->orderingKey($candidate);
+            if (in_array($key, array_column($ranked, 2), true)) continue;
+            $ranked[] = [$candidate->id, $comparison, $key];
             usort($ranked, fn ($a, $b) => ($b[1]['score'] <=> $a[1]['score']) ?: ($a[0] <=> $b[0]));
             $ranked = array_slice($ranked, 0, $keep);
         }
@@ -82,7 +99,7 @@ class AlternateDiscoveryService
                 'matched_specs' => $comparison['matched'],
                 'different_specs' => $comparison['different'],
                 'unknown_specs' => $comparison['unknown'],
-                'discovery_method' => 'catalog_similarity_v2',
+                'discovery_method' => 'catalog_similarity_v3',
                 'discovered_at' => now(),
             ]);
 
@@ -107,6 +124,7 @@ class AlternateDiscoveryService
         $comparison = $this->compare($original, $candidate, $this->normalizeSpecs($original->specifications ?? []));
         return $this->isIc($original) && $this->isIc($candidate)
             && $original->category === $candidate->category
+            && $this->orderingKey($original) !== $this->orderingKey($candidate)
             && $this->strongMatch($original, $comparison);
     }
 
@@ -195,14 +213,37 @@ class AlternateDiscoveryService
             || count($comparison['matched']) < 3 || $comparison['different'] || $comparison['unknown']) {
             return false;
         }
-        $required = match (true) {
+        $required = $this->requiredSpecs($original);
+        return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
+    }
+
+    private function orderingKey(Part $part): string
+    {
+        $maker = PartHarvester::makerKey($part->manufacturer);
+        $mpn = strtoupper(trim($part->part_number));
+        // Only strip a known manufacturer-specific ordering suffix.
+        if (str_starts_with($maker, 'stmicroelectronics') && str_starts_with($mpn, 'STM32')) {
+            $mpn = preg_replace('/TR$/', '', $mpn);
+        }
+        return $maker.'|'.$mpn;
+    }
+
+    private function requiredSpecs(Part $original): array
+    {
+        return match (true) {
             (bool) preg_match('/microcontrollers?|mcu/i', $original->category) => ['core processor', 'program memory size', 'ram size', 'speed', 'number of i o', 'voltage supply vcc vdd', 'connectivity', 'package case'],
             (bool) preg_match('/gate drivers?/i', $original->category) => ['driven configuration', 'number of drivers', 'gate type', 'voltage supply', 'current peak output source sink', 'input type', 'package case'],
             (bool) preg_match('/ldo|linear voltage regulator/i', $original->category) => ['output configuration', 'output type', 'voltage input max', 'voltage output min fixed', 'current output', 'voltage dropout max', 'package case'],
+            (bool) preg_match('/operational amplifiers|op amps/i', $original->category) => ['amplifier type', 'number of circuits', 'output type', 'slew rate', 'gain bandwidth product', 'voltage input offset', 'voltage supply span min', 'voltage supply span max', 'package case'],
+            (bool) preg_match('/logic gates/i', $original->category) => ['logic type', 'number of circuits', 'number of inputs', 'voltage supply', 'current output high low', 'logic level low', 'logic level high', 'max propagation delay v max cl', 'package case'],
+            (bool) preg_match('/nor flash|eeprom/i', $original->category) => ['memory type', 'memory format', 'technology', 'memory size', 'memory organization', 'memory interface', 'voltage supply', 'package case'],
+            (bool) preg_match('/rs-232|rs-485|can interface/i', $original->category) => ['type', 'protocol', 'number of drivers receivers', 'duplex', 'data rate', 'voltage supply', 'package case'],
+            (bool) preg_match('/analog to digital converters|\badc\b/i', $original->category) => ['number of bits', 'sampling rate per second', 'number of inputs', 'input type', 'data interface', 'configuration', 'architecture', 'reference type', 'voltage supply analog', 'voltage supply digital', 'package case'],
+            (bool) preg_match('/digital to analog converters|\bdac\b/i', $original->category) => ['number of bits', 'number of d a converters', 'settling time', 'output type', 'data interface', 'reference type', 'architecture', 'voltage supply analog', 'voltage supply digital', 'package case'],
+            (bool) preg_match('/comparators/i', $original->category) => ['type', 'number of elements', 'output type', 'voltage supply single dual', 'voltage input offset max', 'propagation delay max', 'package case'],
+            (bool) preg_match('/switching voltage regulators/i', $original->category) => ['function', 'output configuration', 'topology', 'output type', 'number of outputs', 'voltage input min', 'voltage input max', 'voltage output min fixed', 'current output', 'frequency switching', 'synchronous rectifier', 'package case'],
             default => [],
         };
-        // Other families need their own evidence rules before automatic suggestions.
-        return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
     }
 
     private function hasGateDriverConflict(Part $original, array $comparison): bool
