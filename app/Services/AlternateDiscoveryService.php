@@ -242,21 +242,36 @@ class AlternateDiscoveryService
         return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
     }
 
-    public function orderingVariants(Part $original): array
+    public function orderingVariants(Part $original, int $quantity = 100): array
     {
         if (!$this->isIc($original)) return [];
         $key = $this->orderingKey($original);
         $numbers = $this->orderingNumbers($original);
         return Part::whereIn('part_number', $numbers)->where('category', $original->category)
             ->where('id', '!=', $original->id)->with('activeStockOffers')->get()
-            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) {
+            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity) {
                 $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
                     && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
                     && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
                     && $offer->quantity > 0);
+                $providers = [];
+                if (config('harvest.mouser_show_on_site')) $providers[] = 'mouser';
+                if (config('harvest.digikey.show_on_site')) $providers[] = 'digikey';
+                $snapshots = \Illuminate\Support\Facades\DB::table('distributor_inventory')->where('part_id', $part->id)
+                    ->whereIn('provider', $providers)->get()->map(function ($row) {
+                        return ['provider'=>$row->provider,'quantity'=>$row->quantity === null ? null : (int) $row->quantity,
+                            'moq'=>$row->moq === null ? null : (int) $row->moq,'checked_at'=>$row->checked_at,
+                            'fresh'=>\Illuminate\Support\Carbon::parse($row->checked_at)->between(now()->subDay(), now())];
+                    });
+                $local = (int) ($offers->filter(fn ($offer) => $offer->moq <= $quantity)->max('quantity') ?? 0);
+                $fresh = $snapshots->filter(fn ($row) => $row['fresh'] && $row['quantity'] !== null);
+                $external = (int) ($fresh->filter(fn ($row) => $row['moq'] !== null && $row['moq'] <= $quantity)->max('quantity') ?? 0);
+                $reported = (int) ($fresh->max('quantity') ?? 0);
+                $rank = $local >= $quantity ? 0 : ($external >= $quantity ? 1 : (max($local, $reported) > 0 ? 2 : 3));
                 return ['part_id'=>$part->id,'part_number'=>$part->part_number,'manufacturer'=>$part->manufacturer,
-                    'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days')];
-            })->sortBy([['stock','desc'],['lead_time_days','asc'],['part_id','asc']])->values()->all();
+                    'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days'),
+                    'distributor_inventory'=>$snapshots->values()->all(),'rank'=>$rank,'coverage'=>max($local,$external)];
+            })->sortBy([['rank','asc'],['coverage','desc'],['part_id','asc']])->values()->all();
     }
 
     public function orderingNumbers(Part $original): array
