@@ -41,6 +41,7 @@ type PartItem = {
     datasheet_url: string | null;
     image_url: string | null;
     specifications?: Record<string, string>;
+    specs_source?: string | null;
     sourcing_note: string | null;
     offer_count: number;
     verified_offer_count: number;
@@ -388,6 +389,10 @@ const toggleWatch = () => {
                             </p>
                         </div>
                     </div>
+
+                    <p v-if="props.part.specs_source" class="mt-2 text-xs text-muted-foreground">
+                        Specification data includes information from {{ props.part.specs_source }}.
+                    </p>
 
                     <Dialog>
                         <DialogTrigger as-child>

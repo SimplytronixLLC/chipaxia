@@ -7,6 +7,8 @@ import {
     GitCompareArrows,
     Inbox,
     LayoutDashboard,
+    PackagePlus,
+    RefreshCw,
     ArrowLeft,
     Users,
     Upload,
@@ -17,6 +19,8 @@ const page = usePage();
 const nav = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Parts Catalog', href: '/admin/parts', icon: Cpu },
+    { label: 'Data Collection', href: '/admin/harvest', icon: RefreshCw },
+    { label: 'New Parts', href: '/admin/candidates', icon: PackagePlus },
     { label: 'Surplus Lots', href: '/admin/surplus', icon: Boxes },
     { label: 'Drop-In Cross-Refs', href: '/admin/replacements', icon: GitCompareArrows },
     { label: 'RFQ Queue', href: '/admin/rfqs', icon: Inbox },

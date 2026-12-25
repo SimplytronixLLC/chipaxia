@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\HarvestController;
 use App\Http\Controllers\Admin\ImportController as AdminImportController;
+use App\Http\Controllers\Admin\PartCandidateController;
 use App\Http\Controllers\Admin\PartController as AdminPartController;
 use App\Http\Controllers\Admin\ReplacementController as AdminReplacementController;
 use App\Http\Controllers\Admin\SourcingLogController as AdminSourcingLogController;
@@ -24,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-// On-demand MPN part intelligence & enrichment
+// Homepage part number search
 Route::post('/parts/search', [PartController::class, 'search'])->middleware('throttle:10,1,parts-search')->name('parts.search');
 Route::get('/parts/{slug}', [PartController::class, 'show'])->name('parts.show');
 
@@ -70,6 +72,22 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::resource('users', AdminUserController::class)->only(['index', 'update']);
         Route::resource('submissions', AdminStockSubmissionController::class)->only(['index', 'update']);
+
+        Route::get('candidates', [PartCandidateController::class, 'index'])->name('candidates.index');
+        Route::patch('candidates', [PartCandidateController::class, 'update'])->name('candidates.update');
+
+        Route::post('candidates/{candidate}/specs', [PartCandidateController::class, 'specs'])->name('candidates.specs');
+
+        Route::post('candidates/{candidate}/datasheet', [PartCandidateController::class, 'datasheet'])->name('candidates.datasheet');
+
+        Route::post('candidates/accept', [PartCandidateController::class, 'accept'])->name('candidates.accept');
+        Route::post('candidates/digikey', [PartCandidateController::class, 'digikey'])->name('candidates.digikey');
+
+        Route::get('harvest', [HarvestController::class, 'index'])->name('harvest.index');
+        Route::post('harvest', [HarvestController::class, 'store'])->name('harvest.store');
+        Route::post('harvest/run', [HarvestController::class, 'run'])->name('harvest.run');
+        Route::patch('harvest/{search}', [HarvestController::class, 'update'])->name('harvest.update');
+        Route::delete('harvest/{search}', [HarvestController::class, 'destroy'])->name('harvest.destroy');
 
         Route::post('imports', [AdminImportController::class, 'store'])->name('imports.store');
         Route::post('sourcing-logs', [AdminSourcingLogController::class, 'store'])->name('sourcing-logs.store');

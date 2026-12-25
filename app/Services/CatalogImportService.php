@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Closure;
 use App\Models\Part;
+use App\Models\PartCandidate;
 use App\Models\Replacement;
 use App\Models\StockOffer;
 use App\Support\SqlDumpReader;
@@ -48,10 +49,114 @@ class CatalogImportService
                 $row = array_map(fn ($v) => trim((string) $v), $row);
                 $row['lifecycle_status'] ??= $this->lifecycleFrom($row['raw_data'] ?? '');
 
-                return $this->enrichRowFromRawData($row);
+                return $row;
             });
 
         return $this->importRows('parts', $limit ? $rows->take($limit) : $rows, $chunkSize, $progress);
+    }
+
+    /**
+     * Technical specs on a candidate. How it is packed for shipping does not count.
+     *
+     * @return array<string, string>
+     */
+    public function candidateSpecs(PartCandidate $candidate): array
+    {
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $digikey = config('harvest.digikey.show_on_site') ? ($raw['DigiKey']['specs'] ?? []) : [];
+
+        return array_filter(
+            $this->extractSpecifications($raw) + $digikey,
+            fn (string $name) => ! preg_match('/packaging|pack (qty|quantity)|digi-?key/i', $name),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * Specs of the same chip in other packaging, already in the catalog. Only the
+     * maker's own reel and tube endings are swapped, and an admin still confirms.
+     *
+     * @return array<int, array{name: string, value: string, line: string}>
+     */
+    public function siblingSpecs(PartCandidate $candidate): array
+    {
+        $mpn = $candidate->part_number;
+        $maker = PartHarvester::makerKey($candidate->manufacturer);
+
+        $variants = match (true) {
+            // ATSAMD20G18A-MUT and -MU; PIC16F877AT-I/PT and PIC16F877A-I/PT.
+            str_starts_with($maker, 'microchip') => [preg_replace('/T$/', '', $mpn), preg_replace('/T(?=-)/', '', $mpn), $mpn.'T'],
+            // DBVR and DBVT are two reel sizes.
+            $maker === 'texasinstruments' => [preg_replace('/R$/', 'T', $mpn), preg_replace('/T$/', 'R', $mpn), preg_replace('/R$/', '', $mpn)],
+            $maker === 'infineon' => [preg_replace('/TRPBF$/', 'PBF', $mpn), preg_replace('/PBF$/', 'TRPBF', $mpn)],
+            $maker === 'micron' => [preg_replace('/ TR$/', '', $mpn), $mpn.' TR'],
+            default => [],
+        };
+
+        $sibling = Part::whereIn('part_number', array_diff(array_unique($variants), [$mpn]))
+            ->whereNotNull('specifications')
+            ->get()
+            ->first(fn (Part $part) => PartHarvester::makerKey($part->manufacturer) === $maker);
+
+        if (! $sibling) {
+            return [];
+        }
+
+        return collect($sibling->specifications)
+            ->reject(fn ($value, $name) => preg_match('/packaging|pack (qty|quantity)|lead time|availability|stock/i', (string) $name))
+            ->map(fn ($value, $name) => [
+                'name' => (string) $name,
+                'value' => (string) $value,
+                'line' => "Same as {$sibling->part_number} in your catalog",
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** Adds a reviewed candidate to the catalog. */
+    public function publishCandidate(PartCandidate $candidate): void
+    {
+        $specs = $this->candidateSpecs($candidate);
+
+        if ($specs === []) {
+            throw new RuntimeException("{$candidate->part_number} has no specs.");
+        }
+
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $rohs = strtolower((string) ($raw['ROHSStatus'] ?? ''));
+        $fromDigiKey = config('harvest.digikey.show_on_site') && ! empty($raw['DigiKey']['specs']);
+
+        // Keep the import from filling details out of the specs being replaced.
+        if ($fromDigiKey) {
+            unset($raw['ProductAttributes'], $raw['specifications'], $raw['PackageType'], $raw['package_type'], $raw['Packaging']);
+        }
+
+        $summary = $this->importRows('parts', [[
+            'part_number' => $candidate->part_number,
+            'manufacturer' => $candidate->manufacturer,
+            'category' => (string) $candidate->category,
+            'description' => (string) $candidate->description,
+            'lifecycle_status' => $this->lifecycleFrom($candidate->raw_data),
+            'rohs_compliant' => match (true) {
+                str_contains($rohs, 'not compliant'), str_contains($rohs, 'non') => 'no',
+                str_contains($rohs, 'compliant') => 'yes',
+                default => '',
+            },
+            'raw_data' => $fromDigiKey ? json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : $candidate->raw_data,
+            'package_type' => $fromDigiKey ? (string) ($specs['Package / Case'] ?? '') : '',
+            'specifications' => json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        ]], 1);
+
+        if ($summary['imported'] !== 1) {
+            throw new RuntimeException($summary['errors'][0] ?? 'The part could not be published.');
+        }
+
+        Part::where('manufacturer', $candidate->manufacturer)
+            ->where('part_number', $candidate->part_number)
+            ->update([
+                'data_source' => $candidate->source,
+                'specs_source' => $fromDigiKey ? 'DigiKey' : null,
+            ]);
     }
 
     /** Mouser's lifecycle wording inside the stored API response, if there is any. */
@@ -151,6 +256,8 @@ class CatalogImportService
 
     private function mapPartRow(array $row): array
     {
+        $row = $this->enrichRowFromRawData($row);
+
         // product_key is the part number column in the Simplytronix export.
         $mpn = strtoupper((string) ($row['part_number'] ?? $row['mpn'] ?? $row['product_key'] ?? ''));
         $mfr = trim((string) ($row['manufacturer'] ?? $row['mfr'] ?? ''));

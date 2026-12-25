@@ -40,3 +40,13 @@ test('a new rfq sends an alert', function () {
 
     Mail::assertSent(InquiryMail::class, fn (InquiryMail $mail) => $mail->hasTo(config('chipaxia.rfq_email')));
 });
+
+test('distributor service rows are not shown in specs', function () {
+    $part = App\Models\Part::create([
+        'part_number' => 'SPEC1', 'manufacturer' => 'Acme', 'category' => 'X', 'description' => '',
+        'lifecycle_status' => 'active',
+        'specifications' => ['DigiKey Programmable' => 'Not Verified', 'RAM Size' => '1K x 8'],
+    ]);
+
+    expect(App\Support\ChipaxiaPresenter::part($part)['specifications'])->toBe(['RAM Size' => '1K x 8']);
+});

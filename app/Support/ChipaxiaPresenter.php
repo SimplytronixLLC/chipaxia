@@ -32,7 +32,13 @@ class ChipaxiaPresenter
             'typical_price' => $part->typical_price,
             'datasheet_url' => $part->datasheet_url,
             'image_url' => $part->image_url,
-            'specifications' => $part->specifications ?? [],
+            // Rows such as "DigiKey Programmable" describe that distributor's own service.
+            'specifications' => array_filter(
+                $part->specifications ?? [],
+                fn ($name) => ! preg_match('/digi-?key/i', (string) $name),
+                ARRAY_FILTER_USE_KEY,
+            ),
+            'specs_source' => $part->specs_source,
             'sourcing_note' => $part->sourcing_note,
             'featured' => $part->featured,
             'offer_count' => $offers->count(),
