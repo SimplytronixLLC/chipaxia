@@ -153,3 +153,9 @@ Schedule::command('chipaxia:harvest')
     ->dailyAt(config('harvest.run_at'))
     ->when(fn () => filled(config('harvest.mouser_key')))
     ->withoutOverlapping();
+
+
+// Refresh the IC alternate candidate queue daily. Results remain unpublished until reviewed.
+Schedule::command('chipaxia:discover-ic-alternates --limit=200')
+    ->dailyAt('03:00')
+    ->withoutOverlapping();
