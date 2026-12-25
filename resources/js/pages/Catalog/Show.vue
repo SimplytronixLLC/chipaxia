@@ -14,7 +14,7 @@ import {
     LockKeyhole as LockIcon,
     ShieldCheck,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import StatusPill from '@/components/StatusPill.vue';
 import {
     Dialog,
@@ -91,11 +91,15 @@ const props = defineProps<{
     part: PartItem;
     offers: OfferItem[];
     replacements: ReplacementItem[];
-    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null }[];
+    required_quantity: number;
+    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; distributor_inventory: {provider: string; quantity: number | null; moq: number | null; checked_at: string; fresh: boolean}[] }[];
     discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; matched_specs: Record<string, { original: string; candidate: string }>; stock: number; price: string | null }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
 }>();
+
+const requestedQuantity = ref(props.required_quantity ?? 100);
+const updateQuantity = () => router.get(`/catalog/${props.part.id}`, {qty: requestedQuantity.value}, {preserveScroll: true});
 
 const user = computed(() => usePage().props.auth.user);
 const rfqHref = computed(
@@ -626,12 +630,22 @@ const toggleWatch = () => {
                 </div>
                 <div v-if="props.ordering_variants?.length" class="mt-6 space-y-3">
                     <h3 class="text-sm font-semibold">Ordering &amp; packaging alternatives</h3>
-                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Stock shown includes verified, non-demo lots only.</p>
+                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Catalog stock includes verified, non-demo lots only. Distributor stock is reported separately and is not reserved.</p>
+                    <form class="flex items-end gap-2" @submit.prevent="updateQuantity">
+                        <label class="text-sm">Required quantity
+                            <input v-model.number="requestedQuantity" type="number" min="1" max="100000000" required class="block rounded border border-border bg-card p-2" />
+                        </label>
+                        <button type="submit" class="rounded border border-border px-3 py-2 text-sm">Rank alternatives</button>
+                    </form>
                     <div v-for="variant in props.ordering_variants" :key="variant.part_id" class="rounded-xl border border-border bg-card p-4">
                         <Link :href="`/catalog/${variant.part_id}`" class="block font-mono font-semibold hover:text-brand">{{ variant.part_number }}</Link>
                         <p class="text-sm text-muted-foreground">{{ variant.manufacturer }}</p>
                         <p class="mt-2 text-sm">{{ variant.stock > 0 ? formatNumber(variant.stock) + ' pcs verified listed stock' : 'No verified stock listed' }}<span v-if="variant.lead_time_days !== null"> · Lead time from {{ variant.lead_time_days }} days</span></p>
-                        <Link :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=100`" class="mt-2 inline-block text-sm font-semibold text-brand">Request quote</Link>
+                        <p class="mt-2 text-sm font-medium">{{ variant.rank === 0 ? 'Catalog lot covers requested quantity' : variant.rank === 1 ? 'Distributor reports sufficient quantity and MOQ' : variant.rank === 2 ? 'Partial availability or MOQ unconfirmed' : 'No current positive availability confirmed' }}</p>
+                        <p v-for="snapshot in variant.distributor_inventory" :key="snapshot.provider" class="mt-1 text-sm text-muted-foreground">
+                            {{ snapshot.provider }}: {{ snapshot.quantity === null ? 'Quantity unknown' : formatNumber(snapshot.quantity) + ' pcs' }} · {{ snapshot.fresh ? 'Reported' : 'Stale' }} · {{ snapshot.checked_at }} · MOQ {{ snapshot.moq ?? 'unknown' }}
+                        </p>
+                        <Link :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=${props.required_quantity}`" class="mt-2 inline-block text-sm font-semibold text-brand">Request quote</Link>
                     </div>
                 </div>
                 <div v-if="props.discovered_alternates.length" class="mt-6 space-y-3">
