@@ -72,9 +72,12 @@ class CatalogController extends Controller
                     if ((int) $cache::get($counter) >= config('harvest.catalog_expansion.daily_requests')) return 'unavailable';
                     $cache::increment($counter);
                     $cache::put($key, 'pending', now()->addMinutes(15));
+                    $requestId = null;
                     try {
-                        \App\Jobs\ExpandCatalogMpn::dispatch($mpn)->onConnection('database')->onQueue('catalog-expansion');
+                        $requestId = \Illuminate\Support\Facades\DB::table('catalog_expansion_requests')->insertGetId(['mpn'=>strtoupper($mpn), 'outcome'=>'pending', 'created_at'=>now(), 'updated_at'=>now()]);
+                        \App\Jobs\ExpandCatalogMpn::dispatch($mpn, $requestId)->onConnection('database')->onQueue('catalog-expansion');
                     } catch (\Throwable) {
+                        if ($requestId) \Illuminate\Support\Facades\DB::table('catalog_expansion_requests')->where('id', $requestId)->update(['outcome'=>'dispatch_failed','updated_at'=>now()]);
                         $cache::put($key, 'unavailable', now()->addMinutes(15));
                         return 'unavailable';
                     }
