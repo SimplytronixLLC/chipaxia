@@ -19,6 +19,10 @@ return [
         'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
     ],
 
+    'automation' => [
+        'ca_reserve' => (int) env('HARVEST_CA_RESERVE', 100),
+    ],
+
     'catalog_expansion' => [
         'enabled' => (bool) env('CATALOG_EXPANSION_ENABLED', false),
         'source' => env('CATALOG_EXPANSION_SOURCE', 'both'),
