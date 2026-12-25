@@ -36,6 +36,7 @@ class AlternateDiscoveryService
             ->orderBy('id')
             ->cursor();
 
+        $excluded = AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id')->merge($original->originalReplacements()->pluck('replacement_part_id'))->all();
         $scanned = 0;
         $ranked = [];
         $keep = max(1, min($limit, 2));
@@ -43,7 +44,7 @@ class AlternateDiscoveryService
 
         foreach ($candidates as $candidate) {
             $scanned++;
-            if (! $this->isIc($candidate)) {
+            if (! $this->isIc($candidate) || in_array($candidate->id, $excluded)) {
                 continue;
             }
 
@@ -52,7 +53,7 @@ class AlternateDiscoveryService
                 $rejected['critical_conflict']++;
                 continue;
             }
-            if ($comparison['score'] < 60 || count($comparison['matched']) < 3) {
+            if (!$this->strongMatch($original, $comparison)) {
                 $rejected['insufficient_match']++;
                 continue;
             }
@@ -73,6 +74,7 @@ class AlternateDiscoveryService
             ]);
             $wasNew = ! $record->exists;
 
+            if (!$wasNew && $record->status !== 'candidate') { continue; }
             // Preserve human review decisions when discovery is rerun.
             $record->fill([
                 'score' => $comparison['score'],
@@ -80,7 +82,7 @@ class AlternateDiscoveryService
                 'matched_specs' => $comparison['matched'],
                 'different_specs' => $comparison['different'],
                 'unknown_specs' => $comparison['unknown'],
-                'discovery_method' => 'catalog_similarity',
+                'discovery_method' => 'catalog_similarity_v2',
                 'discovered_at' => now(),
             ]);
 
@@ -105,8 +107,7 @@ class AlternateDiscoveryService
         $comparison = $this->compare($original, $candidate, $this->normalizeSpecs($original->specifications ?? []));
         return $this->isIc($original) && $this->isIc($candidate)
             && $original->category === $candidate->category
-            && $comparison['score'] >= 60 && count($comparison['matched']) >= 3
-            && !$this->hasGateDriverConflict($original, $comparison);
+            && $this->strongMatch($original, $comparison);
     }
 
     private function isIc(Part $part): bool
@@ -188,6 +189,22 @@ class AlternateDiscoveryService
         ];
     }
 
+    private function strongMatch(Part $original, array $comparison): bool
+    {
+        if ($comparison['compatibility'] !== 'engineering_review' || $comparison['score'] < 85
+            || count($comparison['matched']) < 3 || $comparison['different'] || $comparison['unknown']) {
+            return false;
+        }
+        $required = match (true) {
+            (bool) preg_match('/microcontrollers?|mcu/i', $original->category) => ['core processor', 'program memory size', 'ram size', 'speed', 'number of i o', 'voltage supply vcc vdd', 'connectivity', 'package case'],
+            (bool) preg_match('/gate drivers?/i', $original->category) => ['driven configuration', 'number of drivers', 'gate type', 'voltage supply', 'current peak output source sink', 'input type', 'package case'],
+            (bool) preg_match('/ldo|linear voltage regulator/i', $original->category) => ['output configuration', 'output type', 'voltage input max', 'voltage output min fixed', 'current output', 'voltage dropout max', 'package case'],
+            default => [],
+        };
+        // Other families need their own evidence rules before automatic suggestions.
+        return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
+    }
+
     private function hasGateDriverConflict(Part $original, array $comparison): bool
     {
         if (! preg_match('/gate drivers?/i', $original->category)) {
@@ -208,18 +225,34 @@ class AlternateDiscoveryService
         if ($this->normalizeValue($original) === $this->normalizeValue($candidate)) {
             return true;
         }
+        if (in_array($key, ['program memory size', 'ram size', 'eeprom size'], true)) {
+            $parse = function (string $v): ?float {
+                if (!preg_match('/^(\d+(?:\.\d+)?)\s*([KMG])(?:B|\s*x\s*8)(?:\s*\(\d+[KMG]\s*x\s*8\))?$/i', trim($v), $m)) return null;
+                return (float) $m[1] * match (strtoupper($m[2])) { 'K' => 1024, 'M' => 1048576, 'G' => 1073741824 };
+            };
+            $a = $parse($original); $b = $parse($candidate);
+            return $a !== null && $b !== null && $b >= $a;
+        }
+        if ($key === 'operating temperature') {
+            $parse = function (string $v): ?array {
+                if (!preg_match('/^(-?\d+(?:\.\d+)?)\s*°C\s*(?:~|–|to)\s*(-?\d+(?:\.\d+)?)\s*°C\s*(?:\((TA|TJ|TC)\))?$/iu', trim($v), $m)) return null;
+                return [(float)$m[1], (float)$m[2], strtoupper($m[3] ?? '')];
+            };
+            $a = $parse($original); $b = $parse($candidate);
+            return $a !== null && $b !== null && $a[2] === $b[2] && $b[0] <= $a[0] && $b[1] >= $a[1];
+        }
         if ($key === 'number of drivers') {
             return str_replace('single', '1', $this->normalizeValue($original))
                 === str_replace('single', '1', $this->normalizeValue($candidate));
         }
-        if (in_array($key, ['voltage supply', 'high side voltage max bootstrap', 'isolation voltage'], true)) {
+        if (in_array($key, ['voltage supply', 'voltage supply vcc vdd', 'high side voltage max bootstrap', 'isolation voltage'], true)) {
             $a = $this->voltageValues($original);
             $b = $this->voltageValues($candidate);
             if ($a === null || $b === null || count($a) !== count($b)) {
                 return false;
             }
             // Only operating supply ranges may be compared by containment.
-            if ($key === 'voltage supply' && count($a) === 2) {
+            if (in_array($key, ['voltage supply', 'voltage supply vcc vdd'], true) && count($a) === 2) {
                 return $b[0] <= $a[0] && $b[1] >= $a[1];
             }
             return $a === $b;
