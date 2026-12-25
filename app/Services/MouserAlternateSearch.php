@@ -38,6 +38,13 @@ class MouserAlternateSearch
         return ['references' => array_unique($references), 'products' => $results];
     }
 
+    public function exactProducts(Part $part): array
+    {
+        return array_values(array_filter($this->lookup($part->part_number), fn ($row) =>
+            strcasecmp($row['ManufacturerPartNumber'] ?? '', $part->part_number) === 0
+            && PartHarvester::makerKey($row['Manufacturer'] ?? '') === PartHarvester::makerKey($part->manufacturer)));
+    }
+
     private function lookup(string $reference): array
     {
         $key = (string) config('harvest.mouser_key');
