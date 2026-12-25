@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, Menu, Search, ShieldCheck, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const mobileOpen = ref(false);
+const partSearch = ref('');
+const searchPart = () => {
+    const q = partSearch.value.trim();
+    if (!q) return;
+    mobileOpen.value = false;
+    router.get('/catalog', { q, direct: 1 });
+};
 
 const nav = [
     { label: 'Sourcing Catalog', href: '/catalog' },
@@ -53,13 +60,10 @@ const nav = [
             </nav>
 
             <div class="hidden items-center gap-2 lg:flex">
-                <Link
-                    href="/catalog"
-                    class="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
-                >
-                    <Search class="size-3.5" />
-                    Find a part
-                </Link>
+                <form class="flex w-32 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 py-2 text-xs" @submit.prevent="searchPart">
+                    <Search class="size-3.5 shrink-0 text-muted-foreground" />
+                    <input v-model="partSearch" type="search" maxlength="120" aria-label="Find a part" placeholder="Find a part" class="min-w-0 w-full bg-transparent outline-none" />
+                </form>
                 <Link
                     v-if="user"
                     href="/dashboard"
@@ -95,6 +99,10 @@ const nav = [
         </div>
 
         <div v-if="mobileOpen" class="border-t border-border bg-card px-4 py-4 lg:hidden">
+            <form class="mb-3 flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm" @submit.prevent="searchPart">
+                <Search class="size-4 shrink-0" />
+                <input v-model="partSearch" type="search" maxlength="120" aria-label="Find a part" placeholder="Find a part" class="w-full bg-transparent outline-none" />
+            </form>
             <nav class="flex flex-col gap-1">
                 <Link
                     v-for="item in nav"
