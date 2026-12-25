@@ -20,6 +20,8 @@ return [
     ],
 
     'automation' => [
+        'enabled' => (bool) env('HARVEST_AUTOMATION_ENABLED', false),
+        'batch_size' => (int) env('HARVEST_AUTOMATION_BATCH_SIZE', 20),
         'ca_reserve' => (int) env('HARVEST_CA_RESERVE', 100),
     ],
 
