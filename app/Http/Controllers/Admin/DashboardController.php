@@ -37,6 +37,13 @@ class DashboardController extends Controller
         $discovery['digikey_limit'] = (int) config('harvest.digikey.daily_calls');
         return Inertia::render('Admin/Dashboard', [
             'discovery' => $discovery,
+            'expansion' => [
+                'enabled' => (bool) config('harvest.catalog_expansion.enabled'),
+                'admitted_today' => (int) Cache::get('catalog-expansion:daily:'.now()->toDateString(), 0),
+                'daily_limit' => (int) config('harvest.catalog_expansion.daily_requests'),
+                'outcomes' => DB::table('catalog_expansion_requests')->where('created_at', '>=', now()->subDays(30))->select('outcome', DB::raw('count(*) as total'))->groupBy('outcome')->get(),
+                'top_mpns' => DB::table('catalog_expansion_requests')->where('created_at', '>=', now()->subDays(30))->select('mpn', DB::raw('count(*) as total'))->groupBy('mpn')->orderByDesc('total')->orderBy('mpn')->limit(20)->get(),
+            ],
             'stats' => [
                 'tracked_parts' => Part::count(),
                 'verified_lots' => StockOffer::active()->verified()->count(),
