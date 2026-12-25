@@ -121,7 +121,14 @@ class CatalogImportService
             throw new RuntimeException("{$candidate->part_number} has no specs.");
         }
 
-        $rohs = strtolower((string) (json_decode($candidate->raw_data, true)['ROHSStatus'] ?? ''));
+        $raw = json_decode($candidate->raw_data, true) ?: [];
+        $rohs = strtolower((string) ($raw['ROHSStatus'] ?? ''));
+        $fromDigiKey = config('harvest.digikey.show_on_site') && ! empty($raw['DigiKey']['specs']);
+
+        // Keep the import from filling details out of the specs being replaced.
+        if ($fromDigiKey) {
+            unset($raw['ProductAttributes'], $raw['specifications'], $raw['PackageType'], $raw['package_type'], $raw['Packaging']);
+        }
 
         $summary = $this->importRows('parts', [[
             'part_number' => $candidate->part_number,
@@ -134,7 +141,8 @@ class CatalogImportService
                 str_contains($rohs, 'compliant') => 'yes',
                 default => '',
             },
-            'raw_data' => $candidate->raw_data,
+            'raw_data' => $fromDigiKey ? json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : $candidate->raw_data,
+            'package_type' => $fromDigiKey ? (string) ($specs['Package / Case'] ?? '') : '',
             'specifications' => json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ]], 1);
 
@@ -146,8 +154,7 @@ class CatalogImportService
             ->where('part_number', $candidate->part_number)
             ->update([
                 'data_source' => $candidate->source,
-                'specs_source' => config('harvest.digikey.show_on_site')
-                    && ! empty(json_decode($candidate->raw_data, true)['DigiKey']['specs']) ? 'DigiKey' : null,
+                'specs_source' => $fromDigiKey ? 'DigiKey' : null,
             ]);
     }
 
