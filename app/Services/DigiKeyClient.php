@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
 
-/** Looks up one queued part at a time, with one account and within its daily limit. */
+/** Uses configured credentials within a shared daily limit. */
 class DigiKeyClient
 {
     private const URL = 'https://api.digikey.com';
@@ -16,14 +16,18 @@ class DigiKeyClient
     /** @return bool Whether specs were found for exactly this part. */
     public function lookup(PartCandidate $candidate, int $reserve = 0): bool
     {
-        $id = (string) config('harvest.digikey.client_id');
-        $secret = (string) config('harvest.digikey.client_secret');
-
-        if ($id === '' || $secret === '') {
-            throw new RuntimeException('CA API keys are not set.');
-        }
-
-        return Cache::lock('digikey:call', 90)->block(5, fn () => $this->lookupLocked($candidate, $id, $secret, $reserve));
+        return Cache::lock('digikey:call', 90)->block(5, function () use ($candidate, $reserve) {
+            $pairs = array_merge([[
+                'id'=>config('harvest.digikey.client_id'),
+                'secret'=>config('harvest.digikey.client_secret'),
+            ]], config('harvest.digikey.credentials', []));
+            $pairs = collect($pairs)->filter(fn ($p) => filled($p['id']) && filled($p['secret']))->unique('id')->values();
+            if ($pairs->isEmpty()) throw new RuntimeException('CA API keys are not set.');
+            $index = (int) Cache::get('digikey:credential_cursor', 0) % $pairs->count();
+            $pair = $pairs[$index];
+            Cache::put('digikey:credential_cursor', ($index + 1) % $pairs->count(), now()->addDays(2));
+            return $this->lookupLocked($candidate, $pair['id'], $pair['secret'], $reserve);
+        });
     }
 
     private function lookupLocked(PartCandidate $candidate, string $id, string $secret, int $reserve): bool
@@ -36,7 +40,7 @@ class DigiKeyClient
         }
 
         try {
-            $token = Cache::remember('digikey:token', now()->addMinutes(8), fn () => Http::asForm()->timeout(30)
+            $token = Cache::remember('digikey:token:'.hash('sha256', $id), now()->addMinutes(8), fn () => Http::asForm()->timeout(30)
                 ->post(self::URL.'/v1/oauth2/token', [
                     'client_id' => $id,
                     'client_secret' => $secret,
@@ -44,6 +48,9 @@ class DigiKeyClient
                 ])->throw()->json('access_token'));
 
             Cache::increment($counter);
+            $credentialCounter = 'digikey:credential:calls:'.hash('sha256', $id).':'.now()->toDateString();
+            Cache::add($credentialCounter, 0, now()->addDays(2));
+            Cache::increment($credentialCounter);
 
             $products = Http::withToken($token)
                 ->withHeaders(['X-DIGIKEY-Client-Id' => $id])
