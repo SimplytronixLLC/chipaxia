@@ -14,6 +14,9 @@ type Search = {
 };
 
 const props = defineProps<{
+    credential_usage: {slot:number; configured:boolean; used:number}[];
+    backlog_status: string;
+    enriched_pending: number;
     automation: { master_enabled: boolean; enabled: boolean; batch_size: number; ca_reserve: number; ca_used: number; ca_limit: number; ca_waiting: number; publish_waiting: number; approved_today: number; permissions: boolean };
     searches: Search[];
     logs: Array<{
@@ -34,13 +37,15 @@ const props = defineProps<{
 }>();
 
 // Also picks up what the scheduled run is doing.
-usePoll(5000, { only: ['logs', 'usage', 'pending', 'searches'] });
+usePoll(5000, { only: ['logs', 'usage', 'pending', 'searches', 'automation', 'credential_usage', 'backlog_status', 'enriched_pending'] });
 
 const page = usePage();
 const error = computed(() => (page.props.errors as Record<string, string>).harvest);
 
 const automationForm = useForm({ enabled: props.automation.enabled, batch_size: props.automation.batch_size, ca_reserve: props.automation.ca_reserve });
 const saveAutomation = () => automationForm.post('/admin/harvest/automation', { preserveScroll: true });
+const backlog = useForm({action:'start'});
+const controlBacklog = (action:string) => { backlog.action=action; backlog.post('/admin/harvest/backlog',{preserveScroll:true}); };
 const form = useForm({ keyword: '', manufacturer: '', category: '' });
 const add = () => form.post('/admin/harvest', { preserveScroll: true, onSuccess: () => form.reset() });
 
@@ -119,6 +124,14 @@ const remove = (search: Search) => {
                 <h2 class="font-semibold">Harvest automation</h2>
                 <p class="mt-2 text-sm">Server switch: {{ automation.master_enabled ? 'Enabled' : 'Disabled' }} · Publication permissions: {{ automation.permissions ? 'Configured' : 'Missing' }}</p>
                 <p class="mt-2 text-sm">CA calls: {{ automation.ca_used }} / {{ automation.ca_limit }} · CA cooldown: {{ automation.ca_waiting }} · Publication cooldown: {{ automation.publish_waiting }} · Approved candidates updated today: {{ automation.approved_today }}</p>
+                <p class="mt-2 text-sm">Backlog: {{ backlog_status }} · Enriched pending: {{ enriched_pending }} / {{ pending }} · Without CA specs: {{ pending - enriched_pending }}</p>
+                <div class="mt-3 flex flex-wrap gap-3 text-sm">
+                    <span v-for="key in credential_usage" :key="key.slot" class="rounded border p-2">Key {{ key.slot }}: {{ key.configured ? key.used + ' calls' : 'Not configured' }}</span>
+                </div>
+                <div class="mt-3 flex gap-2">
+                    <button class="rounded bg-amber-500 px-3 py-2 text-sm" :disabled="backlog.processing" @click="controlBacklog('start')">Process / resume backlog</button>
+                    <button class="rounded border px-3 py-2 text-sm" :disabled="backlog.processing" @click="controlBacklog('pause')">Pause backlog</button>
+                </div>
                 <form class="mt-4 flex flex-wrap items-center gap-4 text-sm" @submit.prevent="saveAutomation">
                     <label><input v-model="automationForm.enabled" type="checkbox" /> Enable scheduled processing</label>
                     <label>Batch size <input v-model.number="automationForm.batch_size" type="number" min="1" max="100" class="w-20 rounded border px-2 py-1" /></label>
