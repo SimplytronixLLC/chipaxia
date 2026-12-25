@@ -19,6 +19,12 @@ return [
         'show_on_site' => (bool) env('DIGIKEY_SHOW_ON_SITE', false),
     ],
 
+    'catalog_expansion' => [
+        'enabled' => (bool) env('CATALOG_EXPANSION_ENABLED', false),
+        'source' => env('CATALOG_EXPANSION_SOURCE', 'both'),
+        'daily_requests' => (int) env('CATALOG_EXPANSION_DAILY_REQUESTS', 50),
+    ],
+
     'discovery_schedule' => [
         'local' => (bool) env('IC_DISCOVERY_SCHEDULE', false),
         'external' => (bool) env('IC_EXTERNAL_SCHEDULE', false),
