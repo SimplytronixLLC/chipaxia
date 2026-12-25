@@ -33,6 +33,7 @@ class DiscoverExternalAlternates extends Command
             ->where('status', 'candidate')->where('discovery_method', 'catalog_similarity_v4')
             ->where('score', '>=', 85)->with('candidatePart')->get()
             ->filter(fn ($row) => $row->candidatePart && $discovery->qualifies($original, $row->candidatePart));
+        $local = $local->unique(fn ($row) => $discovery->orderingKey($row->candidatePart));
         $slots = max(0, 2 - $local->count());
         if (!$slots) {
             $this->info('Two current internal candidates already qualify; external search skipped.');
@@ -41,7 +42,7 @@ class DiscoverExternalAlternates extends Command
         $excluded = $local->pluck('candidate_part_id')
             ->merge($original->originalReplacements()->pluck('replacement_part_id'))
             ->merge(AlternateCandidate::where('original_part_id', $original->id)->where('status', '!=', 'candidate')->pluck('candidate_part_id'))->all();
-        $cacheKey = 'ic-external:v71:'.hash('sha256', json_encode([
+        $cacheKey = 'ic-external:v72:'.hash('sha256', json_encode([
             $original->id, $original->part_number, $original->manufacturer, $original->category,
             $original->specifications, $source, $slots, $excluded,
         ], JSON_THROW_ON_ERROR));
@@ -57,10 +58,13 @@ class DiscoverExternalAlternates extends Command
             $this->info('Missing mandatory discovery evidence or unsupported category; external search skipped.');
             return self::SUCCESS;
         }
-        $seen = [];
+        $seen = array_fill_keys($local->map(fn ($row) => $discovery->orderingKey($row->candidatePart))->all(), true);
+        foreach (Part::whereIn('id', $excluded)->get() as $excludedPart) {
+            $seen[$discovery->orderingKey($excludedPart)] = true;
+        }
         $eligible = 0;
         $imported = 0;
-        $skipped = ['identity_or_category' => 0, 'technical_screen' => 0];
+        $skipped = ['identity_or_category' => 0, 'technical_screen' => 0, 'ordering_variant' => 0];
         $screen = function (array $products) use ($original, $discovery, $slots, $excluded, &$seen, &$eligible, &$imported, &$skipped) {
         foreach ($products as $product) {
             if ($eligible >= $slots) break;
@@ -89,6 +93,11 @@ class DiscoverExternalAlternates extends Command
                 'datasheet_url' => filter_var($product['DatasheetUrl'] ?? '', FILTER_VALIDATE_URL) ?: null,
                 'sourcing_note' => ($product['_source'] ?? 'DigiKey').' external discovery; engineering review required.',
             ]);
+            $orderingKey = $discovery->orderingKey($part);
+            if ($orderingKey === $discovery->orderingKey($original) || isset($seen[$orderingKey])) {
+                $skipped['ordering_variant']++;
+                continue;
+            }
             if (!$discovery->qualifies($original, $part)) {
                 $skipped['technical_screen']++;
                 continue;
@@ -97,12 +106,12 @@ class DiscoverExternalAlternates extends Command
                 break;
             }
             $identity = strtolower($mpn).'|'.PartHarvester::makerKey($maker);
-            if (isset($seen[$identity])) { continue; }
-            $seen[$identity] = true;
+
             $existing = Part::whereRaw('upper(part_number) = ?', [$mpn])->get()->first(fn ($p) => PartHarvester::makerKey($p->manufacturer) === PartHarvester::makerKey($maker));
             if ($existing && (in_array($existing->id, $excluded) || !$discovery->qualifies($original, $existing))) {
                 continue;
             }
+            $seen[$orderingKey] = true;
             $eligible++;
             $this->line($mpn.' | '.$maker.' | potential alternate');
             if (!$this->option('import')) {
