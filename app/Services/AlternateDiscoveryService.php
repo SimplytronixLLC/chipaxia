@@ -242,6 +242,34 @@ class AlternateDiscoveryService
         return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
     }
 
+    public function orderingVariants(Part $original): array
+    {
+        if (!$this->isIc($original)) return [];
+        $key = $this->orderingKey($original);
+        $base = explode('|', $key, 2)[1];
+        $numbers = array_unique([$base, $base.'TR', $base.'R', $base.'T',
+            str_replace('#PBF', '#TRPBF', $base), str_replace('-I/MS', 'T-I/MS', $base)]);
+        return Part::whereIn('part_number', $numbers)->where('category', $original->category)
+            ->where('id', '!=', $original->id)->with('activeStockOffers')->get()
+            ->filter(function ($part) use ($original, $key) {
+                if ($this->orderingKey($part) !== $key) return false;
+                $a = $this->normalizeSpecs($original->specifications ?? []);
+                $b = $this->normalizeSpecs($part->specifications ?? []);
+                if (!isset($a['package case'], $b['package case']) || $this->normalizeValue($a['package case']) !== $this->normalizeValue($b['package case'])) return false;
+                foreach (array_intersect_key($a, $b) as $field => $value) {
+                    if ($this->normalizeValue($value) !== $this->normalizeValue($b[$field])) return false;
+                }
+                return true;
+            })->map(function ($part) {
+                $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
+                    && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
+                    && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
+                    && $offer->quantity > 0);
+                return ['part_id'=>$part->id,'part_number'=>$part->part_number,'manufacturer'=>$part->manufacturer,
+                    'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days')];
+            })->sortBy([['stock','desc'],['lead_time_days','asc'],['part_id','asc']])->values()->all();
+    }
+
     public function orderingKey(Part $part): string
     {
         $maker = PartHarvester::makerKey($part->manufacturer);
