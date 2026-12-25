@@ -171,6 +171,9 @@ class DiscoverExternalAlternates extends Command
                         'DatasheetUrl' => $row['DataSheetUrl'] ?? null,
                         'Parameters' => array_map(fn ($a) => ['ParameterText' => $a['AttributeName'] ?? '', 'ValueText' => $a['AttributeValue'] ?? ''], $row['ProductAttributes'] ?? []),
                         '_source' => 'Mouser',
+                        '_availability' => $row['Availability'] ?? null,
+                        '_moq' => $row['Min'] ?? null,
+                        '_price_breaks' => $row['PriceBreaks'] ?? [],
                     ];
                 }
             } catch (\Throwable) {
@@ -206,7 +209,7 @@ class DiscoverExternalAlternates extends Command
                 $queries = $ordering ? array_values(array_filter($discovery->orderingNumbers($original), fn ($number) => strcasecmp($number, $original->part_number) !== 0)) : $this->searchQueries($original);
                 $products = [];
                 foreach (array_unique($queries) as $keyword) {
-                    if ($eligible >= $slots) break;
+                    if (!$ordering && $eligible >= $slots) break;
                     if (Cache::increment($counter) > (int) config('harvest.digikey.daily_calls')) {
                         $complete = false;
                         break;
@@ -229,6 +232,23 @@ class DiscoverExternalAlternates extends Command
             return self::FAILURE;
         }
         $products = array_merge($mouserProducts, $products);
+        if ($this->option('import')) {
+            $inventory = app(\App\Services\DistributorInventory::class);
+            $captured = 0;
+            foreach ($products as $row) {
+                $number = strtoupper(trim((string) ($row['ManufacturerProductNumber'] ?? '')));
+                $maker = PartHarvester::makerKey($row['Manufacturer']['Name'] ?? '');
+                if (!$number || !$maker) continue;
+                $matches = Part::whereRaw('upper(part_number) = ?', [$number])->get()
+                    ->filter(fn ($p) => PartHarvester::makerKey($p->manufacturer) === $maker);
+                if ($matches->count() !== 1) continue;
+                $match = $matches->first();
+                if ($match->id !== $original->id && !($ordering ? $discovery->qualifiesOrderingVariant($original, $match) : $discovery->qualifies($original, $match))) continue;
+                $inventory->capture($match, $row);
+                $captured++;
+            }
+            $this->info("Distributor inventory observations: {$captured}");
+        }
         if (!$ordering && $eligible >= $slots) $this->info('Candidate target reached; remaining searches skipped.');
         foreach ($skipped as $reason => $count) {
             $this->line("Rejected {$reason}: {$count}");
