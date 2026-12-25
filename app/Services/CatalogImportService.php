@@ -66,7 +66,7 @@ class CatalogImportService
 
         return array_filter(
             $this->extractSpecifications($raw) + $digikey,
-            fn (string $name) => ! preg_match('/packaging|pack (qty|quantity)/i', $name),
+            fn (string $name) => ! preg_match('/packaging|pack (qty|quantity)|digi-?key/i', $name),
             ARRAY_FILTER_USE_KEY,
         );
     }
