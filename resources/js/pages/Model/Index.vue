@@ -35,8 +35,8 @@ const pillars = [
     },
     {
         icon: Boxes,
-        title: 'Zero owned inventory',
-        body: 'Chipaxia never buys, warehouses, or resells stock on our own balance sheet. We broker directly from OEM excess rooms, contract-manufacturer surplus, and vetted authorized channels, so there is no inventory risk passed to you.',
+        title: 'Network-driven supply access',
+        body: 'Chipaxia connects buyers with qualified OEM excess holders, contract-manufacturer surplus, and vetted authorized channels. Each opportunity is matched to the requirement, with supplier identity protected throughout evaluation.',
     },
     {
         icon: LockKeyhole,
@@ -54,7 +54,7 @@ const verificationSteps = [
 </script>
 
 <template>
-    <Head title="Our Zero-Inventory Model — Chipaxia" />
+    <Head title="Our Network-Driven Sourcing Model — Chipaxia" />
 
     <div class="min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Forced dark hero so light/dark layout wrappers cannot wash out text -->
@@ -66,13 +66,10 @@ const verificationSteps = [
                     The Chipaxia Model
                 </p>
                 <h1 class="mt-4 max-w-4xl text-4xl leading-[1.1] font-semibold tracking-tight text-white sm:text-5xl">
-                    Pure-play brokerage for semiconductors that standard distribution cannot supply.
+                    A confidential sourcing network for semiconductors that standard distribution cannot supply.
                 </h1>
                 <p class="mt-6 max-w-3xl text-base leading-relaxed text-slate-300">
-                    Chipaxia is not a catalog aggregator and not a stocking distributor. We are an
-                    engineering-led sourcing partner connecting buyers of EOL, obsolete, and
-                    hard-to-find parts with verified excess inventory — while protecting the identity
-                    of every supplier in the chain.
+                    Chipaxia is an engineering-led sourcing partner connecting buyers of EOL, obsolete, and hard-to-find parts with verified supply opportunities, technical alternatives, and confidential OEM excess — while protecting supplier relationships throughout the process.
                 </p>
                 <div class="mt-9 flex flex-wrap gap-3">
                     <Link
