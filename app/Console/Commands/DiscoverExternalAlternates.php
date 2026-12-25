@@ -12,8 +12,8 @@ use Illuminate\Support\Str;
 
 class DiscoverExternalAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches}';
-    protected $description = 'Search DigiKey for technical candidates and optionally import eligible parts';
+    protected $signature = 'chipaxia:discover-external-alternates {part : Exact original MPN} {--import : Import eligible catalog matches} {--source=both : both, mouser or digikey}';
+    protected $description = 'Search Mouser and DigiKey for technical candidates and optionally import eligible parts';
 
     public function handle(AlternateDiscoveryService $discovery): int
     {
@@ -22,18 +22,50 @@ class DiscoverExternalAlternates extends Command
             $this->error('Original IC not found or unsupported.');
             return self::FAILURE;
         }
-        if ($this->option('import') && !config('harvest.digikey.show_on_site')) {
+        $source = $this->option('source');
+        if (!in_array($source, ['both', 'mouser', 'digikey'], true)) {
+            $this->error('Invalid source.');
+            return self::FAILURE;
+        }
+        $mouserProducts = [];
+        if ($source !== 'digikey') {
+            try {
+                $suggestions = app(\App\Services\MouserAlternateSearch::class)->suggestions($original);
+                $this->line('Mouser suggested references: '.(implode(', ', $suggestions['references']) ?: 'none'));
+                foreach ($suggestions['products'] as $row) {
+                    $mouserProducts[] = [
+                        'ManufacturerProductNumber' => $row['ManufacturerPartNumber'] ?? '',
+                        'Manufacturer' => ['Name' => $row['Manufacturer'] ?? ''],
+                        'Category' => ['Name' => $row['Category'] ?? ''],
+                        'Description' => ['ProductDescription' => $row['Description'] ?? ''],
+                        'DatasheetUrl' => $row['DataSheetUrl'] ?? null,
+                        'Parameters' => array_map(fn ($a) => ['ParameterText' => $a['AttributeName'] ?? '', 'ValueText' => $a['AttributeValue'] ?? ''], $row['ProductAttributes'] ?? []),
+                        '_source' => 'Mouser',
+                    ];
+                }
+            } catch (\Throwable) {
+                $this->warn('Mouser lookup failed or quota exhausted.');
+                if ($source === 'mouser') {
+                    return self::FAILURE;
+                }
+            }
+        }
+        if ($this->option('import') && $source !== 'digikey' && !config('harvest.mouser_show_on_site')) {
+            $this->error('Mouser import requires permission and MOUSER_SHOW_ON_SITE=true.');
+            return self::FAILURE;
+        }
+        if ($this->option('import') && $source !== 'mouser' && !config('harvest.digikey.show_on_site')) {
             $this->error('Catalog import requires DigiKey permission and DIGIKEY_SHOW_ON_SITE=true.');
             return self::FAILURE;
         }
         $id = (string) config('harvest.digikey.client_id');
         $secret = (string) config('harvest.digikey.client_secret');
-        if (!$id || !$secret) {
+        if ($source !== 'mouser' && (!$id || !$secret)) {
             $this->error('DigiKey credentials are missing.');
             return self::FAILURE;
         }
         try {
-            $products = Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original) {
+            $products = $source === 'mouser' ? [] : Cache::lock('digikey:external-search', 90)->block(5, function () use ($id, $secret, $original) {
                 $counter = 'digikey:calls:'.now()->toDateString();
                 Cache::add($counter, 0, now()->addDays(2));
                 
@@ -63,6 +95,8 @@ class DiscoverExternalAlternates extends Command
             $this->error('External search failed or quota exhausted. Check credentials and API access.');
             return self::FAILURE;
         }
+        $products = array_merge($mouserProducts, $products);
+        $seen = [];
         $eligible = 0;
         $imported = 0;
         $skipped = ['identity_or_category' => 0, 'technical_screen' => 0];
@@ -90,7 +124,7 @@ class DiscoverExternalAlternates extends Command
                 'specifications' => $specs, 'lifecycle_status' => 'unknown',
                 'rohs_status' => 'unknown', 'rohs_compliant' => false,
                 'datasheet_url' => filter_var($product['DatasheetUrl'] ?? '', FILTER_VALIDATE_URL) ?: null,
-                'sourcing_note' => 'DigiKey external discovery; engineering review required.',
+                'sourcing_note' => ($product['_source'] ?? 'DigiKey').' external discovery; engineering review required.',
             ]);
             if (!$discovery->qualifies($original, $part)) {
                 $skipped['technical_screen']++;
@@ -99,6 +133,9 @@ class DiscoverExternalAlternates extends Command
             if ($eligible >= 2) {
                 break;
             }
+            $identity = strtolower($mpn).'|'.PartHarvester::makerKey($maker);
+            if (isset($seen[$identity])) { continue; }
+            $seen[$identity] = true;
             $eligible++;
             $this->line($mpn.' | '.$maker.' | potential alternate');
             if (!$this->option('import')) {
