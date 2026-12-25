@@ -180,7 +180,7 @@ if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
 // Process the existing backlog independently of keyword harvesting.
 Schedule::command('chipaxia:process-harvest')
     ->hourlyAt(15)
-    ->when(fn () => config('harvest.automation.enabled')
+    ->when(fn () => \App\Services\HarvestAutomationSettings::enabled()
         && config('harvest.mouser_show_on_site')
         && config('harvest.digikey.show_on_site')
         && filled(config('harvest.digikey.client_id'))
