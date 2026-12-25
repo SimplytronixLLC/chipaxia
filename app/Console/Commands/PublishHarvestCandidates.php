@@ -20,13 +20,14 @@ class PublishHarvestCandidates extends Command
         $limit = max(1, min(100, (int) $this->option('limit')));
         $apply = (bool) $this->option('apply');
         $checked = $eligible = $published = $failed = 0;
-        foreach (PartCandidate::where('status', 'pending')->where('source', 'mouser')->lazyById(200) as $candidate) {
+        foreach (PartCandidate::where('status', 'pending')->where('source', 'mouser')->where(fn ($q) => $q->whereNull('publish_retry_at')->orWhere('publish_retry_at', '<=', now()))->lazyById(200) as $candidate) {
             if ($checked >= $limit) break;
             $raw = json_decode($candidate->raw_data, true);
             if (empty($raw['DigiKey']['specs'])) continue;
             $checked++;
             $result = $validator->inspect($candidate);
             if (!$result['eligible']) {
+                if ($apply) PartCandidate::whereKey($candidate->id)->where('status','pending')->update(['publish_retry_at'=>now()->addDays(7)]);
                 $this->line($candidate->part_number.' | Review: '.implode('; ', $result['reasons']));
                 continue;
             }
@@ -71,6 +72,7 @@ class PublishHarvestCandidates extends Command
             } catch (\Throwable $e) {
                 report($e);
                 $failed++;
+                PartCandidate::whereKey($candidate->id)->where('status','pending')->update(['publish_retry_at'=>now()->addHour()]);
                 $this->warn($candidate->part_number.' | Publication failed; retained.');
             }
         }
