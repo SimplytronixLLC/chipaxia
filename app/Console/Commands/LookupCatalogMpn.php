@@ -102,6 +102,25 @@ class LookupCatalogMpn extends Command
                 });
             });
             $this->info('Catalog ID: '.$part->id.' | /catalog/'.$part->id);
+            if ($part->wasRecentlyCreated) {
+                try {
+                    $discovery = app(\App\Services\AlternateDiscoveryService::class);
+                    if ($discovery->hasDiscoveryEvidence($part)) {
+                        $summary = Cache::lock('ic-discovery:part:'.$part->id, 180)->get(fn () =>
+                            DB::transaction(fn () => $discovery->discoverFor($part, 2)));
+                        if (is_array($summary)) {
+                            $this->info('Local alternate discovery: '.$summary['created'].' created, '.$summary['updated'].' refreshed.');
+                        } else {
+                            $this->warn('Local alternate discovery busy; catalog import retained.');
+                        }
+                    } else {
+                        $this->info('Local alternate discovery skipped: insufficient technical evidence or unsupported category.');
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
+                    $this->warn('Local alternate discovery failed; catalog import retained.');
+                }
+            }
             return self::SUCCESS;
         }
         $this->info('Preview only. No catalog records or inventory imported.');
