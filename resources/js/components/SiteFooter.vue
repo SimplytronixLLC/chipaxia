@@ -10,9 +10,7 @@ import { ShieldCheck } from '@lucide/vue';
                 <div>
                     <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto" />
                     <p class="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
-                        Pure-play, zero-inventory sourcing for EOL, obsolete, and hard-to-find
-                        semiconductors. Verified drop-in replacements and anonymous OEM excess —
-                        without the noise of a commodity catalog feed.
+                        Network-driven sourcing for EOL, obsolete, and hard-to-find semiconductors. Access verified supply opportunities, engineering-led alternatives, and confidential OEM excess through a screened supplier network.
                     </p>
                     <div class="mt-5 inline-flex items-center gap-2 rounded border border-slate-700 bg-slate-800/50 px-3 py-1.5 text-xs text-slate-300">
                         <ShieldCheck class="size-4 text-brand" />
@@ -34,7 +32,7 @@ import { ShieldCheck } from '@lucide/vue';
                 <div>
                     <h3 class="text-xs font-semibold tracking-[0.16em] text-white uppercase">Capabilities</h3>
                     <ul class="mt-4 space-y-2.5 text-sm">
-                        <li><Link href="/model" class="hover:text-brand">Zero-Inventory Model</Link></li>
+                        <li><Link href="/model" class="hover:text-brand">Network-Driven Sourcing</Link></li>
                         <li><Link href="/model#verification" class="hover:text-brand">Counterfeit Mitigation</Link></li>
                         <li><Link href="/catalog" class="hover:text-brand">On-Demand Part Intelligence</Link></li>
                         <li><Link href="/requests" class="hover:text-brand">RFQ Workspace</Link></li>
@@ -47,7 +45,7 @@ import { ShieldCheck } from '@lucide/vue';
                         <li>Supplier identity withheld until NDA</li>
                         <li>Date-code &amp; COC traceability</li>
                         <li>X-Ray, decap &amp; lab screening</li>
-                        <li>No owned inventory · no catalog spam</li>
+                        <li>Confidential supplier network · verified sourcing</li>
                     </ul>
                 </div>
             </div>
