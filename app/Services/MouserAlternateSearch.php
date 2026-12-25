@@ -38,6 +38,13 @@ class MouserAlternateSearch
         return ['references' => array_unique($references), 'products' => $results];
     }
 
+    public function exactMpn(string $mpn): array
+    {
+        return array_values(array_filter($this->lookup($mpn), fn ($row) =>
+            strcasecmp(trim((string) ($row['ManufacturerPartNumber'] ?? '')), $mpn) === 0
+            && trim((string) ($row['Manufacturer'] ?? '')) !== ''));
+    }
+
     public function exactProducts(Part $part): array
     {
         return array_values(array_filter($this->lookup($part->part_number), fn ($row) =>
