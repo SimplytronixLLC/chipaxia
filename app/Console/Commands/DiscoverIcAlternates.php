@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class DiscoverIcAlternates extends Command
 {
-    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=20 : Maximum retained candidates per original part (cap 20)} {--after-id=0 : Resume after this catalog ID}';
+    protected $signature = 'chipaxia:discover-ic-alternates {--part= : Discover alternatives for one exact MPN} {--limit=50 : Maximum original catalog rows per run} {--candidate-limit=2 : Maximum retained candidates per original part (cap 2)} {--after-id=0 : Resume after this catalog ID}';
 
     protected $description = 'Automatically discover and rank IC alternate candidates in the local catalog';
 
