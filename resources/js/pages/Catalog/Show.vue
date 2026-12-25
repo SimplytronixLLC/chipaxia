@@ -91,6 +91,7 @@ const props = defineProps<{
     part: PartItem;
     offers: OfferItem[];
     replacements: ReplacementItem[];
+    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null }[];
     discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; matched_specs: Record<string, { original: string; candidate: string }>; stock: number; price: string | null }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
@@ -616,11 +617,21 @@ const toggleWatch = () => {
                     </div>
 
                     <div
-                        v-if="props.replacements.length === 0 && props.discovered_alternates.length === 0"
+                        v-if="props.replacements.length === 0 && props.discovered_alternates.length === 0 && !props.ordering_variants?.length"
                         class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
                     >
                         No cross-references published for this part yet. Request
                         an engineering cross-reference through the RFQ form.
+                    </div>
+                </div>
+                <div v-if="props.ordering_variants?.length" class="mt-6 space-y-3">
+                    <h3 class="text-sm font-semibold">Ordering &amp; packaging alternatives</h3>
+                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Stock shown includes verified, non-demo lots only.</p>
+                    <div v-for="variant in props.ordering_variants" :key="variant.part_id" class="rounded-xl border border-border bg-card p-4">
+                        <Link :href="`/catalog/${variant.part_id}`" class="block font-mono font-semibold hover:text-brand">{{ variant.part_number }}</Link>
+                        <p class="text-sm text-muted-foreground">{{ variant.manufacturer }}</p>
+                        <p class="mt-2 text-sm">{{ variant.stock > 0 ? formatNumber(variant.stock) + ' pcs verified listed stock' : 'No verified stock listed' }}<span v-if="variant.lead_time_days !== null"> · Lead time from {{ variant.lead_time_days }} days</span></p>
+                        <Link :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=100`" class="mt-2 inline-block text-sm font-semibold text-brand">Request quote</Link>
                     </div>
                 </div>
                 <div v-if="props.discovered_alternates.length" class="mt-6 space-y-3">
