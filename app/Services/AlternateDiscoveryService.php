@@ -242,7 +242,7 @@ class AlternateDiscoveryService
         return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
     }
 
-    private function orderingKey(Part $part): string
+    public function orderingKey(Part $part): string
     {
         $maker = PartHarvester::makerKey($part->manufacturer);
         $mpn = strtoupper(trim($part->part_number));
