@@ -249,7 +249,7 @@ class AlternateDiscoveryService
         $numbers = $this->orderingNumbers($original);
         return Part::whereIn('part_number', $numbers)->where('category', $original->category)
             ->where('id', '!=', $original->id)->with('activeStockOffers')->get()
-            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity) {
+            ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity, $original) {
                 $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
                     && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
                     && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
@@ -270,8 +270,26 @@ class AlternateDiscoveryService
                 $rank = $local >= $quantity ? 0 : ($external >= $quantity ? 1 : (max($local, $reported) > 0 ? 2 : 3));
                 return ['part_id'=>$part->id,'part_number'=>$part->part_number,'manufacturer'=>$part->manufacturer,
                     'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days'),
-                    'distributor_inventory'=>$snapshots->values()->all(),'rank'=>$rank,'coverage'=>max($local,$external)];
+                    'distributor_inventory'=>$snapshots->values()->all(),'rank'=>$rank,'coverage'=>max($local,$external),
+                    'spec_comparison'=>$this->publicSpecComparison($original, $part)];
             })->sortBy([['rank','asc'],['coverage','desc'],['part_id','asc']])->values()->all();
+    }
+
+    public function publicSpecComparison(Part $original, Part $candidate): array
+    {
+        $visible = function (Part $part): array {
+            if (strcasecmp((string) $part->specs_source, 'DigiKey') === 0 && !config('harvest.digikey.show_on_site')) return [];
+            if (strcasecmp((string) $part->specs_source, 'Mouser') === 0 && !config('harvest.mouser_show_on_site')) return [];
+            return $this->normalizeSpecs($part->specifications ?? []);
+        };
+        $a = $visible($original);
+        $b = $visible($candidate);
+        $rows = [];
+        foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $key) {
+            $rows[$key] = ['original'=>$a[$key] ?? null, 'candidate'=>$b[$key] ?? null,
+                'status'=>!isset($a[$key], $b[$key]) ? 'Not published' : ($this->normalizeValue($a[$key]) === $this->normalizeValue($b[$key]) ? 'Same listed value' : 'Review difference')];
+        }
+        return $rows;
     }
 
     public function orderingNumbers(Part $original): array
