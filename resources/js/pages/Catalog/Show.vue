@@ -87,13 +87,15 @@ type ReplacementItem = {
     } | null;
 };
 
+type SpecComparison = Record<string, { original: string | null; candidate: string | null; status: string }>;
+
 const props = defineProps<{
     part: PartItem;
     offers: OfferItem[];
     replacements: ReplacementItem[];
     required_quantity: number;
-    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; distributor_inventory: {provider: string; quantity: number | null; moq: number | null; checked_at: string; fresh: boolean}[] }[];
-    discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; matched_specs: Record<string, { original: string; candidate: string }>; stock: number; price: string | null }[];
+    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; spec_comparison: SpecComparison; distributor_inventory: {provider: string; quantity: number | null; moq: number | null; checked_at: string; fresh: boolean}[] }[];
+    discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; spec_comparison: SpecComparison; stock: number; price: string | null }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
 }>();
@@ -645,6 +647,16 @@ const toggleWatch = () => {
                         <p v-for="snapshot in variant.distributor_inventory" :key="snapshot.provider" class="mt-1 text-sm text-muted-foreground">
                             {{ snapshot.provider }}: {{ snapshot.quantity === null ? 'Quantity unknown' : formatNumber(snapshot.quantity) + ' pcs' }} · {{ snapshot.fresh ? 'Reported' : 'Stale' }} · {{ snapshot.checked_at }} · MOQ {{ snapshot.moq ?? 'unknown' }}
                         </p>
+                        <details class="mt-3 text-sm" open>
+                            <summary class="cursor-pointer font-medium">Technical specification comparison</summary>
+                            <div class="mt-2 overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead><tr class="border-b border-border"><th class="p-2">Specification</th><th class="p-2">Original</th><th class="p-2">Alternative</th><th class="p-2">Comparison</th></tr></thead>
+                                    <tbody><tr v-for="(spec, name) in variant.spec_comparison" :key="name" class="border-b border-border"><td class="p-2 capitalize">{{ name }}</td><td class="p-2">{{ spec.original ?? 'Not published' }}</td><td class="p-2">{{ spec.candidate ?? 'Not published' }}</td><td class="p-2">{{ spec.status }}</td></tr></tbody>
+                                </table>
+                                <p v-if="!Object.keys(variant.spec_comparison).length" class="p-2 text-muted-foreground">No public comparison specifications available.</p>
+                            </div>
+                        </details>
                         <Link :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=${props.required_quantity}`" class="mt-2 inline-block text-sm font-semibold text-brand">Request quote</Link>
                     </div>
                 </div>
@@ -656,9 +668,15 @@ const toggleWatch = () => {
                         <Link :href="`/catalog/${alternate.part_id}`" class="mt-2 block font-mono font-semibold hover:text-brand">{{ alternate.part_number }}</Link>
                         <p class="text-sm text-muted-foreground">{{ alternate.manufacturer }} · {{ alternate.package_type }}</p>
                         <p class="mt-2 text-sm">Listed stock: {{ formatNumber(alternate.stock) }} pcs · Indicative price: {{ formatMoney(alternate.price) }}</p>
-                        <details class="mt-2 text-sm">
-                            <summary class="cursor-pointer">Matching catalog specifications</summary>
-                            <p v-for="(spec, name) in alternate.matched_specs" :key="name">{{ name }}: {{ spec.candidate }}</p>
+                        <details class="mt-3 text-sm" open>
+                            <summary class="cursor-pointer font-medium">Technical specification comparison</summary>
+                            <div class="mt-2 overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead><tr class="border-b border-border"><th class="p-2">Specification</th><th class="p-2">Original</th><th class="p-2">Alternative</th><th class="p-2">Comparison</th></tr></thead>
+                                    <tbody><tr v-for="(spec, name) in alternate.spec_comparison" :key="name" class="border-b border-border"><td class="p-2 capitalize">{{ name }}</td><td class="p-2">{{ spec.original ?? 'Not published' }}</td><td class="p-2">{{ spec.candidate ?? 'Not published' }}</td><td class="p-2">{{ spec.status }}</td></tr></tbody>
+                                </table>
+                                <p v-if="!Object.keys(alternate.spec_comparison).length" class="p-2 text-muted-foreground">No public comparison specifications available.</p>
+                            </div>
                         </details>
                     </div>
                 </div>
