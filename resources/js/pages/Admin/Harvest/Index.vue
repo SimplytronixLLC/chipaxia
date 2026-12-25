@@ -14,6 +14,7 @@ type Search = {
 };
 
 const props = defineProps<{
+    automation: { master_enabled: boolean; enabled: boolean; batch_size: number; ca_reserve: number; ca_used: number; ca_limit: number; ca_waiting: number; publish_waiting: number; approved_today: number; permissions: boolean };
     searches: Search[];
     logs: Array<{
         id: number;
@@ -38,6 +39,8 @@ usePoll(5000, { only: ['logs', 'usage', 'pending', 'searches'] });
 const page = usePage();
 const error = computed(() => (page.props.errors as Record<string, string>).harvest);
 
+const automationForm = useForm({ enabled: props.automation.enabled, batch_size: props.automation.batch_size, ca_reserve: props.automation.ca_reserve });
+const saveAutomation = () => automationForm.post('/admin/harvest/automation', { preserveScroll: true });
 const form = useForm({ keyword: '', manufacturer: '', category: '' });
 const add = () => form.post('/admin/harvest', { preserveScroll: true, onSuccess: () => form.reset() });
 
@@ -111,6 +114,20 @@ const remove = (search: Search) => {
                 </div>
                 <p v-if="error" class="w-full text-xs text-red-600">{{ error }}</p>
             </div>
+
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="font-semibold">Harvest automation</h2>
+                <p class="mt-2 text-sm">Server switch: {{ automation.master_enabled ? 'Enabled' : 'Disabled' }} · Publication permissions: {{ automation.permissions ? 'Configured' : 'Missing' }}</p>
+                <p class="mt-2 text-sm">CA calls: {{ automation.ca_used }} / {{ automation.ca_limit }} · CA cooldown: {{ automation.ca_waiting }} · Publication cooldown: {{ automation.publish_waiting }} · Approved candidates updated today: {{ automation.approved_today }}</p>
+                <form class="mt-4 flex flex-wrap items-center gap-4 text-sm" @submit.prevent="saveAutomation">
+                    <label><input v-model="automationForm.enabled" type="checkbox" /> Enable scheduled processing</label>
+                    <label>Batch size <input v-model.number="automationForm.batch_size" type="number" min="1" max="100" class="w-20 rounded border px-2 py-1" /></label>
+                    <label>CA reserve <input v-model.number="automationForm.ca_reserve" type="number" min="0" :max="automation.ca_limit" class="w-24 rounded border px-2 py-1" /></label>
+                    <button type="submit" :disabled="automationForm.processing" class="rounded bg-amber-500 px-4 py-2 font-semibold">Save settings</button>
+                    <p v-for="(message, field) in automationForm.errors" :key="field" class="text-red-600">{{ message }}</p>
+                </form>
+                <p class="mt-3 text-xs text-slate-500">Runs hourly at minute 15 when both switches are enabled. Disabling prevents new scheduled batches; an active operation may finish. Refresh this page for current automation statistics.</p>
+            </section>
 
             <form class="flex flex-wrap items-start gap-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" @submit.prevent="add">
                 <input v-model="form.keyword" placeholder="Part number or description" class="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" />
