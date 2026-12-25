@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Part;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Symfony\Component\Process\Process;
+
+class ExtractIcDatasheet extends Command
+{
+    protected $signature = 'chipaxia:extract-ic-datasheet {part : Exact MPN} {--force : Refresh cached PDF and text}';
+    protected $description = 'Extract page-separated datasheet text from an existing catalog URL without modifying specifications';
+
+    private const MAX_BYTES = 20 * 1024 * 1024;
+    private const HOSTS = ['www.mouser.com','mouser.com','www.infineon.com','infineon.com','www.ti.com','ti.com','www.st.com','st.com','www.analog.com','analog.com','ww1.microchip.com','www.microchip.com','assets.nexperia.com','www.nxp.com','www.onsemi.com','www.renesas.com','media.digikey.com','www.digikey.com'];
+
+    public function handle(): int
+    {
+        $parts = Part::where('part_number', $this->argument('part'))->limit(2)->get();
+        if ($parts->count() !== 1) {
+            $this->error('Original MPN missing or ambiguous.');
+            return self::FAILURE;
+        }
+        $part = $parts->first();
+        $url = (string) $part->datasheet_url;
+        $parsed = parse_url($url);
+        if (!$parsed || ($parsed['scheme'] ?? '') !== 'https'
+            || !in_array(strtolower($parsed['host'] ?? ''), self::HOSTS, true)
+            || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['port'])) {
+            $this->error('Missing or unsupported datasheet URL. HTTPS trusted hosts only.');
+            return self::FAILURE;
+        }
+        $key = hash('sha256', $url);
+        $dir = storage_path('app/private/ic-datasheets/'.$key);
+        try {
+            return Cache::lock('ic-datasheet:'.$key, 180)->block(5, function () use ($dir, $url, $part) {
+                if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new \RuntimeException('Cannot create cache directory.');
+                $pdf = $dir.'/source.pdf';
+                $txt = $dir.'/layout.txt';
+                $tmp = $dir.'/download.tmp';
+                if ($this->option('force') || !is_file($pdf)) {
+                    try {
+                        $response = Http::timeout(45)->connectTimeout(10)->withOptions([
+                            'allow_redirects' => false,
+                            'sink' => $tmp,
+                            'progress' => function ($total, $downloaded) {
+                                if ($total > self::MAX_BYTES || $downloaded > self::MAX_BYTES) throw new \RuntimeException('PDF size limit exceeded.');
+                            },
+                        ])->get($url);
+                        if (!$response->successful() || !is_file($tmp) || filesize($tmp) > self::MAX_BYTES
+                            || file_get_contents($tmp, false, null, 0, 5) !== '%PDF-') throw new \RuntimeException('URL did not return an accepted PDF.');
+                        if (!rename($tmp, $pdf)) throw new \RuntimeException('Cannot store PDF.');
+                        if (is_file($txt)) unlink($txt);
+                    } finally {
+                        if (is_file($tmp)) unlink($tmp);
+                    }
+                }
+                if (!is_file($txt)) {
+                    $process = new Process([(string) config('harvest.pdftotext', 'pdftotext'), '-layout', '-enc', 'UTF-8', '-f', '1', '-l', '100', $pdf, $txt.'.tmp']);
+                    $process->setTimeout(60);
+                    try {
+                        $process->mustRun();
+                        if (!is_file($txt.'.tmp') || filesize($txt.'.tmp') > 10 * 1024 * 1024) throw new \RuntimeException('Text extraction limit exceeded.');
+                        if (!rename($txt.'.tmp', $txt)) throw new \RuntimeException('Cannot store text.');
+                    } finally {
+                        if (is_file($txt.'.tmp')) unlink($txt.'.tmp');
+                    }
+                }
+                $text = file_get_contents($txt);
+                $pages = array_values(array_filter(explode("\f", $text), fn ($page) => trim($page) !== ''));
+                $manifest = ['part_id'=>$part->id,'mpn'=>$part->part_number,'manufacturer'=>$part->manufacturer,'source_url'=>$url,'pdf_sha256'=>hash_file('sha256',$pdf),'text_sha256'=>hash_file('sha256',$txt),'nonempty_pages'=>count($pages),'page_limit'=>100,'checked_at'=>now()->toIso8601String()];
+                file_put_contents($dir.'/part-'.$part->id.'.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+                $this->info('PDF cached; nonempty extracted pages: '.count($pages));
+                $this->line('Cache: '.$dir);
+                $this->comment('Extraction only; document identity and technical values are not verified. No specifications changed.');
+                return $pages ? self::SUCCESS : self::FAILURE;
+            });
+        } catch (\Throwable $e) {
+            $this->error('Datasheet extraction failed. Check URL, PDF limits and PDFTOTEXT_PATH.');
+            return self::FAILURE;
+        }
+    }
+}
