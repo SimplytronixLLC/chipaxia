@@ -24,7 +24,7 @@ class PilotIcAlternates extends Command
                 $row = ['id' => $part->id, 'mpn' => $part->part_number, 'manufacturer' => $part->manufacturer, 'category' => $category];
                 try {
                     $row['discovery'] = $discovery->discoverFor($part, 2);
-                    $row['candidates'] = AlternateCandidate::where('original_part_id', $part->id)->where('status', 'candidate')->where('score', '>=', 60)->with('candidatePart')->orderByDesc('score')->limit(2)->get()->map(fn ($a) => ['mpn' => $a->candidatePart->part_number, 'score' => $a->score, 'compatibility' => $a->compatibility, 'matched' => $a->matched_specs, 'different' => $a->different_specs, 'unknown' => $a->unknown_specs])->all();
+                    $row['candidates'] = AlternateCandidate::where('original_part_id', $part->id)->where('status', 'candidate')->where('discovery_method', 'catalog_similarity_v3')->where('score', '>=', 85)->with('candidatePart')->orderByDesc('score')->limit(2)->get()->map(fn ($a) => ['mpn' => $a->candidatePart->part_number, 'score' => $a->score, 'compatibility' => $a->compatibility, 'matched' => $a->matched_specs, 'different' => $a->different_specs, 'unknown' => $a->unknown_specs])->all();
                     if ($this->option('external') && count($row['candidates']) < 2) {
                         $row['external_exit'] = $this->call('chipaxia:discover-external-alternates', ['part' => $part->part_number, '--source' => 'both']);
                     }
