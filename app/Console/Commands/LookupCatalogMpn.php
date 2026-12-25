@@ -8,10 +8,12 @@ use App\Services\PartHarvester;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LookupCatalogMpn extends Command
 {
-    protected $signature = 'chipaxia:lookup-mpn {mpn} {--source=both : mouser, digikey or both}';
+    protected $signature = 'chipaxia:lookup-mpn {mpn} {--source=both : mouser, digikey or both} {--import : Publish a unique permitted exact match}';
     protected $description = 'Preview exact external manufacturer part matches without importing or publishing';
 
     public function handle(MouserAlternateSearch $mouser): int
@@ -40,6 +42,7 @@ class LookupCatalogMpn extends Command
                     $key = PartHarvester::makerKey($maker);
                     $matches[$key] ??= ['number'=>$number,'maker'=>$maker,'sources'=>[]];
                     $matches[$key]['sources'][$provider] = true;
+                    $matches[$key]['rows'][$provider] = $row;
                 }
             } catch (\Throwable) {
                 $this->warn(ucfirst($provider).' lookup unavailable or quota exhausted.');
@@ -52,6 +55,55 @@ class LookupCatalogMpn extends Command
         $this->info('Exact manufacturer identities: '.count($matches));
         if (count($matches) > 1) $this->warn('Ambiguous manufacturer identity.');
         if ($failed) $this->warn('Incomplete provider coverage; do not interpret as a confirmed absence.');
+        if ($this->option('import')) {
+            if ($failed || count($matches) !== 1) {
+                $this->warn('Import requires one exact identity and successful selected provider lookups.');
+                return self::FAILURE;
+            }
+            $match = reset($matches);
+            $provider = isset($match['rows']['digikey']) && config('harvest.digikey.show_on_site') ? 'digikey' : 'mouser';
+            if (!isset($match['rows'][$provider]) || !config($provider === 'digikey' ? 'harvest.digikey.show_on_site' : 'harvest.mouser_show_on_site')) {
+                $this->error('Publication permission is not enabled for a matching provider.');
+                return self::FAILURE;
+            }
+            $row = $match['rows'][$provider];
+            $specs = [];
+            foreach (($provider === 'digikey' ? ($row['Parameters'] ?? []) : ($row['ProductAttributes'] ?? [])) as $attribute) {
+                $name = trim((string) ($attribute['ParameterText'] ?? $attribute['AttributeName'] ?? ''));
+                $value = trim((string) ($attribute['ValueText'] ?? $attribute['AttributeValue'] ?? ''));
+                if ($name !== '' && $value !== '' && !preg_match('/packaging|programmable|price|stock|availability|lead.time|minimum.order|mouser|digi.?key/i', $name)) $specs[$name] = $value;
+            }
+            $category = trim((string) ($provider === 'digikey' ? ($row['Category']['Name'] ?? '') : ($row['Category'] ?? '')));
+            $description = trim((string) ($provider === 'digikey' ? ($row['Description']['ProductDescription'] ?? '') : ($row['Description'] ?? '')));
+            if ($category === '' || $description === '' || strlen($match['maker']) > 255) {
+                $this->error('Missing required catalog metadata.');
+                return self::FAILURE;
+            }
+            $url = $row['DatasheetUrl'] ?? null;
+            $url = is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && in_array(parse_url($url, PHP_URL_SCHEME), ['https','http'], true) ? $url : null;
+            $part = Cache::lock('ic-external-import:'.hash('sha256', strtolower($mpn).'|'.PartHarvester::makerKey($match['maker'])), 120)->block(5, function () use ($mpn, $match, $provider, $category, $description, $specs, $url) {
+                return DB::transaction(function () use ($mpn, $match, $provider, $category, $description, $specs, $url) {
+                    $existing = Part::whereRaw('LOWER(part_number) = ?', [strtolower($mpn)])->get();
+                    if ($existing->isNotEmpty()) {
+                        if ($existing->count() === 1 && PartHarvester::makerKey($existing->first()->manufacturer) === PartHarvester::makerKey($match['maker'])) return $existing->first();
+                        throw new \RuntimeException('Conflicting catalog identity.');
+                    }
+                    $part = new Part([
+                        'part_number' => strtoupper($match['number']), 'manufacturer' => $match['maker'],
+                        'category' => Str::limit($category, 250, ''), 'description' => Str::limit($description, 250, ''),
+                        'specifications' => $specs, 'package_type' => Str::limit($specs['Package / Case'] ?? '', 250, '') ?: null,
+                        'lifecycle_status' => 'unknown', 'rohs_status' => 'unknown', 'rohs_compliant' => false,
+                        'datasheet_url' => $url, 'sourcing_note' => 'External catalog discovery; request availability confirmation.',
+                    ]);
+                    $part->data_source = $provider === 'digikey' ? 'DigiKey' : 'Mouser';
+                    $part->specs_source = $part->data_source;
+                    $part->save();
+                    return $part;
+                });
+            });
+            $this->info('Catalog ID: '.$part->id.' | /catalog/'.$part->id);
+            return self::SUCCESS;
+        }
         $this->info('Preview only. No catalog records or inventory imported.');
         return $failed ? self::FAILURE : self::SUCCESS;
     }
