@@ -50,7 +50,7 @@ class ExtractIcDatasheet extends Command
                 $tmp = $dir.'/download.tmp';
                 if ($this->option('force') || !is_file($pdf)) {
                     try {
-                        $response = Http::timeout(45)->connectTimeout(10)->withOptions([
+                        $response = Http::timeout(45)->connectTimeout(10)->retry(2, 1500, fn ($exception) => $exception instanceof \Illuminate\Http\Client\ConnectionException, throw: false)->withOptions([
                             'allow_redirects' => false,
                             'sink' => $tmp,
                             'progress' => function ($total, $downloaded) {
@@ -90,6 +90,21 @@ class ExtractIcDatasheet extends Command
                 $this->comment('Extraction only; document identity and technical values are not verified. No specifications changed.');
                 return $pages ? self::SUCCESS : self::FAILURE;
             });
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            $message = $e->getMessage();
+            preg_match('/cURL error (\d+)/i', $message, $matches);
+            $code = (int) ($matches[1] ?? 0);
+            $reason = match ($code) {
+                6 => 'DNS resolution failed',
+                7 => 'Connection refused or unreachable',
+                28 => 'Connection or transfer timed out',
+                35 => 'TLS handshake failed',
+                51, 60, 77 => 'TLS certificate or CA bundle verification failed',
+                56 => 'Network receive failure',
+                default => 'Connection failure; inspect local PHP network configuration',
+            };
+            $this->error('Datasheet connection failed: '.$reason.' (cURL code '.$code.'). Host: '.parse_url($url, PHP_URL_HOST));
+            return self::FAILURE;
         } catch (\Throwable $e) {
             $this->error('Datasheet extraction failed: '.($e instanceof \RuntimeException && !$e instanceof \Illuminate\Http\Client\ConnectionException && !$e instanceof \Symfony\Component\Process\Exception\RuntimeException ? $e->getMessage() : get_class($e)));
             return self::FAILURE;
