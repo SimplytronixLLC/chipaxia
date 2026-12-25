@@ -53,7 +53,7 @@ const searchLinks = computed(() => {
     if (!q) return [];
     return [
         { name: 'Octopart', url: `https://octopart.com/search?q=${q}` },
-        { name: 'DigiKey', url: `https://www.digikey.com/en/products/result?keywords=${q}` },
+        { name: 'DK', url: `https://www.digikey.com/en/products/result?keywords=${q}` },
         { name: 'Mouser', url: `https://www.mouser.com/c/?q=${q}` },
         { name: 'Arrow', url: `https://www.arrow.com/en/products/search?q=${q}` },
     ];
@@ -160,7 +160,7 @@ const submit = () => {
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700">Vendor / Source</label>
-                                    <input v-model="form.vendor_name" type="text" required placeholder="e.g. DigiKey, Apex Broker" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-950" />
+                                    <input v-model="form.vendor_name" type="text" required placeholder="e.g. DK, Apex Broker" class="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-950" />
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700">Channel</label>

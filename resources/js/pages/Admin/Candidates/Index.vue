@@ -50,7 +50,7 @@ const canPublish = (row: (typeof props.candidates.data)[number]) =>
     row.specs.length > 0 || (includeDigikey.value && !!row.digikey);
 
 const digikeyNote = () =>
-    includeDigikey.value ? ' DigiKey specs will be shown publicly: only do this if DigiKey approved that in writing.' : '';
+    includeDigikey.value ? ' DK specs will be shown publicly: only do this if DK approved that in writing.' : '';
 
 const decide = (ids: number[], status: 'approved' | 'rejected') =>
     router.patch('/admin/candidates', { ids, status, include_digikey: includeDigikey.value }, { preserveScroll: true });
@@ -153,7 +153,7 @@ const fromDigiKey = (ids: number[]) =>
             </form>
             <label class="flex items-center gap-2 text-slate-700">
                 <input v-model="includeDigikey" type="checkbox" />
-                Include DigiKey specs when publishing
+                Include DK specs when publishing
             </label>
         </div>
 
@@ -161,7 +161,7 @@ const fromDigiKey = (ids: number[]) =>
             <span class="font-semibold text-slate-950">{{ selected.length }} selected</span>
             <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="publishSelected">Publish</button>
             <button type="button" class="font-semibold text-emerald-700 hover:underline" @click="acceptSelected">Accept suggestions</button>
-            <button type="button" class="font-semibold text-slate-700 hover:underline" @click="fromDigiKey(selected)">Fetch DigiKey specs</button>
+            <button type="button" class="font-semibold text-slate-700 hover:underline" @click="fromDigiKey(selected)">Fetch DK specs</button>
             <button type="button" class="font-semibold text-red-600 hover:underline" @click="rejectSelected">Reject</button>
         </div>
 
@@ -208,10 +208,10 @@ const fromDigiKey = (ids: number[]) =>
                             </details>
                             <p v-if="!canPublish(row)" class="mt-1 font-semibold text-red-600">No specs, cannot publish</p>
                             <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="addSpecs(row.id)">Add specs</button>
-                            <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="fromDigiKey([row.id])">DigiKey specs</button>
+                            <button type="button" class="mt-1 block font-semibold text-slate-700 underline" @click="fromDigiKey([row.id])">DK specs</button>
                             <details v-if="row.digikey" class="mt-1">
                                 <summary class="cursor-pointer text-slate-500">
-                                    DigiKey: {{ Object.keys(row.digikey).length }} specs{{ includeDigikey ? '' : ' (not published)' }}
+                                    DK: {{ Object.keys(row.digikey).length }} specs{{ includeDigikey ? '' : ' (not published)' }}
                                 </summary>
                                 <p v-for="(value, name) in row.digikey" :key="name">{{ name }}: {{ value }}</p>
                             </details>
