@@ -34,25 +34,42 @@ class AlternateDiscoveryService
             ->where('category', $original->category)
             ->whereNotNull('specifications')
             ->orderBy('id')
-            ->limit(max(1, min($limit, 1000)))
-            ->get();
+            ->cursor();
+
+        $scanned = 0;
+        $ranked = [];
+        $keep = max(1, min($limit, 20));
+        $rejected = ['critical_conflict' => 0, 'insufficient_match' => 0];
 
         foreach ($candidates as $candidate) {
+            $scanned++;
             if (! $this->isIc($candidate)) {
                 continue;
             }
 
             $comparison = $this->compare($original, $candidate, $originalSpecs);
-            if ($comparison['score'] < 60 || count($comparison['matched']) < 3 || $this->hasGateDriverConflict($original, $comparison)) {
-                AlternateCandidate::where('original_part_id', $original->id)
-                    ->where('candidate_part_id', $candidate->id)->where('status', 'candidate')
-                    ->update(['score' => 0]);
+            if ($this->hasGateDriverConflict($original, $comparison)) {
+                $rejected['critical_conflict']++;
                 continue;
             }
+            if ($comparison['score'] < 60 || count($comparison['matched']) < 3) {
+                $rejected['insufficient_match']++;
+                continue;
+            }
+            $ranked[] = [$candidate->id, $comparison];
+            usort($ranked, fn ($a, $b) => ($b[1]['score'] <=> $a[1]['score']) ?: ($a[0] <=> $b[0]));
+            $ranked = array_slice($ranked, 0, $keep);
+        }
 
+        // Invalidate old automatic scores without deleting records or changing reviews.
+        AlternateCandidate::where('original_part_id', $original->id)
+            ->where('status', 'candidate')->whereNotIn('candidate_part_id', array_column($ranked, 0))
+            ->update(['score' => 0]);
+
+        foreach ($ranked as [$candidateId, $comparison]) {
             $record = AlternateCandidate::firstOrNew([
                 'original_part_id' => $original->id,
-                'candidate_part_id' => $candidate->id,
+                'candidate_part_id' => $candidateId,
             ]);
             $wasNew = ! $record->exists;
 
@@ -75,7 +92,7 @@ class AlternateDiscoveryService
             $wasNew ? $created++ : $updated++;
         }
 
-        return ['scanned' => $candidates->count(), 'created' => $created, 'updated' => $updated];
+        return ['scanned' => $scanned, 'created' => $created, 'updated' => $updated, 'rejected' => $rejected];
     }
 
     private function isIc(Part $part): bool
@@ -126,7 +143,7 @@ class AlternateDiscoveryService
                 continue;
             }
 
-            if ($this->normalizeValue($value) === $this->normalizeValue($candidateSpecs[$key])) {
+            if ($this->specMatches($key, $value, $candidateSpecs[$key])) {
                 $matched[$key] = ['original' => $value, 'candidate' => $candidateSpecs[$key]];
             } else {
                 $different[$key] = ['original' => $value, 'candidate' => $candidateSpecs[$key]];
@@ -170,6 +187,53 @@ class AlternateDiscoveryService
         }
 
         return false;
+    }
+
+    private function specMatches(string $key, string $original, string $candidate): bool
+    {
+        if ($this->normalizeValue($original) === $this->normalizeValue($candidate)) {
+            return true;
+        }
+        if ($key === 'number of drivers') {
+            return str_replace('single', '1', $this->normalizeValue($original))
+                === str_replace('single', '1', $this->normalizeValue($candidate));
+        }
+        if (in_array($key, ['voltage supply', 'high side voltage max bootstrap', 'isolation voltage'], true)) {
+            $a = $this->voltageValues($original);
+            $b = $this->voltageValues($candidate);
+            if ($a === null || $b === null || count($a) !== count($b)) {
+                return false;
+            }
+            // Only operating supply ranges may be compared by containment.
+            if ($key === 'voltage supply' && count($a) === 2) {
+                return $b[0] <= $a[0] && $b[1] >= $a[1];
+            }
+            return $a === $b;
+        }
+        return false;
+    }
+
+    private function voltageValues(string $value): ?array
+    {
+        $pattern = '/^\s*(\d+(?:\.\d+)?)\s*(mV|kV|V)?(?:\s*(?:~|–|—|to|-)\s*(\d+(?:\.\d+)?)\s*(mV|kV|V))?\s*$/i';
+        if (! preg_match($pattern, $value, $m)) {
+            return null;
+        }
+        $unit = ($m[2] ?? '') ?: ($m[4] ?? '');
+        if ($unit === '') {
+            return null;
+        }
+        $convert = fn ($n, $u) => round((float) $n * match (strtolower($u)) {
+            'mv' => 0.001, 'kv' => 1000, default => 1,
+        }, 9);
+        $values = [$convert($m[1], $unit)];
+        if (isset($m[3]) && $m[3] !== '') {
+            $values[] = $convert($m[3], $m[4]);
+            if ($values[0] > $values[1]) {
+                return null;
+            }
+        }
+        return $values;
     }
 
     private function normalizeValue(string $value): string
