@@ -43,6 +43,7 @@ final class QuotationSyncController extends Controller
                 $t = QuotationTax::line((int)$l->unit_price_scaled,(int)$l->quantity,$rate,true);
                 $line = [];
                 foreach (['part_number','manufacturer','date_code','lead_time','part_condition'] as $field) $line[$field] = $l->$field;
+                if (!empty($l->packaging)) $line['packaging'] = $l->packaging;
                 $payload['lines'][] = $line + ['quantity'=>(int)$l->quantity,'unit_price'=>QuotationPricing::format((int)$l->unit_price_scaled),
                     'unit_cost'=>QuotationPricing::format((int)$l->unit_cost_scaled),'tax_rate'=>$money($rate),
                     'net'=>$money($t['net_cents']),'tax'=>$money($t['tax_cents']),'gross'=>$money($t['gross_cents'])];
