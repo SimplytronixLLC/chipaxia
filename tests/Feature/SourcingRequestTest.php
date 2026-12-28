@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Models\SourcingRequest;
@@ -9,6 +10,7 @@ function rfqPayload(): array
         'contact_name' => 'Jane Buyer',
         'contact_email' => 'jane@example.com',
         'company' => 'Example Co',
+        'country_code' => 'US',
         'part_number' => 'LM2576T-5.0',
         'quantity' => 100,
         'urgency' => 'standard',
@@ -17,14 +19,23 @@ function rfqPayload(): array
 }
 
 test('the confirmation page requires a signed link', function () {
-    $this->post(route('rfq.store'), rfqPayload());
+    $this->post(route('rfq.store'), rfqPayload())
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
     $reference = SourcingRequest::firstOrFail()->reference;
 
-    $this->get(route('rfq.confirmation', ['reference' => $reference]))->assertForbidden();
+    $this->get(route('rfq.confirmation', [
+        'reference' => $reference,
+    ]))->assertForbidden();
 });
 
 test('the signed link works and omits private fields', function () {
-    $url = $this->post(route('rfq.store'), rfqPayload())->headers->get('Location');
+    $response = $this->post(route('rfq.store'), rfqPayload())
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $url = $response->headers->get('Location');
 
     $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Rfq/Confirmation')
@@ -37,8 +48,11 @@ test('the signed link works and omits private fields', function () {
 
 test('rfq submissions are rate limited', function () {
     foreach (range(1, 5) as $attempt) {
-        $this->post(route('rfq.store'), rfqPayload())->assertRedirect();
+        $this->post(route('rfq.store'), rfqPayload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
     }
 
-    $this->post(route('rfq.store'), rfqPayload())->assertTooManyRequests();
+    $this->post(route('rfq.store'), rfqPayload())
+        ->assertTooManyRequests();
 });
