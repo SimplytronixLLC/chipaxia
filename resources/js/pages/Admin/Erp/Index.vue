@@ -6,6 +6,10 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 const props = defineProps<{
     activity: { id: number; operation: string; outcome: string; http_status: number | null; duration_ms: number; actor_id: number | null; created_at: string }[];
     erp_url: string | null;
+    writes_enabled: boolean;
+    sync_counts: Record<string, number>;
+    mapping_count: number;
+    sync_runs: { id: number; sourcing_request_id: number; status: string; reason_code: string | null; candidate_company_id: number | null; created_at: string; finished_at: string | null; reference: string; company: string; erp_thirdparty_id: number | null; erp_contact_id: number | null }[];
     health: {
         currency: string;
         status: 'connected' | 'disabled' | 'error';
@@ -29,7 +33,7 @@ const checking = ref(false);
 function refresh() {
     if (checking.value) return;
     checking.value = true;
-    router.reload({ only: ['health', 'activity'], onFinish: () => { checking.value = false; } });
+    router.reload({ only: ['health', 'activity', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs'], onFinish: () => { checking.value = false; } });
 }
 </script>
 
@@ -47,7 +51,7 @@ function refresh() {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-semibold">Dolibarr ERP</h2>
-                    <p class="text-sm text-slate-500">Single instance · Read-only integration</p>
+                    <p class="text-sm text-slate-500">Single instance · ERP writes {{ writes_enabled ? 'enabled' : 'disabled' }}</p>
                 </div>
                 <span class="rounded-md px-3 py-1 text-sm font-semibold capitalize" :class="health.status === 'connected' ? 'bg-emerald-50 text-emerald-800' : health.status === 'error' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-600'">{{ health.status }}</span>
             </div>
@@ -68,7 +72,26 @@ function refresh() {
         </section>
         <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="font-semibold">Integration scope</h2>
-            <p class="mt-2 text-sm text-slate-600">Customer and supplier synchronization, transaction currencies, quotations, orders, invoices and audit history are planned. No commercial records are written by this integration.</p>
+            <p class="mt-2 text-sm text-slate-600">Customer and contact synchronization is implemented. Quotations, orders, invoices and supplier synchronization are planned.</p>
+        </section>
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold">RFQ synchronization</h2>
+            <p class="mt-1 text-xs text-slate-500">Run totals include historical attempts, not unique RFQs. Latest 100 runs shown.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div class="rounded-lg border p-3">Synced mappings: {{ mapping_count }}</div>
+                <div v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" class="rounded-lg border p-3 capitalize">{{ status }} runs: {{ sync_counts[status] ?? 0 }}</div>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th></tr></thead>
+                    <tbody>
+                        <tr v-for="run in sync_runs" :key="run.id" class="border-b border-slate-100">
+                            <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2 capitalize">{{ run.status }}</td><td class="p-2">{{ run.reason_code ?? '—' }}</td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td>
+                        </tr>
+                        <tr v-if="!sync_runs.length"><td colspan="7" class="p-4 text-slate-500">No synchronization runs.</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
         <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="text-lg font-semibold">API activity history</h2>
