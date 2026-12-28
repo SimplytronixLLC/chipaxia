@@ -65,6 +65,22 @@ function saveIdentity() {
     identityError.value = '';
     router.post('/admin/erp/rfqs/'+identityId.value+'/correct-identity',{...identity.value,country_code:identity.value.country_code.trim().toUpperCase(),original:identityOriginal.value},{preserveScroll:true,onSuccess:()=>{identityId.value=null;comparison.value=null;compareId.value=null;},onError:errors=>{identityError.value=Object.values(errors).join(' ');},onFinish:()=>{identityBusy.value=false;}});
 }
+const linkBusy = ref(false);
+const linkError = ref('');
+const canLinkExisting = computed(() => {
+    const c = comparison.value?.comparison;
+    if (!c || c.company.reason !== 'Verify company identity before linking' || !c.contact_scan_complete || c.company.candidates.length !== 1 || c.contact_candidates.length !== 1) return false;
+    const company = c.company.candidates[0], contact = c.contact_candidates[0];
+    return company.name_match && company.country_match && Number(company.erp_id) > 0 && Number(contact.erp_contact_id) > 0 && Number(company.erp_id) === Number(contact.erp_thirdparty_id);
+});
+function linkExisting(id:number) {
+    if (linkBusy.value || !canLinkExisting.value || compareId.value !== id || !comparison.value || identityId.value !== null) return;
+    const company = comparison.value.comparison.company.candidates[0], contact = comparison.value.comparison.contact_candidates[0];
+    if (!window.confirm('Confirm independently verified identity and affiliation. Link to ERP company #'+company.erp_id+' and contact #'+contact.erp_contact_id+'? No ERP records will be created.')) return;
+    linkBusy.value = true;
+    linkError.value = '';
+    router.post('/admin/erp/rfqs/'+id+'/link-existing',{confirmed:true,company_id:Number(company.erp_id),contact_id:Number(contact.erp_contact_id)},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;},onError:errors=>{linkError.value=Object.values(errors).join(' ');},onFinish:()=>{linkBusy.value=false;}});
+}
 const compareBusy = ref(false);
 const compareId = ref<number | null>(null);
 const compareError = ref('');
@@ -142,7 +158,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || linkBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -310,6 +326,9 @@ function refresh() {
                                 </div>
                             </details>
                             <p class="text-xs text-slate-600">Verify identity independently. Comparison does not authorize linking or creation.</p>
+                            <p v-if="linkError" role="alert" class="text-red-800">{{ linkError }}</p>
+                            <button v-if="canLinkExisting && ['open','sourcing','quoted'].includes(rfq.status)" type="button" :disabled="linkBusy || compareBusy || identityId !== null" @click="linkExisting(rfq.id)" class="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50">Link existing ERP customer</button>
+                            <p v-if="canLinkExisting" class="text-xs">Local mapping only; server rechecks identity. Available with ERP writes disabled.</p>
                         </template>
                     </div>
                     <button type="button" :disabled="!writes_enabled || recoveryBusy || identityId !== null || !eligibleMissing(rfq)" @click="queueMissing(rfq)" class="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">Queue sync</button>
