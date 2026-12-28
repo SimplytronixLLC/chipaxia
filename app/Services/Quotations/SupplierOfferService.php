@@ -3,6 +3,8 @@
 namespace App\Services\Quotations;
 
 use App\Models\SourcingRequest;
+use App\Jobs\SyncSupplierOffer;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -60,6 +62,16 @@ class SupplierOfferService
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            if (config('erp.enabled')) {
+                $connection = config('queue.connections.database.connection') ?: config('database.default');
+                if ($connection !== DB::connection()->getName()
+                    || config('queue.connections.database.driver') !== 'database') {
+                    throw new \RuntimeException('Supplier offer queue must share the application database.');
+                }
+                Queue::connection('database')->push(
+                    (new SyncSupplierOffer($id))->beforeCommit(), '', 'erp'
+                );
+            }
             return DB::table('supplier_offer_records')->where('id', $id)->first();
         });
     }
