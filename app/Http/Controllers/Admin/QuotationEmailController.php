@@ -106,7 +106,7 @@ final class QuotationEmailController extends Controller
                     $row .= '<td style="border:1px solid #cbd5e1;padding:8px;font-size:13px;vertical-align:top;text-align:'.(in_array($i,[2,7,10],true)?'right':'left').';'.($i===0?'font-weight:bold;':'').'">'.$e($v).'</td>';
                 }
                 $rows[] = $row.'</tr>';
-                $details[] = '<p style="font-size:13px;margin:0 0 8px"><strong>'.$e($values[0]).'</strong> — Lead time: '.$e($values[4]).'; Condition: '.$e($values[5]).'; Packaging: '.$e($values[6]).'; Subtotal: '.$e($values[8]).'; '.$e($taxLabel).': '.$e($values[9]).'</p>';
+                $details[] = ['part'=>$e($values[0]),'html'=>'Lead Time: '.$e($values[4]).'<br>Condition: '.$e($values[5]).'<br>Packaging: '.$e($values[6])];
                 if (!$inserted) { $parts[] = null; $inserted = true; }
                 continue;
             }
@@ -116,7 +116,7 @@ final class QuotationEmailController extends Controller
             $heading = str_starts_with($block,'Payment Terms:') ? '<p style="font-size:14px;font-weight:bold;color:#12304c;margin:16px 0 6px">Commercial terms</p>' : '';
             $p = '';
             foreach ($lines as $line) {
-                $p .= str_starts_with($line,'Grand Total:') ? '<div style="background:#edf2f7;padding:12px;font-size:16px;font-weight:bold;color:#12304c;margin-top:8px">'.$e($line).'</div>' : '<div>'.$e($line).'</div>';
+                $p .= str_starts_with($line,'Grand Total:') ? '<div style="font-size:14px;font-weight:500;color:#12304c;margin-top:4px">'.$e($line).'</div>' : '<div>'.$e($line).'</div>';
             }
             $parts[] = $heading.'<div style="margin:0 0 14px;font-size:14px;line-height:1.5">'.$p.'</div>';
         }
@@ -124,7 +124,7 @@ final class QuotationEmailController extends Controller
         foreach (['Part #','MFG','Qty','Date Code','Price (USD)','Total (USD)'] as $i=>$label) {
             $table .= '<th style="background:#edf2f7;color:#12304c;border:1px solid #cbd5e1;padding:8px;font-size:12px;text-align:'.(in_array($i,[2,4,5],true)?'right':'left').'">'.$label.'</th>';
         }
-        $table .= '</tr></thead><tbody>'.implode('',$rows).'</tbody></table><p style="font-size:14px;font-weight:bold;color:#12304c;margin:12px 0 6px">Product information</p>'.implode('',$details);
+        $table .= '</tr></thead><tbody>'.implode('',$rows).'</tbody></table><p style="font-size:14px;font-weight:bold;color:#12304c;margin:12px 0 6px">Product information</p>'.implode('',array_map(static fn($d) => '<p style="font-size:13px;line-height:1.5;margin:0 0 8px">'.(count($details)>1?'<strong>'.$d['part'].'</strong><br>':'').$d['html'].'</p>',$details));
         $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;background:#ffffff"><tr><td align="center"><table role="presentation" width="720" cellpadding="0" cellspacing="0" style="width:100%;max-width:720px;border:1px solid #e2e8f0"><tr><td align="center" bgcolor="#12304c" style="padding:18px;color:#ffffff"><div style="font-size:24px;font-weight:bold">CHIPAXIA</div><div style="font-size:11px">Electronic Components &amp; Semiconductor Solutions</div></td></tr><tr><td style="padding:20px"><div style="font-size:20px;font-weight:bold;color:#12304c;margin-bottom:16px">Sales Quotation</div>';
         foreach ($parts as $part) $html .= $part ?? $table;
         return $html.'</td></tr><tr><td align="center" bgcolor="#12304c" style="padding:16px;color:#ffffff;font-size:11px;line-height:1.6"><strong>CHIPAXIA</strong><br><a style="color:#ffffff" href="https://chipaxia.com">www.chipaxia.com</a><br><a style="color:#ffffff" href="mailto:info@chipaxia.com">info@chipaxia.com</a> | +1 302-613-4473<br>1007 N Orange St, Wilmington, DE 19801, USA</td></tr></table></td></tr></table>';
