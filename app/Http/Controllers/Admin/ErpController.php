@@ -70,6 +70,56 @@ class ErpController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
+    public function correctIdentity(Request $request, int $rfq): RedirectResponse
+    {
+        $fields = ['company', 'contact_name', 'contact_email', 'country_code'];
+        $data = $request->validate([
+            'company' => ['required', 'string', 'max:150'],
+            'contact_name' => ['required', 'string', 'max:150'],
+            'contact_email' => ['required', 'email', 'max:255'],
+            'country_code' => ['required', 'string', 'regex:/^[A-Z]{2}$/', \Illuminate\Validation\Rule::in(\ResourceBundle::getLocales('') ? array_values(array_filter(array_unique(array_map(fn ($locale) => \Locale::getRegion($locale), \ResourceBundle::getLocales(''))), fn ($code) => preg_match('/^[A-Z]{2}$/', $code))) : [])],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'confirmed' => ['accepted'],
+            'original' => ['required', 'array:company,contact_name,contact_email,country_code'],
+            'original.company' => ['present', 'nullable', 'string'],
+            'original.contact_name' => ['present', 'nullable', 'string'],
+            'original.contact_email' => ['present', 'nullable', 'string'],
+            'original.country_code' => ['present', 'nullable', 'string'],
+        ]);
+        try {
+            $saved = Cache::lock('erp:customer-creation', 7200)->block(3, function () use ($request, $rfq, $data, $fields) {
+                return DB::transaction(function () use ($request, $rfq, $data, $fields) {
+                    $row = SourcingRequest::find($rfq);
+                    if (!$row || !in_array($row->status, ['open', 'sourcing', 'quoted'], true)
+                        || DB::table('erp_rfq_links')->where('sourcing_request_id', $rfq)->exists()
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $rfq)->exists()) {
+                        return false;
+                    }
+                    $before = $row->only($fields);
+                    foreach ($fields as $field) {
+                        if ($before[$field] !== $data['original'][$field]) return false;
+                    }
+                    $after = array_intersect_key($data, array_flip($fields));
+                    if ($before == $after) return false;
+                    $row->forceFill($after)->save();
+                    DB::table('erp_identity_corrections')->insert([
+                        'sourcing_request_id' => $rfq,
+                        'actor_id' => $request->user()->id,
+                        'before_identity' => json_encode($before, JSON_THROW_ON_ERROR),
+                        'after_identity' => json_encode($after, JSON_THROW_ON_ERROR),
+                        'reason' => $data['reason'],
+                        'created_at' => now(),
+                    ]);
+                    return true;
+                });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withErrors(['identity' => 'Correction failed. Refresh and verify current identity.']);
+        }
+        return $saved ? back() : back()->withErrors(['identity' => 'Correction unavailable, unchanged or stale. Only active RFQs without ERP history or mappings may be edited.']);
+    }
+
     public function compareCustomer(int $rfq, \App\Services\Erp\CustomerMatch $match): \Illuminate\Http\JsonResponse
     {
         $row = SourcingRequest::findOrFail($rfq);
@@ -79,6 +129,7 @@ class ErpController extends Controller
                 'rfq' => $row->only(['id', 'reference', 'company', 'country_code', 'contact_name', 'contact_email']),
                 'comparison' => $match->preflight($row),
                 'checked_at' => now()->toIso8601String(),
+                'corrections' => DB::table('erp_identity_corrections')->where('sourcing_request_id', $rfq)->latest('id')->limit(20)->get()->map(fn ($entry) => ['id' => $entry->id, 'actor_id' => $entry->actor_id, 'reason' => $entry->reason, 'created_at' => $entry->created_at, 'before' => json_decode($entry->before_identity, true), 'after' => json_decode($entry->after_identity, true)]),
             ])->header('Cache-Control', 'no-store');
         } catch (\Throwable $e) {
             report($e);
