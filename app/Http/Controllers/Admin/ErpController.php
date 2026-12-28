@@ -52,6 +52,7 @@ class ErpController extends Controller
                     ->get(['rfq.id', 'rfq.reference', 'rfq.company', 'rfq.created_at', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'rfq.status', 'rfq.part_number', 'rfq.quantity']),
             ],
             'recovery_audit' => fn () => DB::table('erp_mapping_recoveries as a')->join('sourcing_requests as r','r.id','=','a.sourcing_request_id')->leftJoin('users as u','u.id','=','a.actor_id')->latest('a.id')->limit(100)->get(['a.*','r.reference','u.name as actor_name']),
+            'stalled_audit' => fn () => DB::table('erp_run_resolutions as a')->join('erp_rfq_sync_runs as runs','runs.id','=','a.run_id')->join('sourcing_requests as r','r.id','=','runs.sourcing_request_id')->leftJoin('users as u','u.id','=','a.actor_id')->latest('a.id')->limit(100)->get(['a.id','a.actor_id','a.reason','a.created_at','a.before_run as before_mapping','r.reference','u.name as actor_name',DB::raw("'failed: operator_stalled_resolution' as after_mapping")]),
             'identity_audit' => fn () => DB::table('erp_identity_corrections as a')->join('sourcing_requests as r','r.id','=','a.sourcing_request_id')->leftJoin('users as u','u.id','=','a.actor_id')->latest('a.id')->limit(100)->get(['a.*','r.reference','u.name as actor_name']),
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
