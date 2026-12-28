@@ -31,9 +31,10 @@ function emailPreviewBlocks(body:string){
                 cells.push({label:match[1],value:match[2]});
             }
         }
-        return {text:block,title:lines[0],tables:cells.length===labels.length?[cells.slice(0,7),cells.slice(7)]:[]};
+        return {text:lines.filter(l=>!l.startsWith('Customer: ')).join('\n'),title:lines[0],cells:cells.length===labels.length?cells:[]};
     });
 }
+function emailRows(body:string){return emailPreviewBlocks(body).filter(b=>b.cells.length===11);}
 function previewEmail(q:typeof props.quotations[number]){
     const usd=(n:bigint,places=2)=>'USD '+String(n/10n**BigInt(places))+'.'+String(n%10n**BigInt(places)).padStart(places,'0');
     let subtotal=0n,tax=0n;
@@ -46,7 +47,7 @@ function previewEmail(q:typeof props.quotations[number]){
     });
     const rfq=q.rfq_reference;
     emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
-        body:['Dear '+q.customer_name+',','Thank you for your enquiry. Please find our quotation details below.','Customer: '+q.customer_company+'\nQuotation Reference: '+q.erp_reference+(rfq?'\nRFQ Reference: '+rfq:'')+'\nCurrency: USD',...lines,'Subtotal: '+usd(subtotal)+'\nTotal Tax: '+usd(tax)+'\nGrand Total: '+usd(subtotal+tax),'Payment Terms: '+(q.payment_terms||'Not specified')+'\nDelivery Terms: '+(q.delivery_terms||'Not specified')+'\nValid Until: '+q.valid_until,'Please find the official quotation PDF attached for your reference. Availability is subject to final confirmation at order. Kindly confirm your acceptance or share your purchase order to proceed.','Best regards,\nChipaxia Sales Team\nhttps://chipaxia.com'].join('\n\n'),confirmed:false,pdf_sha256:q.pdf_sha256};
+        body:['Dear '+q.customer_name+',','Thank you for your enquiry. Please find our quotation details below.','Quotation Reference: '+q.erp_reference+(rfq?'\nRFQ Reference: '+rfq:'')+'\nCurrency: USD',...lines,'Subtotal: '+usd(subtotal)+'\nTotal Tax: '+usd(tax)+'\nGrand Total: '+usd(subtotal+tax),'Payment Terms: '+(q.payment_terms||'Not specified')+'\nDelivery Terms: '+(q.delivery_terms||'Not specified')+'\nValid Until: '+q.valid_until,'Please find the official quotation PDF attached for your reference. Availability is subject to final confirmation at order. Kindly confirm your acceptance or share your purchase order to proceed.','Best regards,\nChipaxia Sales Team\ninfo@chipaxia.com'].join('\n\n'),confirmed:false,pdf_sha256:q.pdf_sha256};
 }
 function sendQuotationEmail(q:typeof props.quotations[number]){
     const d=emailDrafts.value[q.id];
@@ -302,20 +303,29 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div v-if="emailDrafts[q.id] && !q.email_status" class="space-y-2 rounded border p-3">
 <p>To: {{q.customer_email}}</p>
 <label class="block">Subject<input v-model="emailDrafts[q.id].subject" @input="emailDrafts[q.id].confirmed=false" class="block w-full rounded border p-2" maxlength="200"/></label>
-<div class="rounded border bg-white p-4 text-sm text-slate-800">
-<p class="mb-3 font-semibold">Formatted email preview</p>
+<div class="mx-auto max-w-[720px] overflow-hidden rounded border bg-white text-slate-800" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">
+<div class="bg-[#12304c] p-[18px] text-center text-white"><div class="text-[24px] font-bold">CHIPAXIA</div><div class="text-[11px]">Electronic Components &amp; Semiconductor Solutions</div></div>
+<div class="p-5">
+<div class="mb-4 text-[20px] font-bold text-[#12304c]">Sales Quotation</div>
 <div v-for="(block,bi) in emailPreviewBlocks(emailDrafts[q.id].body)" :key="bi">
-<template v-if="block.tables.length">
-<p class="mb-1 font-semibold">{{block.title}}</p>
-<div v-for="(cells,ti) in block.tables" :key="ti" class="mb-4 overflow-x-auto">
-<table class="w-full border-collapse text-xs">
-<thead><tr><th v-for="cell in cells" :key="cell.label" class="border border-slate-300 bg-[#17365d] p-2 text-left text-white">{{cell.label}}</th></tr></thead>
-<tbody><tr><td v-for="cell in cells" :key="cell.label" class="border border-slate-300 p-2 align-top">{{cell.value}}</td></tr></tbody>
-</table>
-</div>
+<template v-if="block.cells.length">
+<template v-if="bi===emailPreviewBlocks(emailDrafts[q.id].body).findIndex(b=>b.cells.length>0)">
+<div class="mb-4 overflow-x-auto">
+<table class="w-full border-collapse">
+<thead><tr><th v-for="(label,i) in ['Part #','MFG','Qty','Date Code','Price (USD)','Total (USD)']" :key="label" class="border border-slate-300 bg-[#edf2f7] p-2 text-[12px] text-[#12304c]" :class="[2,4,5].includes(i)?'text-right':'text-left'">{{label}}</th></tr></thead>
+<tbody><tr v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li"><td v-for="i in [0,1,2,3,7,10]" :key="i" class="border border-slate-300 p-2 align-top text-[13px]" :class="[i===0?'font-bold':'',[2,7,10].includes(i)?'text-right':'text-left']">{{i>=7?line.cells[i].value.replace(/^USD /,''):line.cells[i].value}}</td></tr></tbody>
+</table></div>
+<p class="mb-2 font-bold text-[#12304c]">Product information</p>
+<p v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li" class="mb-2 text-[13px]"><strong>{{line.cells[0].value}}</strong> — Lead time: {{line.cells[4].value}}; Condition: {{line.cells[5].value}}; Packaging: {{line.cells[6].value}}; Subtotal: {{line.cells[8].value}}; {{line.cells[9].label}}: {{line.cells[9].value}}</p>
 </template>
-<p v-else class="mb-3 whitespace-pre-wrap break-words">{{block.text}}</p>
+</template>
+<template v-else>
+<p v-if="block.text.startsWith('Payment Terms:')" class="mb-2 mt-4 font-bold text-[#12304c]">Commercial terms</p>
+<div class="mb-[14px] break-words"><div v-for="(line,li) in block.text.split('\n')" :key="li" :class="line.startsWith('Grand Total:')?'mt-2 bg-[#edf2f7] p-3 text-[16px] font-bold text-[#12304c]':''">{{line}}</div></div>
+</template>
 </div>
+</div>
+<div class="bg-[#12304c] p-4 text-center text-[11px] leading-relaxed text-white"><strong>CHIPAXIA</strong><div>www.chipaxia.com</div><div>info@chipaxia.com | +1 302-613-4473</div><div>1007 N Orange St, Wilmington, DE 19801, USA</div></div>
 </div>
 <details class="rounded border p-2"><summary class="cursor-pointer">Edit email message</summary>
 <label class="block">Message<textarea v-model="emailDrafts[q.id].body" @input="emailDrafts[q.id].confirmed=false" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
