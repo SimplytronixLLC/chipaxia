@@ -23,7 +23,7 @@ class SalesQuotationController extends Controller
     {
         $data=$request->validate([
             'rfq_id'=>'required|integer|exists:sourcing_requests,id',
-            'currency'=>'required|in:USD,INR',
+            'currency'=>'required|in:USD',
             'valid_until'=>'required|date_format:Y-m-d|after_or_equal:today',
             'payment_terms'=>'nullable|string|max:2000',
             'delivery_terms'=>'nullable|string|max:2000',
