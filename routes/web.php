@@ -66,6 +66,8 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('erp', [ErpController::class, 'index'])->middleware('throttle:10,1,erp-health')->name('erp.index');
 
+        Route::post('erp/runs/{run}/approve-contact', [ErpController::class, 'approveContact'])->whereNumber('run')->middleware('throttle:5,1,erp-approval')->name('erp.approve-contact');
+
         Route::get('parts-lookup', [AdminPartController::class, 'lookup'])->name('parts.lookup');
         Route::get('parts/{part}/details', [AdminPartController::class, 'details'])->name('parts.details');
         Route::resource('parts', AdminPartController::class)->only(['index', 'store', 'update', 'destroy']);
