@@ -315,7 +315,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <thead><tr><th v-for="(label,i) in ['Part #','MFG','Qty','Date Code','Price (USD)','Total (USD)']" :key="label" class="border border-slate-300 bg-[#edf2f7] p-2 text-[12px] text-[#12304c]" :class="[2,4,5].includes(i)?'text-right':'text-left'">{{label}}</th></tr></thead>
 <tbody><tr v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li"><td v-for="i in [0,1,2,3,7,10]" :key="i" class="border border-slate-300 p-2 align-top text-[13px]" :class="[i===0?'font-bold':'',[2,7,10].includes(i)?'text-right':'text-left']">{{i>=7?line.cells[i].value.replace(/^USD /,''):line.cells[i].value}}</td></tr></tbody>
 </table></div>
-<p class="mb-2 font-bold text-[#12304c]">Product information</p>
+<p class="mb-2 font-bold text-[#12304c]">Additional Information</p>
 <p v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li" class="mb-2 text-[13px]"><strong v-if="emailRows(emailDrafts[q.id].body).length>1" class="block">{{line.cells[0].value}}</strong><span class="block">Lead Time: {{line.cells[4].value}}</span><span class="block">Condition: {{line.cells[5].value}}</span><span class="block">Packaging: {{line.cells[6].value}}</span></p>
 </template>
 </template>
