@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { Toaster } from '@/components/ui/sonner';
 import {
+    Bell,
     Boxes,
     Server,
     Cpu,
@@ -16,6 +18,41 @@ import {
 } from '@lucide/vue';
 
 const page = usePage();
+const notices = ref<Record<string, number>>({});
+const noticeOpen = ref(false);
+const noticeError = ref(false);
+const noticeReady = ref(false);
+const autoRefresh = ref(true);
+const loadingNotices = ref(false);
+const categories = [
+    { key: 'uncertain', label: 'Unresolved ERP writes', tab: 'reconciliation' },
+    { key: 'failed', label: 'Failed synchronization', tab: 'reconciliation' },
+    { key: 'delayed', label: 'Delayed jobs', tab: 'reconciliation' },
+    { key: 'approvals', label: 'Contact approvals', tab: 'approvals' },
+    { key: 'reviews', label: 'Identity reviews', tab: 'sync' },
+    { key: 'skipped', label: 'Skipped unmapped RFQs', tab: 'sync' },
+    { key: 'legacy', label: 'RFQs without history', tab: 'reconciliation' },
+];
+const pending = computed(() => Object.values(notices.value).reduce((sum, count) => sum + count, 0));
+let timer: ReturnType<typeof setInterval> | undefined;
+let stopped = false;
+async function refreshNotices() {
+    if (loadingNotices.value || stopped) return;
+    loadingNotices.value = true;
+    try {
+        const response = await fetch('/admin/erp/notifications', { headers: { Accept: 'application/json' }, cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Notification check failed');
+        const data = await response.json();
+        if (categories.some(item => !Number.isInteger(data[item.key]) || data[item.key] < 0)) throw new Error('Invalid notification response');
+        if (!stopped) { notices.value = data; noticeReady.value = true; noticeError.value = false; }
+    } catch { if (!stopped) noticeError.value = true; }
+    finally { loadingNotices.value = false; }
+}
+onMounted(() => {
+    void refreshNotices();
+    timer = setInterval(() => { if (autoRefresh.value && document.visibilityState === 'visible') void refreshNotices(); }, 15000);
+});
+onUnmounted(() => { stopped = true; clearInterval(timer); });
 
 const nav = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -63,6 +100,7 @@ const isActive = (href: string) =>
                 >
                     <component :is="item.icon" class="size-4 shrink-0" />
                     {{ item.label }}
+                    <span v-if="item.href === '/admin/erp' && pending" class="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-950">{{ pending }}</span>
                 </Link>
             </nav>
 
@@ -85,6 +123,21 @@ const isActive = (href: string) =>
                 </h1>
                 <div class="flex items-center gap-3">
                     <slot name="actions" />
+                    <div class="relative">
+                        <button type="button" aria-label="ERP notifications" :aria-expanded="noticeOpen" @click="noticeOpen = !noticeOpen; if (noticeOpen) refreshNotices()" class="relative rounded-md border border-slate-200 bg-white p-2 text-slate-900">
+                            <Bell class="size-5" />
+                            <span v-if="pending" class="absolute -right-2 -top-2 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-slate-950">{{ pending }}</span>
+                        </button>
+                        <div v-if="noticeOpen" class="absolute right-0 top-12 z-50 w-80 max-w-[85vw] rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                            <div class="flex items-center justify-between"><strong>ERP notifications</strong><button type="button" @click="noticeOpen = false" class="text-xs text-slate-600">Close</button></div>
+                            <p class="my-2 text-xs text-slate-500">Outstanding items, not unique RFQs. Alerts remain until resolved.</p>
+                            <p v-if="noticeError" role="alert" class="text-sm text-red-800">Unable to refresh. Counts may be stale.</p>
+                            <p v-else-if="!noticeReady" class="text-sm">Checking…</p>
+                            <p v-else-if="!pending" class="text-sm text-emerald-800">No outstanding items.</p>
+                            <Link v-for="item in categories.filter(c => notices[c.key] > 0)" :key="item.key" :href="'/admin/erp?tab=' + item.tab + '&notice=' + item.key" @click="noticeOpen = false" class="flex items-center justify-between border-t border-slate-100 py-2 text-sm hover:bg-slate-50"><span>{{ item.label }}</span><strong :class="['uncertain','failed','delayed'].includes(item.key) ? 'text-red-800' : 'text-amber-800'">{{ notices[item.key] }}</strong></Link>
+                            <div class="mt-2 flex items-center justify-between border-t pt-2 text-xs"><label class="flex items-center gap-1"><input v-model="autoRefresh" type="checkbox" /> Auto refresh (15s)</label><button type="button" :disabled="loadingNotices" @click="refreshNotices" class="font-semibold text-slate-900">Refresh</button></div>
+                        </div>
+                    </div>
                 </div>
             </header>
 
