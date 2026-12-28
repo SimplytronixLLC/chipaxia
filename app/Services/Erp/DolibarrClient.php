@@ -122,6 +122,15 @@ class DolibarrClient
         return $this->request('POST', 'chipaxiaapi/customerquotations', $payload);
     }
 
+    public function validateCustomerQuotation(string $uuid, array $payload): array
+    {
+        if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)
+            || ($payload['quote_uuid'] ?? null) !== $uuid) {
+            throw new RuntimeException('Invalid quotation identity.');
+        }
+        return $this->request('POST', 'chipaxiaapi/customerquotations/'.$uuid.'/validate', $payload);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
@@ -202,6 +211,17 @@ class DolibarrClient
                     || ($data['quote_uuid'] ?? null) !== ($query['quote_uuid'] ?? null)
                     || ($data['proposal_status'] ?? null) !== 0) {
                     throw new RuntimeException('ERP quotation write response uncertain; reconcile before retrying.');
+                }
+                $outcome = 'success';
+                return $data;
+            }
+
+            if ($method === 'POST' && str_starts_with($endpoint, 'chipaxiaapi/customerquotations/') && str_ends_with($endpoint, '/validate')) {
+                if (!is_array($data) || array_is_list($data)
+                    || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
+                    || ($data['quote_uuid'] ?? null) !== ($query['quote_uuid'] ?? null)
+                    || ($data['proposal_status'] ?? null) !== 1) {
+                    throw new RuntimeException('ERP validation response uncertain.');
                 }
                 $outcome = 'success';
                 return $data;
