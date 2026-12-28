@@ -92,9 +92,9 @@ function refresh() {
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-3">
                 <input v-model="syncSearch" aria-label="Search RFQ synchronization" placeholder="Search RFQ, company, reason or ERP ID" class="rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-80" />
-                <select v-model="syncStatus" aria-label="Filter synchronization status" class="rounded-md border border-slate-300 px-3 py-2 text-sm">
-                    <option value="all">All statuses</option>
-                    <option v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" :value="status">{{ status }}</option>
+                <select v-model="syncStatus" aria-label="Filter synchronization status" class="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white text-slate-900 [color-scheme:light]">
+                    <option class="bg-white text-slate-900" value="all">All statuses</option>
+                    <option class="bg-white text-slate-900" v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" :value="status">{{ status }}</option>
                 </select>
                 <span class="text-xs text-slate-500">{{ filteredRuns.length }} of {{ sync_runs.length }} recent runs</span>
             </div>
@@ -120,12 +120,12 @@ function refresh() {
             </div>
             <div class="mt-4 flex flex-wrap gap-3">
                 <input v-model="search" aria-label="Search operation" placeholder="Search operation" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                <select v-model="outcome" aria-label="Filter outcome" class="rounded-md border border-slate-300 px-3 py-2 text-sm">
-                    <option value="all">All outcomes</option>
-                    <option value="success">Success</option>
-                    <option value="empty">Empty result</option>
-                    <option value="error">Error</option>
-                    <option value="connection_error">Connection error</option>
+                <select v-model="outcome" aria-label="Filter outcome" class="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white text-slate-900 [color-scheme:light]">
+                    <option class="bg-white text-slate-900" value="all">All outcomes</option>
+                    <option class="bg-white text-slate-900" value="success">Success</option>
+                    <option class="bg-white text-slate-900" value="empty">Empty result</option>
+                    <option class="bg-white text-slate-900" value="error">Error</option>
+                    <option class="bg-white text-slate-900" value="connection_error">Connection error</option>
                 </select>
             </div>
             <div class="mt-4 overflow-x-auto">
