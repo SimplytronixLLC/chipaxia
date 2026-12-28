@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 const props = defineProps<{
@@ -80,7 +80,25 @@ const filtered = computed(() => props.activity.filter(row =>
     && row.operation.toLowerCase().includes(search.value.toLowerCase().trim())
 ));
 const successful = computed(() => props.activity.filter(row => ['success', 'empty'].includes(row.outcome)).length);
+const page = usePage();
+watch(() => page.url, url => {
+    const params = new URL(url, 'http://localhost').searchParams;
+    const tab = tabs.find(item => item.id === params.get('tab'));
+    if (tab) activeTab.value = tab.id;
+    if (params.get('notice') === 'reviews') { syncSearch.value = ''; syncStatus.value = 'review'; }
+    if (params.get('notice') === 'skipped') { syncSearch.value = ''; syncStatus.value = 'skipped'; }
+}, { immediate: true });
+const live = ref(true);
+let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
+onMounted(() => {
+    liveTimer = setInterval(() => {
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || document.visibilityState !== 'visible') return;
+        checking.value = true;
+        router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
+    }, 15000);
+});
+onUnmounted(() => clearInterval(liveTimer));
 function refresh() {
     if (checking.value) return;
     checking.value = true;
@@ -119,8 +137,12 @@ function refresh() {
                 </div>
             </div>
         </section>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <label class="flex items-center gap-2"><input v-model="live" type="checkbox" /> Auto refresh workspace (15s)</label>
+            <span v-if="checking" role="status">Refreshing…</span>
+        </div>
         <nav aria-label="ERP sections" class="mt-4 flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1">
-            <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id" class="rounded-md px-3 py-2 text-sm font-medium" :class="activeTab === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'">{{ tab.label }}</button>
+            <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id" class="rounded-md px-3 py-2 text-sm font-medium" :class="activeTab === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'">{{ tab.label }} <span v-if="tab.id === 'approvals' && approvalRuns.length" class="ml-1 rounded-full bg-amber-400 px-2 text-xs text-slate-950">{{ approvalRuns.length }}</span><span v-if="tab.id === 'reconciliation' && (reconciliation.uncertain_links.length + reconciliation.attention_runs.length + reconciliation.missing_history.length)" class="ml-1 rounded-full bg-amber-400 px-2 text-xs text-slate-950">{{ reconciliation.uncertain_links.length + reconciliation.attention_runs.length + reconciliation.missing_history.length }}</span></button>
         </nav>
         <section v-show="activeTab === 'approvals'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="space-y-2">
@@ -156,7 +178,7 @@ function refresh() {
                 <table class="w-full text-left text-sm">
                     <thead class="sticky top-0 bg-white"><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th><th class="p-2">Action</th></tr></thead>
                     <tbody>
-                        <tr v-for="run in filteredRuns" :key="run.id" class="border-b border-slate-100">
+                        <tr v-for="run in filteredRuns" :key="run.id" class="border-b border-slate-100" :class="run.status === 'review' ? 'bg-amber-50' : run.status === 'failed' ? 'bg-red-50' : ''">
                             <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2"><span class="rounded-md px-2 py-1 text-xs font-medium capitalize" :class="run.status === 'synced' ? 'bg-emerald-50 text-emerald-800' : run.status === 'review' ? 'bg-amber-50 text-amber-800' : run.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700'">{{ run.status }}</span></td><td class="p-2">{{ run.reason_code ?? '—' }}<p v-if="run.approved_by" class="text-xs text-slate-500">Approved by #{{ run.approved_by }} · {{ run.approved_at }}</p></td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td><td class="p-2"><button v-if="canRetry(run)" type="button" :disabled="!writes_enabled || retryBusy" @click="retryRun(run)" class="rounded-md border border-slate-300 bg-white px-3 py-1 text-slate-900 disabled:opacity-50">Queue sync</button><p v-if="run.retry_of_id" class="text-xs text-slate-500">Retry of #{{ run.retry_of_id }} by #{{ run.requested_by }}</p></td>
                         </tr>
                         <tr v-if="!filteredRuns.length"><td colspan="8" class="p-4 text-slate-500">No matching synchronization runs.</td></tr>
