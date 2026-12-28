@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import axios from 'axios';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 
@@ -26,14 +25,23 @@ async function saveOffer(l:Line,o:Offer){
     o.saving=true;o.save_error='';
     const context=offerContext(l);
     try{
-        const {data}=await axios.post('/admin/supplier-offers',{
+        const payload={
             external_key:o.external_key,sourcing_request_id:form.rfq_id,
             supplier_reference:o.supplier_reference,part_number:l.part_number,
             manufacturer:o.manufacturer,requested_quantity:l.quantity,available_quantity:o.quantity,
             date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,currency:'USD',cost:o.cost
-        });
+        };
+        const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length);
+        const csrf=document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+        const headers:Record<string,string>={'Accept':'application/json','Content-Type':'application/json'};
+        if(token)headers['X-XSRF-TOKEN']=decodeURIComponent(token);
+        else if(csrf)headers['X-CSRF-TOKEN']=csrf;
+        const response=await fetch('/admin/supplier-offers',{method:'POST',credentials:'same-origin',headers,body:JSON.stringify(payload)});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.message??'Offer save failed');
+        if(!data.id)throw new Error('Invalid save response');
         o.saved_id=data.id;o.sync_status=data.sync_status;o.saved_context=context;
-    }catch(e:any){o.save_error=e.response?.data?.message??'Save failed or response lost. Retry unchanged offer.';}
+    }catch(e:any){o.save_error=e instanceof Error?e.message:'Save failed or response lost. Retry unchanged offer.';}
     finally{o.saving=false;}
 }
 function scaled(value:string):number|null {
