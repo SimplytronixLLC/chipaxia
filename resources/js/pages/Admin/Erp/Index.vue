@@ -3,7 +3,10 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
+type Audit = {id:number;reference:string;actor_id:number|null;actor_name:string|null;reason:string;created_at:string;before_mapping?:string;after_mapping?:string;before_identity?:string;after_identity?:string};
 const props = defineProps<{
+    recovery_audit: Audit[];
+    identity_audit: Audit[];
     activity: { id: number; operation: string; outcome: string; http_status: number | null; duration_ms: number; actor_id: number | null; created_at: string }[];
     erp_url: string | null;
     writes_enabled: boolean;
@@ -27,7 +30,7 @@ const props = defineProps<{
     };
 }>();
 
-const tabs = [{id:'sync',label:'Synchronization'},{id:'approvals',label:'Approvals'},{id:'reconciliation',label:'Reconciliation'},{id:'logs',label:'API logs'}] as const;
+const tabs = [{id:'sync',label:'Synchronization'},{id:'approvals',label:'Approvals'},{id:'reconciliation',label:'Reconciliation'},{id:'audit',label:'Audit History'},{id:'logs',label:'API logs'}] as const;
 const activeTab = ref<typeof tabs[number]['id']>('sync');
 const approvalBusy = ref(false);
 const approvalError = ref('');
@@ -80,6 +83,25 @@ function linkExisting(id:number) {
     linkBusy.value = true;
     linkError.value = '';
     router.post('/admin/erp/rfqs/'+id+'/link-existing',{confirmed:true,company_id:Number(company.erp_id),contact_id:Number(contact.erp_contact_id)},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;},onError:errors=>{linkError.value=Object.values(errors).join(' ');},onFinish:()=>{linkBusy.value=false;}});
+}
+const auditSearch = ref('');
+const audits = computed(()=>[...props.recovery_audit.map(a=>({...a,kind:'Mapping'})),...props.identity_audit.map(a=>({...a,kind:'Identity'}))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).filter(a=>[a.reference,a.actor_name,a.actor_id,a.reason,a.kind].join(' ').toLowerCase().includes(auditSearch.value.toLowerCase())));
+const stalledError=ref('');
+const stalledBusy=ref(false);
+function resolveStalled(id:number) {
+    const reason=window.prompt('Reason for resolving this stalled run (minimum 10 characters)');
+    if (!reason || reason.trim().length<10 || !window.confirm('Confirm all ERP workers are stopped, no ERP jobs remain, and no request is still in flight. Mark failed without retry?')) return;
+    stalledBusy.value=true; stalledError.value='';
+    router.post('/admin/erp/runs/'+id+'/resolve-stalled',{confirmed:true,reason},{preserveScroll:true,onError:e=>{stalledError.value=Object.values(e).join(' ');},onFinish:()=>{stalledBusy.value=false;}});
+}
+function canCreateMissing(link:typeof props.reconciliation.uncertain_links[number]) {
+    const c=comparison.value?.comparison;
+    return !!c && compareId.value===link.sourcing_request_id && ['creating_contact','write_uncertain'].includes(link.status) && link.erp_contact_id===null && c.company.reason==='Verify company identity before linking' && c.company.candidates.length===1 && c.company.candidates[0].name_match && c.company.candidates[0].country_match && Number(c.company.candidates[0].erp_id)===Number(link.erp_thirdparty_id) && Number(link.erp_thirdparty_id)>0 && c.contact_scan_complete && c.contact_candidates.length===0;
+}
+function createMissing(link:typeof props.reconciliation.uncertain_links[number]) {
+    if (!canCreateMissing(link) || !props.writes_enabled || mappingBusy.value || mappingReason.value.trim().length<10 || !window.confirm('Confirm independently verified affiliation, stopped workers, and no in-flight ERP request. Authorize ONE new contact in the existing company?')) return;
+    mappingBusy.value=true;mappingError.value='';
+    router.post('/admin/erp/mappings/'+link.id+'/recover-contact',{confirmed:true,company_id:link.erp_thirdparty_id,reason:mappingReason.value},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;mappingReason.value='';},onError:e=>{mappingError.value=Object.values(e).join(' ');},onFinish:()=>{mappingBusy.value=false;}});
 }
 const mappingBusy = ref(false);
 const mappingError = ref('');
@@ -169,7 +191,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || linkBusy.value || mappingBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || linkBusy.value || mappingBusy.value || stalledBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -178,7 +200,7 @@ onUnmounted(() => clearInterval(liveTimer));
 function refresh() {
     if (checking.value) return;
     checking.value = true;
-    router.reload({ only: ['health', 'activity', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
+    router.reload({ only: ['health', 'activity', 'recovery_audit', 'identity_audit', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
 }
 </script>
 
@@ -284,8 +306,10 @@ function refresh() {
                     <p v-for="contact in comparison.comparison.contact_candidates" :key="contact.erp_contact_id">ERP contact #{{ contact.erp_contact_id }} · Company #{{ contact.erp_thirdparty_id }} · {{ contact.name }} · {{ contact.email }}</p>
                     <p v-if="!canLinkExisting">No unique verified company/contact pair. Recovery blocked.</p>
                     <p v-if="writes_enabled">Disable ERP writes and stop workers before recovery.</p>
-                    <label v-if="canLinkExisting" class="block">Recovery reason<textarea v-model="mappingReason" maxlength="1000" class="block w-full rounded border p-2" /></label>
+                    <label v-if="canLinkExisting || canCreateMissing(link)" class="block">Recovery reason<textarea v-model="mappingReason" maxlength="1000" class="block w-full rounded border p-2" /></label>
                     <button v-if="canLinkExisting" type="button" :disabled="writes_enabled || mappingBusy || compareBusy || mappingReason.trim().length < 10" @click="recoverMapping(link)" class="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50">Recover verified mapping</button>
+                    <button v-if="canCreateMissing(link)" type="button" :disabled="!writes_enabled || mappingBusy || compareBusy || mappingReason.trim().length<10" @click="createMissing(link)" class="rounded border px-3 py-2 disabled:opacity-50">Authorize missing contact creation</button>
+                    <p v-if="canCreateMissing(link)" class="text-xs">No exact contact found. Creation requires explicit ERP write enablement and independent verification.</p>
                     <p v-if="mappingError" role="alert" class="text-red-800">{{ mappingError }}</p>
                 </div>
             </div>
@@ -295,6 +319,8 @@ function refresh() {
             <div v-for="run in reconciliation.attention_runs" :key="run.id" class="mt-2 rounded-md border p-3 text-sm">
                 <strong>{{ run.reference }} · {{ run.company }}</strong>
                 <p>Run #{{ run.id }} · {{ run.status }} · {{ run.reason_code ?? 'Check queue worker' }} · Updated {{ run.updated_at }}</p>
+                <button v-if="['queued','processing'].includes(run.status)" :disabled="writes_enabled || stalledBusy" @click="resolveStalled(run.id)" class="mt-2 rounded border px-3 py-1">Resolve stalled run (2h minimum)</button>
+                <p v-if="stalledError" role="alert">{{ stalledError }}</p>
             </div>
             <h3 class="mt-5 font-semibold">RFQs without history or mapping</h3>
             <p v-if="recoveryError" role="alert" class="text-sm text-red-800">{{ recoveryError }}</p>
@@ -358,6 +384,18 @@ function refresh() {
                 </details>
             </div>
             </div>
+        </section>
+        <section v-show="activeTab === 'audit'" class="mt-3 rounded-xl border bg-white p-4">
+            <h3 class="font-semibold">Recovery and identity audit history</h3>
+            <p class="text-xs text-slate-500">Latest 100 entries per category. Refresh to update.</p>
+            <input v-model="auditSearch" placeholder="Search RFQ, administrator or reason" class="my-2 w-full rounded border p-2" />
+            <p v-if="!audits.length">No matching audit entries.</p>
+            <details v-for="a in audits" :key="a.kind+'-'+a.id" class="mb-2 rounded border p-3 text-sm">
+                <summary>{{ a.reference }} · {{ a.kind }} · {{ a.actor_name ?? 'Unknown actor' }} (#{{ a.actor_id ?? '—' }}) · {{ a.created_at }}</summary>
+                <p class="mt-2">{{ a.reason }}</p>
+                <p>Before</p><pre class="whitespace-pre-wrap break-all">{{ a.before_mapping ?? a.before_identity }}</pre>
+                <p>After</p><pre class="whitespace-pre-wrap break-all">{{ a.after_mapping ?? a.after_identity }}</pre>
+            </details>
         </section>
         <section v-show="activeTab === 'logs'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 class="text-lg font-semibold">API activity history</h2>
