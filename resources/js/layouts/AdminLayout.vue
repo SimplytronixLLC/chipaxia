@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { Toaster } from '@/components/ui/sonner';
 import {
     Boxes,
+    Server,
     Cpu,
     GitCompareArrows,
     Inbox,
@@ -18,6 +19,7 @@ const page = usePage();
 
 const nav = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
+    { label: 'ERP Integration', href: '/admin/erp', icon: Server },
     { label: 'Parts Catalog', href: '/admin/parts', icon: Cpu },
     { label: 'Data Collection', href: '/admin/harvest', icon: RefreshCw },
     { label: 'New Parts', href: '/admin/candidates', icon: PackagePlus },
