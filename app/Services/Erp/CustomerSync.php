@@ -28,8 +28,49 @@ class CustomerSync
             }
 
             $country = $this->client->countryId((string) $rfq->country_code);
-            if ($this->match->preflight($rfq)['status'] !== 'no_exact_match') {
-                return ['status' => 'review'];
+            $screen = $this->match->preflight($rfq);
+            if ($screen['status'] !== 'no_exact_match') {
+                $companies = $screen['company']['candidates'] ?? [];
+                $contacts = $screen['contact_candidates'] ?? [];
+                $company = $companies[0] ?? [];
+                $contact = $contacts[0] ?? [];
+                if (count($companies) !== 1 || count($contacts) !== 1
+                    || !($screen['contact_scan_complete'] ?? false)
+                    || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
+                    || !($company['name_match'] ?? false) || !($company['country_match'] ?? false)
+                    || (int) ($company['erp_id'] ?? 0) < 1
+                    || (int) ($contact['erp_contact_id'] ?? 0) < 1
+                    || (string) $company['erp_id'] !== (string) ($contact['erp_thirdparty_id'] ?? '')) {
+                    return ['status' => 'review'];
+                }
+
+                $trusted = false;
+                foreach ($screen['local_links'] as $candidate) {
+                    if ($candidate['status'] !== 'synced'
+                        || (int) $candidate['erp_thirdparty_id'] !== (int) $company['erp_id']
+                        || (int) $candidate['erp_contact_id'] !== (int) $contact['erp_contact_id']) {
+                        return ['status' => 'review'];
+                    }
+                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    if ($previous
+                        && mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($rfq->contact_email))
+                        && strtoupper((string) $previous->country_code) === strtoupper((string) $rfq->country_code)) {
+                        $trusted = true;
+                    }
+                }
+                if (!$trusted) {
+                    return ['status' => 'review'];
+                }
+
+                $link = ErpRfqLink::create([
+                    'sourcing_request_id' => $rfq->id,
+                    'erp_thirdparty_id' => (int) $company['erp_id'],
+                    'erp_contact_id' => (int) $contact['erp_contact_id'],
+                    'status' => 'synced',
+                    'attempts' => 1,
+                    'synced_at' => now(),
+                ]);
+                return ['status' => $link->status, 'erp_thirdparty_id' => $link->erp_thirdparty_id, 'erp_contact_id' => $link->erp_contact_id];
             }
 
             $link = ErpRfqLink::create([
