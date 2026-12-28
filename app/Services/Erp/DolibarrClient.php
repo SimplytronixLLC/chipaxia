@@ -23,6 +23,14 @@ class DolibarrClient
         ]);
     }
 
+    public function contacts(int $limit = 20, int $page = 0): array
+    {
+        return $this->get('contacts', [
+            'limit' => max(1, min(100, $limit)),
+            'page' => max(0, $page),
+        ]);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         if (!config('erp.enabled')) {
@@ -63,7 +71,7 @@ class DolibarrClient
             }
 
             $data = $response->json();
-            if (!is_array($data) || ($endpoint === 'thirdparties' && !array_is_list($data))) {
+            if (!is_array($data) || (in_array($endpoint, ['thirdparties', 'contacts'], true) && !array_is_list($data))) {
                 throw new RuntimeException('ERP returned an invalid response.');
             }
 
