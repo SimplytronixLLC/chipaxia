@@ -119,7 +119,7 @@ const isActive = (href: string) =>
 </script>
 
 <template>
-    <div class="flex min-h-screen bg-[#f8f9fb] text-slate-950">
+    <div class="chipaxia-admin flex min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Sidebar -->
         <aside class="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white">
             <div class="border-b border-slate-800 px-5 py-5">
@@ -213,3 +213,10 @@ const isActive = (href: string) =>
         </div>
     </div>
 </template>
+<style>
+.chipaxia-admin input[type="checkbox"] {
+    color-scheme: light;
+    accent-color: #2563eb;
+    appearance: auto;
+}
+</style>
