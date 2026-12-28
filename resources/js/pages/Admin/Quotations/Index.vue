@@ -316,12 +316,12 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <tbody><tr v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li"><td v-for="i in [0,1,2,3,7,10]" :key="i" class="border border-slate-300 p-2 align-top text-[13px]" :class="[i===0?'font-bold':'',[2,7,10].includes(i)?'text-right':'text-left']">{{i>=7?line.cells[i].value.replace(/^USD /,''):line.cells[i].value}}</td></tr></tbody>
 </table></div>
 <p class="mb-2 font-bold text-[#12304c]">Additional Information</p>
-<p v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li" class="mb-2 text-[13px]"><strong v-if="emailRows(emailDrafts[q.id].body).length>1" class="block">{{line.cells[0].value}}</strong><span class="block">Lead Time: {{line.cells[4].value}}</span><span class="block">Condition: {{line.cells[5].value}}</span><span class="block">Packaging: {{line.cells[6].value}}</span></p>
+<p v-for="(line,li) in emailRows(emailDrafts[q.id].body)" :key="li" class="mb-3 text-[14px] font-normal leading-[21px]"><strong v-if="emailRows(emailDrafts[q.id].body).length>1" class="block">{{line.cells[0].value}}</strong><span>Lead Time: {{line.cells[4].value}}</span><br /><span>Condition: {{line.cells[5].value}}</span><br /><span>Packaging: {{line.cells[6].value}}</span></p>
 </template>
 </template>
 <template v-else>
 <p v-if="block.text.startsWith('Payment Terms:')" class="mb-2 mt-4 font-bold text-[#12304c]">Commercial terms</p>
-<div class="mb-[14px] break-words"><div v-for="(line,li) in block.text.split('\n')" :key="li" :class="line.startsWith('Grand Total:')?'mt-1 text-[14px] font-medium text-[#12304c]':''">{{line}}</div></div>
+<div class="mb-[14px] break-words"><div v-for="(line,li) in block.text.split('\n')" :key="li" :class="line.startsWith('Grand Total:')?'mt-1 text-[14px] font-normal text-slate-800':''">{{line}}</div></div>
 </template>
 </div>
 </div>
