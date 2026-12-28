@@ -185,22 +185,8 @@ trait CustomerQuotationEndpoints
             if ($proposal->fetch($saved['proposal_id']) <= 0 || $proposal->fetch_thirdparty() <= 0) {
                 throw new RuntimeException('Quotation unavailable');
             }
-            // Use only the standard customer-facing proposal template, never a cost report.
-            $model = 'cyan';
-            if ($proposal->generateDocument($model,$langs,0,0,0) <= 0) {
-                throw new RuntimeException('PDF generation failed');
-            }
-            $root = realpath($conf->propal->multidir_output[$proposal->entity] ?? $conf->propal->dir_output);
-            $ref = dol_sanitizeFileName($proposal->ref);
-            $file = $root ? realpath($root.'/'.$ref.'/'.$ref.'.pdf') : false;
-            if (!$file || !str_starts_with($file,$root.DIRECTORY_SEPARATOR) || !is_file($file)
-                || filesize($file) > 10485760 || filesize($file) < 5) {
-                throw new RuntimeException('PDF unavailable');
-            }
-            $bytes = file_get_contents($file);
-            if ($bytes === false || !str_starts_with($bytes,'%PDF-')) {
-                throw new RuntimeException('Invalid PDF');
-            }
+            require_once __DIR__.'/CustomerQuotationPdf.php';
+            $bytes = CustomerQuotationPdf::render($saved, $proposal);
             $after = $this->quotationRead($uuid);
             if (!$after || $after !== $saved) throw new RuntimeException('Quotation changed during PDF generation');
             return ['quote_uuid'=>$uuid,'proposal_id'=>$saved['proposal_id'],'proposal_reference'=>$saved['proposal_reference'],
