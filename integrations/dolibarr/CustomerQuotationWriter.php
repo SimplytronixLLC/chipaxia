@@ -42,6 +42,9 @@ final class CustomerQuotationWriter
                 foreach (['part_number', 'manufacturer', 'date_code', 'lead_time', 'part_condition'] as $field) {
                     $options['options_'.$field] = $line[$field];
                 }
+                if (isset($line['packaging'])) {
+                    $options['options_packaging'] = $line['packaging'];
+                }
                 $lineId = $p->addline(
                     dol_escape_htmltag($line['part_number'].' - '.$line['manufacturer']),
                     $line['unit_price'], $line['quantity'], $line['tax_rate'],
