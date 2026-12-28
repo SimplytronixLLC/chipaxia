@@ -1,14 +1,38 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 import SupplierAutocomplete from '@/components/SupplierAutocomplete.vue';
 
+type TaxLine = {id:number;part_number:string;quantity:number;unit_price_scaled:number;tax_rate_basis_points:number|null};
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
-const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string}[]}>();
+const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
+const taxRates=ref<Record<number,string>>({});
+const taxChecks=ref<Record<number,boolean>>({});
+const taxBusy=ref<number|null>(null);
+const taxError=ref('');
+function taxRate(l:TaxLine){return taxRates.value[l.id]??(l.tax_rate_basis_points===null?'':String(l.tax_rate_basis_points/100));}
+function taxTotals(lines:TaxLine[]){
+    let net=0n,tax=0n;
+    for(const l of lines){
+        const r=taxRate(l);
+        if(!/^\d{1,3}(\.\d{1,2})?$/.test(r)||Number(r)>100)return null;
+        const n=(BigInt(l.unit_price_scaled)*BigInt(l.quantity)+50n)/100n;
+        net+=n;tax+=(n*BigInt(Math.round(Number(r)*100))+5000n)/10000n;
+    }
+    return {net:money(net*100n),tax:money(tax*100n),gross:money((net+tax)*100n)};
+}
+function confirmTax(q:typeof props.quotations[number]){
+    if(taxBusy.value!==null||!taxChecks.value[q.id]||!taxTotals(q.lines))return;
+    taxBusy.value=q.id;taxError.value='';
+    router.post('/admin/quotations/'+q.id+'/tax',{confirmed:true,rates:Object.fromEntries(q.lines.map(l=>[l.id,taxRate(l)]))},{
+        preserveScroll:true,onError:e=>{taxError.value=Object.values(e).join(' ');},
+        onSuccess:()=>{taxChecks.value[q.id]=false;},onFinish:()=>{taxBusy.value=null;}
+    });
+}
 const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
 const date=new Date(); date.setDate(date.getDate()+7);
 const form=useForm({rfq_id:0,currency:'USD',valid_until:date.toISOString().slice(0,10),payment_terms:'',delivery_terms:'',lines:[blank()]});
@@ -175,7 +199,17 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div v-if="form.hasErrors" class="text-sm text-red-700"><p v-for="(error,key) in form.errors" :key="key">{{key}}: {{error}}</p></div>
 <button :disabled="form.processing || form.lines.some(l=>l.offers.length>0 && (l.selected_offer===null || l.offers[l.selected_offer]?.quantity<l.quantity))" class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">Save draft</button>
 </form>
-<div class="rounded border bg-white p-4"><h2 class="font-semibold">Recent quotations</h2><div v-for="q in quotations" :key="q.id" class="border-b py-2 text-sm">Draft #{{q.id}} · {{q.customer_company}} · {{q.currency}} · {{q.status}} · Valid until {{q.valid_until}}</div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
+<div class="rounded border bg-white p-4"><h2 class="font-semibold">Recent quotations</h2><div v-for="q in quotations" :key="q.id" class="border-b py-2 text-sm">Draft #{{q.id}} · {{q.customer_company}} · {{q.currency}} · {{q.status}} · Valid until {{q.valid_until}}
+<p>ERP: {{q.erp_sync_status}} {{q.erp_reference??''}} · Tax: {{q.tax_confirmed_at?'Confirmed':'Unconfirmed'}}</p>
+<div v-if="q.status==='draft' && q.erp_sync_status==='pending' && !q.external_key" class="space-y-2 rounded border p-3">
+<label v-for="l in q.lines" :key="l.id" class="block">{{l.part_number}} · {{l.quantity}} PCS · Tax (%)
+<input :value="taxRate(l)" type="number" min="0" max="100" step="0.01" placeholder="Select rate" class="ml-2 w-28 rounded border p-1" @input="taxRates[l.id]=($event.target as HTMLInputElement).value;taxChecks[q.id]=false"/>
+</label>
+<p v-if="taxTotals(q.lines)">Subtotal USD {{taxTotals(q.lines)?.net}} · Tax USD {{taxTotals(q.lines)?.tax}} · Total USD {{taxTotals(q.lines)?.gross}}</p>
+<label class="block"><input v-model="taxChecks[q.id]" type="checkbox"/> I confirm the applicable tax rates.</label>
+<button type="button" :disabled="!taxChecks[q.id] || !taxTotals(q.lines) || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="confirmTax(q)">Confirm tax</button>
+<p v-if="taxError" class="text-red-700">{{taxError}}</p>
+</div></div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
 </AdminLayout>
 </template>
