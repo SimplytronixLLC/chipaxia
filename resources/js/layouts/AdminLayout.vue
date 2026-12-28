@@ -35,7 +35,7 @@ function savePreferences() {
     if (saving.value) return;
     saving.value=true;
     settingsError.value='';
-    router.post('/admin/notifications/preferences', {...prefs.value,auto_refresh:autoRefresh.value}, {preserveScroll:true,preserveState:true,onError:()=>{settingsError.value='Unable to save preferences.';},onFinish:()=>{saving.value=false;void refreshNotices();}});
+    router.post('/admin/notifications/preferences', {...prefs.value,auto_refresh:autoRefresh.value}, {preserveScroll:true,preserveState:true,onSuccess:()=>{settingsOpen.value=false;},onError:()=>{settingsError.value='Unable to save preferences.';},onFinish:()=>{saving.value=false;void refreshNotices();}});
 }
 function markRead() {
     if (!history.value.length) return;
