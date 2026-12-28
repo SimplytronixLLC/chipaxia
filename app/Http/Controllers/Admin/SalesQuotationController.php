@@ -18,6 +18,9 @@ class SalesQuotationController extends Controller
             'suppliers'=>DB::table('erp_supplier_mappings')->orderBy('supplier_name')->get(['supplier_reference','supplier_name','erp_supplier_code','active']),
             'quotations'=>DB::table('sales_quotations')->latest('id')->limit(100)->get()->map(function ($quote) {
                 $quote->lines = DB::table('sales_quotation_lines')->where('sales_quotation_id', $quote->id)->orderBy('position')->get(['id','part_number','quantity','unit_price_scaled','tax_rate_basis_points']);
+                $quote->pdf_ready = $quote->status === 'approved' && $quote->external_key
+                    && \Illuminate\Support\Facades\Storage::disk('local')->exists('private-quotation-pdfs/'.$quote->external_key.'.pdf');
+                unset($quote->erp_payload);
                 return $quote;
             }),
         ]);
