@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 import SupplierAutocomplete from '@/components/SupplierAutocomplete.vue';
 
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
-type Offer = {external_key?:string; saved_id?:number; sync_status?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
+type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
 const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string}[]}>();
 const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
@@ -31,11 +31,31 @@ async function loadOffers(l:Line){
         for(const o of page.data){
             if(l.offers.length>=30)break;
             if(o.part_number!==l.part_number||Number(o.requested_quantity)!==Number(l.quantity)||l.offers.some(x=>x.saved_id===o.id||x.external_key===o.external_key))continue;
-            l.offers.push({external_key:o.external_key,saved_id:o.id,sync_status:o.sync_status,saved_context:context,supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:Number(o.available_quantity),date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:(Number(o.unit_cost_scaled)/10000).toFixed(4)});
+            l.offers.push({external_key:o.external_key,saved_id:o.id,sync_status:o.sync_status,erp_reference:o.erp_reference,sync_error:o.sync_error,saved_context:context,supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:Number(o.available_quantity),date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:(Number(o.unit_cost_scaled)/10000).toFixed(4)});
         }
         if(page.last_page>1)historyError.value='Showing latest 100 records only.';
     }catch(e){historyError.value=e instanceof Error?e.message:'Unable to load offers';}
 }
+let statusTimer:ReturnType<typeof setInterval>|undefined;
+let refreshing=false;
+async function refreshOfferStatuses(){
+    const rfq=form.rfq_id;
+    if(!rfq||refreshing||!form.lines.some(l=>l.offers.some(o=>o.saved_id)))return;
+    refreshing=true;
+    try{
+        const response=await fetch('/admin/supplier-offers?rfq_id='+encodeURIComponent(rfq),{headers:{Accept:'application/json'},credentials:'same-origin'});
+        if(!response.ok)return;
+        const page=await response.json();
+        if(form.rfq_id!==rfq)return;
+        for(const l of form.lines)for(const o of l.offers){
+            const row=page.data.find((x:any)=>x.id===o.saved_id&&x.external_key===o.external_key);
+            if(row){o.sync_status=row.sync_status;o.erp_reference=row.erp_reference;o.sync_error=row.sync_error;}
+        }
+    }catch{ /* Preserve last known status when offline. */ }
+    finally{refreshing=false;}
+}
+onMounted(()=>{statusTimer=setInterval(refreshOfferStatuses,10000);});
+onUnmounted(()=>{if(statusTimer!==undefined)clearInterval(statusTimer);});
 function offerContext(l:Line){return JSON.stringify([form.rfq_id,l.part_number,l.quantity]);}
 async function saveOffer(l:Line,o:Offer){
     if(o.saving||o.saved_id)return;
@@ -59,7 +79,7 @@ async function saveOffer(l:Line,o:Offer){
         const data=await response.json();
         if(!response.ok)throw new Error(data.message??'Offer save failed');
         if(!data.id)throw new Error('Invalid save response');
-        o.saved_id=data.id;o.sync_status=data.sync_status;o.saved_context=context;
+        o.saved_id=data.id;o.sync_status=data.sync_status;o.erp_reference=data.erp_reference;o.sync_error=data.sync_error;o.saved_context=context;
     }catch(e:any){o.save_error=e instanceof Error?e.message:'Save failed or response lost. Retry unchanged offer.';}
     finally{o.saving=false;}
 }
@@ -95,7 +115,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <AdminLayout>
 <div class="space-y-5 p-4 text-slate-900">
 <h1 class="text-xl font-semibold">Sales quotations</h1>
-<p class="text-sm text-slate-600">Local drafts only. No ERP writes or email dispatch.</p>
+<p class="text-sm text-slate-600">Customer quotations remain local drafts. Supplier offers use the ERP background queue.</p>
 <form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
 <div class="grid gap-3 md:grid-cols-3">
 <label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="changeRfq(Number($event))"/></label>
@@ -121,7 +141,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <label class="text-sm">Available quantity<input v-model.number="offer.quantity" :readonly="!!offer.external_key" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Condition<AdminChoice label="Supplier condition" :model-value="offer.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="!offer.external_key && (offer.part_condition=String($event));invalidateOffer(line)"/></label>
 </div>
-<p v-if="offer.save_error" class="text-sm text-red-700">{{offer.save_error}}</p><p v-if="offer.saved_id" class="text-sm">Saved offer #{{offer.saved_id}} · ERP: {{offer.sync_status}}</p><div class="flex gap-2"><button type="button" :disabled="!form.rfq_id || offer.saving || !!offer.saved_id" class="rounded border px-2 py-1 disabled:opacity-40" @click="saveOffer(line,offer)">{{offer.saving?'Saving…':offer.saved_id?'Saved':'Save offer'}}</button><button type="button" :disabled="!offer.saved_id || offer.saved_context!==offerContext(line) || offer.quantity<line.quantity || scaled(offer.cost)===null" class="rounded border px-2 py-1 disabled:opacity-40" @click="chooseOffer(line,j)">{{line.selected_offer===j?'Finalized supplier':'Finalize supplier'}}</button><button type="button" class="text-red-700" @click="line.offers.splice(j,1);invalidateOffer(line)">Remove offer</button></div>
+<p v-if="offer.save_error" class="text-sm text-red-700">{{offer.save_error}}</p><p v-if="offer.saved_id" class="text-sm">Saved offer #{{offer.saved_id}} · ERP: {{offer.sync_status}} <span v-if="offer.erp_reference">· {{offer.erp_reference}}</span></p><p v-if="offer.sync_error" class="text-sm text-amber-700">{{offer.sync_error}}</p><div class="flex gap-2"><button type="button" :disabled="!form.rfq_id || offer.saving || !!offer.saved_id" class="rounded border px-2 py-1 disabled:opacity-40" @click="saveOffer(line,offer)">{{offer.saving?'Saving…':offer.saved_id?'Saved':'Save offer'}}</button><button type="button" :disabled="!offer.saved_id || offer.saved_context!==offerContext(line) || offer.quantity<line.quantity || scaled(offer.cost)===null" class="rounded border px-2 py-1 disabled:opacity-40" @click="chooseOffer(line,j)">{{line.selected_offer===j?'Finalized supplier':'Finalize supplier'}}</button><button type="button" class="text-red-700" @click="line.offers.splice(j,1);invalidateOffer(line)">Remove offer</button></div>
 </div>
 <p v-if="historyError" class="text-sm text-slate-600">{{historyError}}</p>
 <p v-if="line.offers.length && (line.selected_offer===null || line.offers[line.selected_offer]?.quantity<line.quantity)" class="text-sm text-red-700">Finalize an offer with sufficient quantity before saving.</p>
