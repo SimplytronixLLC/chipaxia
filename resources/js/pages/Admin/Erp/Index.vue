@@ -47,10 +47,28 @@ function approveContact(run: typeof props.sync_runs[number]) {
         onFinish: () => { approvalBusy.value = false; },
     });
 }
+type Identity = { company: string; contact_name: string; contact_email: string; country_code: string | null };
+const identityId = ref<number | null>(null);
+const identityOriginal = ref<Identity | null>(null);
+const identity = ref({company:'',contact_name:'',contact_email:'',country_code:'',reason:'',confirmed:false});
+const identityBusy = ref(false);
+const identityError = ref('');
+function editIdentity(rfq: typeof props.reconciliation.missing_history[number]) {
+    identityId.value = rfq.id;
+    identityOriginal.value = {company:rfq.company,contact_name:rfq.contact_name,contact_email:rfq.contact_email,country_code:rfq.country_code};
+    identity.value = {...identityOriginal.value,country_code:rfq.country_code ?? '',reason:'',confirmed:false};
+    identityError.value = '';
+}
+function saveIdentity() {
+    if (identityBusy.value || identityId.value === null || !identity.value.confirmed) return;
+    identityBusy.value = true;
+    identityError.value = '';
+    router.post('/admin/erp/rfqs/'+identityId.value+'/correct-identity',{...identity.value,country_code:identity.value.country_code.trim().toUpperCase(),original:identityOriginal.value},{preserveScroll:true,onSuccess:()=>{identityId.value=null;comparison.value=null;compareId.value=null;},onError:errors=>{identityError.value=Object.values(errors).join(' ');},onFinish:()=>{identityBusy.value=false;}});
+}
 const compareBusy = ref(false);
 const compareId = ref<number | null>(null);
 const compareError = ref('');
-type Comparison = { checked_at: string; rfq: { company: string; country_code: string | null; contact_email: string }; comparison: { company: { reason: string; candidates: { erp_id: string; name: string; country_code: string; email: string; country_match: boolean; name_match: boolean; email_match: boolean }[] }; contact_candidates: { erp_contact_id: string; erp_thirdparty_id: string | null; name: string; email: string }[]; contact_scan_complete: boolean; local_links: { sourcing_request_id: number; erp_thirdparty_id: number; erp_contact_id: number; status: string }[] } };
+type Comparison = { corrections: {id:number;actor_id:number|null;reason:string;created_at:string;before:Identity;after:Identity}[]; checked_at: string; rfq: { company: string; country_code: string | null; contact_email: string }; comparison: { company: { reason: string; candidates: { erp_id: string; name: string; country_code: string; email: string; country_match: boolean; name_match: boolean; email_match: boolean }[] }; contact_candidates: { erp_contact_id: string; erp_thirdparty_id: string | null; name: string; email: string }[]; contact_scan_complete: boolean; local_links: { sourcing_request_id: number; erp_thirdparty_id: number; erp_contact_id: number; status: string }[] } };
 const comparison = ref<Comparison | null>(null);
 async function compareCustomer(id: number) {
     if (compareBusy.value) return;
@@ -124,7 +142,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -254,7 +272,20 @@ function refresh() {
                     <p>Country: {{ rfq.country_code ?? 'Missing' }} · Status: {{ rfq.status }}</p>
                     <p>{{ rfq.part_number }} · Qty {{ rfq.quantity }}</p>
                     <p v-if="!eligibleMissing(rfq)" class="text-xs text-amber-800">Missing identity information or ineligible RFQ status. Review before queueing.</p>
-                    <button type="button" :disabled="compareBusy" @click="compareCustomer(rfq.id)" class="mt-2 mr-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">{{ compareBusy && compareId === rfq.id ? 'Comparing…' : 'Compare ERP customer' }}</button>
+                    <button v-if="['open','sourcing','quoted'].includes(rfq.status)" type="button" :disabled="identityBusy || compareBusy" @click="editIdentity(rfq)" class="mt-2 mr-2 rounded-md border px-3 py-1 text-sm">Edit customer identity</button>
+                    <form v-if="identityId === rfq.id" @submit.prevent="saveIdentity" class="mt-2 space-y-2 rounded-md border p-3">
+                        <p class="text-xs">Local correction only. No ERP writes or automatic synchronization.</p>
+                        <label class="block">Company<input v-model="identity.company" required maxlength="150" class="block w-full rounded border p-2" /></label>
+                        <label class="block">Contact name<input v-model="identity.contact_name" required maxlength="150" class="block w-full rounded border p-2" /></label>
+                        <label class="block">Contact email<input v-model="identity.contact_email" type="email" required maxlength="255" class="block w-full rounded border p-2" /></label>
+                        <label class="block">Country (two-letter ISO code)<input v-model="identity.country_code" required maxlength="2" class="block w-full rounded border p-2 uppercase" /></label>
+                        <label class="block">Correction reason<textarea v-model="identity.reason" required minlength="10" maxlength="1000" class="block w-full rounded border p-2" /></label>
+                        <label class="flex gap-2"><input v-model="identity.confirmed" type="checkbox" required /> I independently verified this identity.</label>
+                        <p v-if="identityError" role="alert" class="text-red-800">{{ identityError }}</p>
+                        <button type="button" :disabled="identityBusy" @click="identityId=null" class="mr-2 rounded border px-3 py-1">Cancel</button>
+                        <button type="submit" :disabled="identityBusy || !identity.confirmed" class="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">Save correction</button>
+                    </form>
+                    <button type="button" :disabled="compareBusy || identityBusy" @click="compareCustomer(rfq.id)" class="mt-2 mr-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">{{ compareBusy && compareId === rfq.id ? 'Comparing…' : 'Compare ERP customer' }}</button>
                     <div v-if="compareId === rfq.id" class="mt-2 space-y-2 rounded-md border p-3 text-sm">
                         <p v-if="compareError" role="alert" class="text-red-800">{{ compareError }}</p>
                         <template v-if="comparison">
@@ -269,10 +300,19 @@ function refresh() {
                             <p v-if="!comparison.comparison.contact_candidates.length">No contact matches returned.</p>
                             <p v-for="contact in comparison.comparison.contact_candidates" :key="contact.erp_contact_id">Contact #{{ contact.erp_contact_id }} · Company #{{ contact.erp_thirdparty_id }} · {{ contact.name }} · {{ contact.email }}</p>
                             <p>Related local mappings: {{ comparison.comparison.local_links.length }}</p>
+                            <details v-if="comparison.corrections?.length">
+                                <summary>Identity correction history (latest {{ comparison.corrections.length }})</summary>
+                                <div v-for="entry in comparison.corrections" :key="entry.id" class="border-t py-2">
+                                    <p>{{ entry.created_at }} · Administrator #{{ entry.actor_id ?? 'Unavailable' }}</p>
+                                    <p>{{ entry.reason }}</p>
+                                    <p>Before: {{ entry.before.company }} · {{ entry.before.contact_name }} · {{ entry.before.contact_email }} · {{ entry.before.country_code }}</p>
+                                    <p>After: {{ entry.after.company }} · {{ entry.after.contact_name }} · {{ entry.after.contact_email }} · {{ entry.after.country_code }}</p>
+                                </div>
+                            </details>
                             <p class="text-xs text-slate-600">Verify identity independently. Comparison does not authorize linking or creation.</p>
                         </template>
                     </div>
-                    <button type="button" :disabled="!writes_enabled || recoveryBusy || !eligibleMissing(rfq)" @click="queueMissing(rfq)" class="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">Queue sync</button>
+                    <button type="button" :disabled="!writes_enabled || recoveryBusy || identityId !== null || !eligibleMissing(rfq)" @click="queueMissing(rfq)" class="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">Queue sync</button>
                 </details>
             </div>
             </div>
