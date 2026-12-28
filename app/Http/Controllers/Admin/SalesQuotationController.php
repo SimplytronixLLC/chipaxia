@@ -24,6 +24,8 @@ class SalesQuotationController extends Controller
                 $quote->pdf_sha256 = $event ? (json_decode($event->details,true)['sha256'] ?? null) : null;
                 $quote->email_status = DB::table('quotation_email_deliveries')->where('sales_quotation_id',$quote->id)->value('status');
                 $quote->email_enabled = (bool) config('erp.quotation_email_enabled',false);
+                $quote->rfq_reference = $quote->erp_payload ? (json_decode($quote->erp_payload,true)['rfq_reference'] ?? null) : null;
+                $quote->rfq_reference ??= DB::table('sourcing_requests')->where('id',$quote->sourcing_request_id)->value('reference');
                 unset($quote->erp_payload);
                 return $quote;
             }),
