@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { Head, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+
+defineProps<{
+    health: {
+        currency: string;
+        status: 'connected' | 'disabled' | 'error';
+        reachable: boolean;
+        read_access: boolean;
+        version: string | null;
+        response_ms: number | null;
+        checked_at: string;
+        message: string;
+    };
+}>();
+
+const checking = ref(false);
+function refresh() {
+    if (checking.value) return;
+    checking.value = true;
+    router.reload({ only: ['health'], onFinish: () => { checking.value = false; } });
+}
+</script>
+
+<template>
+    <Head title="ERP Integration — Chipaxia" />
+    <AdminLayout>
+        <template #title>ERP Integration</template>
+        <template #actions>
+            <button type="button" :disabled="checking" @click="refresh" class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">
+                {{ checking ? 'Checking…' : 'Test connection' }}
+            </button>
+        </template>
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-semibold">Dolibarr ERP</h2>
+                    <p class="text-sm text-slate-500">Single instance · Read-only integration</p>
+                </div>
+                <span class="rounded-md px-3 py-1 text-sm font-semibold capitalize" :class="health.status === 'connected' ? 'bg-emerald-50 text-emerald-800' : health.status === 'error' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-600'">{{ health.status }}</span>
+            </div>
+            <p class="mt-4 text-sm text-slate-700" role="status">{{ health.message }}</p>
+            <dl class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div v-for="item in [
+                    { label: 'ERP version', value: health.version ?? 'Not verified' },
+                    { label: 'Configured base currency', value: health.currency },
+                    { label: 'Response time', value: health.response_ms === null ? 'Not measured' : health.response_ms + ' ms' },
+                    { label: 'Server status', value: health.reachable ? 'Verified' : 'Not verified' },
+                    { label: 'Third-party read access', value: health.read_access ? 'Verified' : 'Not verified' },
+                    { label: 'Last check', value: new Date(health.checked_at).toLocaleString() }
+                ]" :key="item.label" class="rounded-lg border border-slate-200 p-4">
+                    <dt class="text-xs font-medium text-slate-500">{{ item.label }}</dt>
+                    <dd class="mt-2 font-semibold text-slate-950">{{ item.value }}</dd>
+                </div>
+            </dl>
+        </section>
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="font-semibold">Integration scope</h2>
+            <p class="mt-2 text-sm text-slate-600">Customer and supplier synchronization, transaction currencies, quotations, orders, invoices and audit history are planned. No commercial records are written by this integration.</p>
+        </section>
+    </AdminLayout>
+</template>
