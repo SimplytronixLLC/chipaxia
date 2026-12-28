@@ -70,6 +70,22 @@ class ErpController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
+    public function compareCustomer(int $rfq, \App\Services\Erp\CustomerMatch $match): \Illuminate\Http\JsonResponse
+    {
+        $row = SourcingRequest::findOrFail($rfq);
+        abort_unless(config('erp.enabled'), 503);
+        try {
+            return response()->json([
+                'rfq' => $row->only(['id', 'reference', 'company', 'country_code', 'contact_name', 'contact_email']),
+                'comparison' => $match->preflight($row),
+                'checked_at' => now()->toIso8601String(),
+            ])->header('Cache-Control', 'no-store');
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['message' => 'ERP comparison unavailable. Do not assume no match.'], 503)->header('Cache-Control', 'no-store');
+        }
+    }
+
     public function queueMissing(Request $request, int $rfq): RedirectResponse
     {
         $request->validate(['confirmed' => ['accepted']]);
