@@ -9,13 +9,22 @@ type TaxLine = {id:number;part_number:string;quantity:number;unit_price_scaled:n
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
-const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
+const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;erp_reference:string|null;lines:TaxLine[]}[]}>();
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
 const taxBusy=ref<number|null>(null);
 const taxError=ref('');
 const syncBusy=ref<number|null>(null);
 const syncError=ref('');
+const approvalChecks=ref<Record<number,boolean>>({});
+function quotationAction(id:number,action:string){
+    if(syncBusy.value!==null||taxBusy.value!==null)return;
+    syncBusy.value=id;syncError.value='';
+    router.post('/admin/quotations/'+id+'/'+action,{confirmed:true},{
+        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+        onSuccess:()=>{approvalChecks.value[id]=false;},onFinish:()=>{syncBusy.value=null;}
+    });
+}
 const syncChecks=ref<Record<number,boolean>>({});
 function syncQuotation(q:typeof props.quotations[number], reconcile=false){
     if(syncBusy.value!==null||taxBusy.value!==null||(!reconcile&&!syncChecks.value[q.id]))return;
@@ -229,6 +238,16 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <button type="button" :disabled="!syncChecks[q.id] || syncBusy!==null || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q)">Queue ERP draft</button>
 </div>
 <button v-if="q.status==='draft' && q.external_key && q.erp_sync_status!=='synced'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q,true)">Reconcile ERP (read only)</button>
+<div v-if="q.status==='draft' && q.erp_sync_status==='synced' && q.erp_validation_status==='pending'" class="space-y-2 py-2">
+<label class="block"><input v-model="approvalChecks[q.id]" type="checkbox"/> Approve confirmed quotation for official ERP validation (no email).</label>
+<button type="button" :disabled="!approvalChecks[q.id] || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="quotationAction(q.id,'approve')">Approve quotation</button>
+</div>
+<button v-if="q.erp_validation_status==='write_uncertain'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1" @click="quotationAction(q.id,'approval-reconcile')">Reconcile approval (read only)</button>
+<div v-if="q.status==='approved' && q.erp_validation_status==='validated'" class="flex flex-wrap gap-3 py-2">
+<button type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1" @click="quotationAction(q.id,'pdf')">{{q.pdf_ready?'Regenerate official PDF':'Generate official PDF'}}</button>
+<a v-if="q.pdf_ready" :href="'/admin/quotations/'+q.id+'/pdf'" target="_blank" rel="noopener noreferrer" class="rounded border px-3 py-1">Preview PDF</a>
+<a v-if="q.pdf_ready" :href="'/admin/quotations/'+q.id+'/pdf?download=1'" class="rounded border px-3 py-1">Download PDF</a>
+</div>
 <p v-if="syncError" class="text-red-700">{{syncError}}</p>
 </div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
