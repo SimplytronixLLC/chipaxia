@@ -151,15 +151,16 @@ final class CustomerQuotationPdf
             .'<tr style="background-color:#075985;color:#ffffff;">';
 
         $headers = [
-            'Part number'  => 14,
-            'Manufacturer' => 15,
-            'Qty (PCS)'    => 8,
-            'Date code'    => 9,
-            'Lead time'    => 10,
-            'Condition'    => 13,
-            'Unit USD'     => 11,
-            'Tax %'        => 8,
-            'Net USD'      => 12
+            'Part number'  => 13,
+            'Manufacturer' => 14,
+            'Qty (PCS)'    => 7,
+            'Date code'    => 8,
+            'Lead time'    => 9,
+            'Condition'    => 12,
+            'Packaging'    => 10,
+            'Unit USD'     => 10,
+            'Tax %'        => 6,
+            'Net USD'      => 11
         ];
 
         $widths = array_values($headers);
@@ -187,6 +188,7 @@ final class CustomerQuotationPdf
                 $line['date_code'],
                 $line['lead_time'],
                 $line['part_condition'],
+                $line['packaging'] ?? '—',
                 $money($line['unit_price'], 4),
                 $money($line['tax_rate']),
                 $money($line['net'])
@@ -194,9 +196,9 @@ final class CustomerQuotationPdf
 
             foreach ($values as $j => $value) {
 
-                $alignment = in_array($j, [6, 7, 8], true)
+                $alignment = in_array($j, [7, 8, 9], true)
                     ? 'right'
-                    : (in_array($j, [2, 3, 4], true)
+                    : (in_array($j, [2, 3, 4, 6], true)
                         ? 'center'
                         : 'left');
 
