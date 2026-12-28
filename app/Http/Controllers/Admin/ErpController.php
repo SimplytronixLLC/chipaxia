@@ -30,6 +30,27 @@ class ErpController extends Controller
                 ->leftJoin('erp_rfq_links as links', 'links.sourcing_request_id', '=', 'rfq.id')
                 ->orderByDesc('runs.id')->limit(100)
                 ->get(['runs.id', 'runs.sourcing_request_id', 'runs.status', 'runs.reason_code', 'runs.candidate_company_id', 'runs.created_at', 'runs.finished_at', 'rfq.reference', 'rfq.company', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'runs.approved_by', 'runs.approved_at', 'runs.retry_of_id', 'runs.requested_by', 'links.id as mapping_id', 'links.erp_thirdparty_id', 'links.erp_contact_id']),
+            'reconciliation' => fn () => [
+                'uncertain_links' => DB::table('erp_rfq_links as links')
+                    ->join('sourcing_requests as rfq', 'rfq.id', '=', 'links.sourcing_request_id')
+                    ->whereIn('links.status', ['creating_company', 'creating_contact', 'write_uncertain'])
+                    ->orderByDesc('links.id')->limit(100)
+                    ->get(['links.id', 'rfq.reference', 'rfq.company', 'links.status', 'links.erp_thirdparty_id', 'links.erp_contact_id', 'links.last_error_code', 'links.updated_at']),
+                'attention_runs' => DB::table('erp_rfq_sync_runs as runs')
+                    ->join('sourcing_requests as rfq', 'rfq.id', '=', 'runs.sourcing_request_id')
+                    ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('erp_rfq_sync_runs as newer')->whereColumn('newer.sourcing_request_id', 'runs.sourcing_request_id')->whereColumn('newer.id', '>', 'runs.id'))
+                    ->where(function ($query) {
+                        $query->where('runs.status', 'failed')
+                            ->orWhere(fn ($q) => $q->whereIn('runs.status', ['queued', 'processing'])->where('runs.updated_at', '<', now()->subMinutes(15)));
+                    })
+                    ->orderByDesc('runs.id')->limit(100)
+                    ->get(['runs.id', 'rfq.reference', 'rfq.company', 'runs.status', 'runs.reason_code', 'runs.updated_at']),
+                'missing_history' => DB::table('sourcing_requests as rfq')
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id', 'rfq.id'))
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'rfq.id'))
+                    ->orderByDesc('rfq.id')->limit(100)
+                    ->get(['rfq.id', 'rfq.reference', 'rfq.company', 'rfq.created_at']),
+            ],
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
     }
