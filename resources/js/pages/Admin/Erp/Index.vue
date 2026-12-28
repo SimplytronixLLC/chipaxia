@@ -9,7 +9,7 @@ const props = defineProps<{
     writes_enabled: boolean;
     sync_counts: Record<string, number>;
     mapping_count: number;
-    sync_runs: { id: number; sourcing_request_id: number; status: string; reason_code: string | null; candidate_company_id: number | null; created_at: string; finished_at: string | null; reference: string; company: string; erp_thirdparty_id: number | null; erp_contact_id: number | null }[];
+    sync_runs: { id: number; sourcing_request_id: number; status: string; reason_code: string | null; candidate_company_id: number | null; contact_name: string; contact_email: string; country_code: string | null; approved_by: number | null; approved_at: string | null; created_at: string; finished_at: string | null; reference: string; company: string; erp_thirdparty_id: number | null; erp_contact_id: number | null }[];
     health: {
         currency: string;
         status: 'connected' | 'disabled' | 'error';
@@ -22,6 +22,24 @@ const props = defineProps<{
     };
 }>();
 
+const approvalBusy = ref(false);
+const approvalError = ref('');
+const approvalRuns = computed(() => props.sync_runs.filter(run =>
+    run.status === 'review' && run.reason_code === 'new_contact_requires_company_approval'
+    && run.candidate_company_id !== null && run.erp_thirdparty_id === null
+    && !props.sync_runs.some(other => other.sourcing_request_id === run.sourcing_request_id && other.id > run.id)
+));
+function approveContact(run: typeof props.sync_runs[number]) {
+    if (approvalBusy.value || !props.writes_enabled) return;
+    if (!window.confirm('Confirm you have independently verified this contact belongs to ERP company #' + run.candidate_company_id + ': ' + run.contact_name + ' (' + run.contact_email + '). Create this contact?')) return;
+    approvalBusy.value = true;
+    approvalError.value = '';
+    router.post('/admin/erp/runs/' + run.id + '/approve-contact', { confirmed: true, company_id: run.candidate_company_id }, {
+        preserveScroll: true,
+        onError: errors => { approvalError.value = Object.values(errors).join(' '); },
+        onFinish: () => { approvalBusy.value = false; },
+    });
+}
 const syncSearch = ref('');
 const syncStatus = ref('all');
 const filteredRuns = computed(() => {
@@ -85,6 +103,16 @@ function refresh() {
         </section>
         <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="text-lg font-semibold">RFQ synchronization</h2>
+            <div class="mt-4 rounded-lg border border-amber-200 p-4">
+                <h3 class="font-semibold">New contact approvals</h3>
+                <p class="text-sm text-slate-600">Independently verify company affiliation before approving. {{ writes_enabled ? 'ERP writes enabled.' : 'ERP writes disabled; approval unavailable.' }}</p>
+                <p v-if="approvalError" role="alert" class="mt-2 text-sm text-red-800">{{ approvalError }}</p>
+                <div v-for="run in approvalRuns" :key="run.id" class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                    <div class="text-sm"><strong>{{ run.reference }} · {{ run.company }} ({{ run.country_code }})</strong><p>{{ run.contact_name }} · {{ run.contact_email }}</p><p>Candidate ERP company #{{ run.candidate_company_id }}</p></div>
+                    <button type="button" :disabled="!writes_enabled || approvalBusy" @click="approveContact(run)" class="rounded-md bg-amber-500 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">Approve new contact</button>
+                </div>
+                <p v-if="!approvalRuns.length" class="mt-2 text-sm text-slate-500">No eligible contact approvals in recent runs.</p>
+            </div>
             <p class="mt-1 text-xs text-slate-500">Run totals include historical attempts, not unique RFQs. Latest 100 runs shown.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 <div class="rounded-lg border p-3">Synced mappings: {{ mapping_count }}</div>
@@ -103,7 +131,7 @@ function refresh() {
                     <thead><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th></tr></thead>
                     <tbody>
                         <tr v-for="run in filteredRuns" :key="run.id" class="border-b border-slate-100">
-                            <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2"><span class="rounded-md px-2 py-1 text-xs font-medium capitalize" :class="run.status === 'synced' ? 'bg-emerald-50 text-emerald-800' : run.status === 'review' ? 'bg-amber-50 text-amber-800' : run.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700'">{{ run.status }}</span></td><td class="p-2">{{ run.reason_code ?? '—' }}</td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td>
+                            <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2"><span class="rounded-md px-2 py-1 text-xs font-medium capitalize" :class="run.status === 'synced' ? 'bg-emerald-50 text-emerald-800' : run.status === 'review' ? 'bg-amber-50 text-amber-800' : run.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700'">{{ run.status }}</span></td><td class="p-2">{{ run.reason_code ?? '—' }}<p v-if="run.approved_by" class="text-xs text-slate-500">Approved by #{{ run.approved_by }} · {{ run.approved_at }}</p></td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td>
                         </tr>
                         <tr v-if="!filteredRuns.length"><td colspan="7" class="p-4 text-slate-500">No matching synchronization runs.</td></tr>
                     </tbody>
