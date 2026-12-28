@@ -125,7 +125,13 @@ async function refreshOfferStatuses(){
     }catch{ /* Preserve last known status when offline. */ }
     finally{refreshing=false;}
 }
-onMounted(()=>{statusTimer=setInterval(refreshOfferStatuses,10000);});
+let quotationRefreshing=false;
+function refreshQuotationStatuses(){
+    if(document.hidden || quotationRefreshing || syncBusy.value!==null || taxBusy.value!==null || Object.keys(emailDrafts.value).length || !props.quotations.some(q=>q.external_key && q.erp_sync_status==='pending')) return;
+    quotationRefreshing=true;
+    router.reload({only:['quotations'],onFinish:()=>{quotationRefreshing=false;}});
+}
+onMounted(()=>{statusTimer=setInterval(()=>{refreshOfferStatuses();refreshQuotationStatuses();},10000);});
 onUnmounted(()=>{if(statusTimer!==undefined)clearInterval(statusTimer);});
 async function reconcileOffer(o:Offer){
     if(!o.saved_id||o.recovering)return;
