@@ -90,6 +90,10 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::post('supplier-offers', [\App\Http\Controllers\Admin\SupplierOfferController::class,'store'])->middleware('throttle:30,1,supplier-offer-write')->name('supplier-offers.store');
         Route::post('supplier-offers/{offer}/reconcile', [\App\Http\Controllers\Admin\SupplierOfferController::class,'reconcile'])->whereNumber('offer')->middleware('throttle:10,1,supplier-offer-reconcile')->name('supplier-offers.reconcile');
         Route::get('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'index'])->name('quotations.index');
+        Route::post('quotations/{quotation}/approve', [\App\Http\Controllers\Admin\QuotationApprovalController::class,'approve'])->whereNumber('quotation')->middleware('throttle:10,1')->name('quotations.approve');
+        Route::post('quotations/{quotation}/approval-reconcile', [\App\Http\Controllers\Admin\QuotationApprovalController::class,'reconcile'])->whereNumber('quotation')->middleware('throttle:10,1')->name('quotations.approval-reconcile');
+        Route::post('quotations/{quotation}/pdf', [\App\Http\Controllers\Admin\QuotationPdfController::class,'generate'])->whereNumber('quotation')->middleware('throttle:5,1')->name('quotations.pdf.generate');
+        Route::get('quotations/{quotation}/pdf', [\App\Http\Controllers\Admin\QuotationPdfController::class,'show'])->whereNumber('quotation')->middleware('throttle:30,1')->name('quotations.pdf.show');
         Route::post('quotations/{quotation}/sync', [\App\Http\Controllers\Admin\QuotationSyncController::class,'store'])->whereNumber('quotation')->middleware('throttle:10,1,quotation-sync')->name('quotations.sync');
         Route::post('quotations/{quotation}/reconcile', [\App\Http\Controllers\Admin\QuotationSyncController::class,'reconcile'])->whereNumber('quotation')->middleware('throttle:10,1,quotation-reconcile')->name('quotations.reconcile');
         Route::post('quotations/{quotation}/tax', [\App\Http\Controllers\Admin\QuotationTaxController::class,'update'])->whereNumber('quotation')->middleware('throttle:10,1,quotation-tax')->name('quotations.tax');
