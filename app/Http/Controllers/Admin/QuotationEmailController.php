@@ -83,43 +83,50 @@ final class QuotationEmailController extends Controller
 
     private static function formatBody(string $body): string
     {
-        $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $table = static function (array $headers, array $values) use ($escape): string {
-            $html = '<table cellpadding="7" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13px"><thead><tr>';
-            foreach ($headers as $header) {
-                $html .= '<th scope="col" style="border:1px solid #cbd5e1;background:#17365d;color:#ffffff;text-align:left">'.$escape($header).'</th>';
-            }
-            $html .= '</tr></thead><tbody><tr>';
-            foreach ($values as $value) {
-                $html .= '<td style="border:1px solid #cbd5e1;vertical-align:top">'.$escape($value).'</td>';
-            }
-            return $html.'</tr></tbody></table>';
-        };
-        $html = '<div style="font-family:Arial,sans-serif;color:#1f2937;font-size:14px;line-height:1.5">';
-        $body = str_replace(["\r\n", "\r"], "\n", $body);
-        foreach (preg_split('/\n[ \t]*\n/', $body) as $block) {
+        $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $blocks = preg_split('/\n[ \t]*\n/', str_replace(["\r\n","\r"], "\n", $body));
+        $rows = []; $details = []; $parts = []; $inserted = false;
+        foreach ($blocks as $block) {
             $lines = explode("\n", $block);
             $labels = ['Part Number','Manufacturer','Quantity','Date Code','Lead Time','Condition','Packaging','Unit Price','Line Subtotal','Tax','Line Total'];
-            $headers = [];
-            $values = [];
+            $values = []; $taxLabel = '';
             if (count($lines) === 12 && preg_match('/^Line [0-9]+$/D', $lines[0])) {
                 foreach ($labels as $i => $label) {
                     $pattern = $label === 'Tax' ? '/^(Tax \([0-9]+\.[0-9]{2}%\)): (.*)$/D' : '/^('.preg_quote($label, '/').'): (.*)$/D';
-                    if (!preg_match($pattern, $lines[$i+1], $match)) {
-                        break;
-                    }
-                    $headers[] = $match[1];
-                    $values[] = $match[2];
+                    if (!preg_match($pattern, $lines[$i+1], $m)) break;
+                    $values[] = $m[2];
+                    if ($label === 'Tax') $taxLabel = $m[1];
                 }
             }
-            if (count($headers) === count($labels)) {
-                $html .= '<p style="font-weight:bold;margin-bottom:4px">'.$escape($lines[0]).'</p>';
-                $html .= $table(array_slice($headers,0,7),array_slice($values,0,7));
-                $html .= $table(array_slice($headers,7),array_slice($values,7));
-            } else {
-                $html .= '<p style="margin:0 0 14px">'.nl2br($escape($block), false).'</p>';
+            if (count($values) === 11) {
+                $row = '<tr>';
+                foreach ([0,1,2,3,7,10] as $i) {
+                    $v = $values[$i];
+                    if ($i >= 7) $v = preg_replace('/^USD /', '', $v);
+                    $row .= '<td style="border:1px solid #cbd5e1;padding:8px;font-size:13px;vertical-align:top;text-align:'.(in_array($i,[2,7,10],true)?'right':'left').';'.($i===0?'font-weight:bold;':'').'">'.$e($v).'</td>';
+                }
+                $rows[] = $row.'</tr>';
+                $details[] = '<p style="font-size:13px;margin:0 0 8px"><strong>'.$e($values[0]).'</strong> — Lead time: '.$e($values[4]).'; Condition: '.$e($values[5]).'; Packaging: '.$e($values[6]).'; Subtotal: '.$e($values[8]).'; '.$e($taxLabel).': '.$e($values[9]).'</p>';
+                if (!$inserted) { $parts[] = null; $inserted = true; }
+                continue;
             }
+            $lines = array_values(array_filter($lines, static fn($line) => !str_starts_with($line,'Customer: ')));
+            $block = implode("\n",$lines);
+            if ($block === '') continue;
+            $heading = str_starts_with($block,'Payment Terms:') ? '<p style="font-size:14px;font-weight:bold;color:#12304c;margin:16px 0 6px">Commercial terms</p>' : '';
+            $p = '';
+            foreach ($lines as $line) {
+                $p .= str_starts_with($line,'Grand Total:') ? '<div style="background:#edf2f7;padding:12px;font-size:16px;font-weight:bold;color:#12304c;margin-top:8px">'.$e($line).'</div>' : '<div>'.$e($line).'</div>';
+            }
+            $parts[] = $heading.'<div style="margin:0 0 14px;font-size:14px;line-height:1.5">'.$p.'</div>';
         }
-        return $html.'</div>';
+        $table = '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:8px 0 14px"><thead><tr>';
+        foreach (['Part #','MFG','Qty','Date Code','Price (USD)','Total (USD)'] as $i=>$label) {
+            $table .= '<th style="background:#edf2f7;color:#12304c;border:1px solid #cbd5e1;padding:8px;font-size:12px;text-align:'.(in_array($i,[2,4,5],true)?'right':'left').'">'.$label.'</th>';
+        }
+        $table .= '</tr></thead><tbody>'.implode('',$rows).'</tbody></table><p style="font-size:14px;font-weight:bold;color:#12304c;margin:12px 0 6px">Product information</p>'.implode('',$details);
+        $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;background:#ffffff"><tr><td align="center"><table role="presentation" width="720" cellpadding="0" cellspacing="0" style="width:100%;max-width:720px;border:1px solid #e2e8f0"><tr><td align="center" bgcolor="#12304c" style="padding:18px;color:#ffffff"><div style="font-size:24px;font-weight:bold">CHIPAXIA</div><div style="font-size:11px">Electronic Components &amp; Semiconductor Solutions</div></td></tr><tr><td style="padding:20px"><div style="font-size:20px;font-weight:bold;color:#12304c;margin-bottom:16px">Sales Quotation</div>';
+        foreach ($parts as $part) $html .= $part ?? $table;
+        return $html.'</td></tr><tr><td align="center" bgcolor="#12304c" style="padding:16px;color:#ffffff;font-size:11px;line-height:1.6"><strong>CHIPAXIA</strong><br><a style="color:#ffffff" href="https://chipaxia.com">www.chipaxia.com</a><br><a style="color:#ffffff" href="mailto:info@chipaxia.com">info@chipaxia.com</a> | +1 302-613-4473<br>1007 N Orange St, Wilmington, DE 19801, USA</td></tr></table></td></tr></table>';
     }
 }
