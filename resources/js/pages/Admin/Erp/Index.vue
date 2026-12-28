@@ -9,6 +9,11 @@ const props = defineProps<{
     writes_enabled: boolean;
     sync_counts: Record<string, number>;
     mapping_count: number;
+    reconciliation: {
+        uncertain_links: { id: number; reference: string; company: string; status: string; erp_thirdparty_id: number | null; erp_contact_id: number | null; last_error_code: string | null; updated_at: string }[];
+        attention_runs: { id: number; reference: string; company: string; status: string; reason_code: string | null; updated_at: string }[];
+        missing_history: { id: number; reference: string; company: string; created_at: string }[];
+    };
     sync_runs: { id: number; sourcing_request_id: number; status: string; reason_code: string | null; candidate_company_id: number | null; contact_name: string; contact_email: string; country_code: string | null; approved_by: number | null; approved_at: string | null; retry_of_id: number | null; requested_by: number | null; mapping_id: number | null; created_at: string; finished_at: string | null; reference: string; company: string; erp_thirdparty_id: number | null; erp_contact_id: number | null }[];
     health: {
         currency: string;
@@ -77,7 +82,7 @@ const checking = ref(false);
 function refresh() {
     if (checking.value) return;
     checking.value = true;
-    router.reload({ only: ['health', 'activity', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs'], onFinish: () => { checking.value = false; } });
+    router.reload({ only: ['health', 'activity', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
 }
 </script>
 
@@ -155,6 +160,36 @@ function refresh() {
                         <tr v-if="!filteredRuns.length"><td colspan="8" class="p-4 text-slate-500">No matching synchronization runs.</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </section>
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold">ERP reconciliation</h2>
+            <p class="mt-1 text-sm text-slate-600">Read-only diagnostics. Each category shows up to 100 records. Do not retry uncertain writes before checking Dolibarr.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-lg border p-3">Unresolved mappings: {{ reconciliation.uncertain_links.length }}</div>
+                <div class="rounded-lg border p-3">Runs needing attention: {{ reconciliation.attention_runs.length }}</div>
+                <div class="rounded-lg border p-3">RFQs without history or mapping: {{ reconciliation.missing_history.length }}</div>
+            </div>
+            <h3 class="mt-5 font-semibold">Unresolved ERP mappings</h3>
+            <p v-if="!reconciliation.uncertain_links.length" class="text-sm text-slate-500">No unresolved mappings.</p>
+            <div v-for="link in reconciliation.uncertain_links" :key="link.id" class="mt-2 rounded-md border p-3 text-sm">
+                <strong>{{ link.reference }} · {{ link.company }}</strong>
+                <p>{{ link.status }} · {{ link.last_error_code ?? 'Write intent in progress' }}</p>
+                <p>Mapping #{{ link.id }} · ERP company {{ link.erp_thirdparty_id ?? 'unknown' }} / contact {{ link.erp_contact_id ?? 'unknown' }} · Updated {{ link.updated_at }}</p>
+            </div>
+            <h3 class="mt-5 font-semibold">Failed or potentially delayed runs</h3>
+            <p class="text-xs text-slate-500">Latest run per RFQ; queued or processing for 15 minutes or longer is flagged for investigation, not automatically declared failed.</p>
+            <p v-if="!reconciliation.attention_runs.length" class="text-sm text-slate-500">No runs needing attention.</p>
+            <div v-for="run in reconciliation.attention_runs" :key="run.id" class="mt-2 rounded-md border p-3 text-sm">
+                <strong>{{ run.reference }} · {{ run.company }}</strong>
+                <p>Run #{{ run.id }} · {{ run.status }} · {{ run.reason_code ?? 'Check queue worker' }} · Updated {{ run.updated_at }}</p>
+            </div>
+            <h3 class="mt-5 font-semibold">RFQs without history or mapping</h3>
+            <p class="text-xs text-slate-500">Includes legacy RFQs submitted before ERP integration. These are not necessarily failures.</p>
+            <p v-if="!reconciliation.missing_history.length" class="text-sm text-slate-500">No RFQs missing both history and mapping.</p>
+            <div v-for="rfq in reconciliation.missing_history" :key="rfq.id" class="mt-2 rounded-md border p-3 text-sm">
+                <strong>{{ rfq.reference }} · {{ rfq.company }}</strong>
+                <p>RFQ #{{ rfq.id }} · Received {{ rfq.created_at }}</p>
             </div>
         </section>
         <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
