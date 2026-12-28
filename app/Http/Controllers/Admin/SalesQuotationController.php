@@ -20,6 +20,10 @@ class SalesQuotationController extends Controller
                 $quote->lines = DB::table('sales_quotation_lines')->where('sales_quotation_id', $quote->id)->orderBy('position')->get(['id','part_number','quantity','unit_price_scaled','tax_rate_basis_points']);
                 $quote->pdf_ready = $quote->status === 'approved' && $quote->external_key
                     && \Illuminate\Support\Facades\Storage::disk('local')->exists('private-quotation-pdfs/'.$quote->external_key.'.pdf');
+                $event = DB::table('sales_quotation_events')->where('sales_quotation_id',$quote->id)->where('event','pdf_generated')->latest('id')->first();
+                $quote->pdf_sha256 = $event ? (json_decode($event->details,true)['sha256'] ?? null) : null;
+                $quote->email_status = DB::table('quotation_email_deliveries')->where('sales_quotation_id',$quote->id)->value('status');
+                $quote->email_enabled = (bool) config('erp.quotation_email_enabled',false);
                 unset($quote->erp_payload);
                 return $quote;
             }),
