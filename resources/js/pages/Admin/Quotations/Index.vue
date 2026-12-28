@@ -9,7 +9,7 @@ type TaxLine = {id:number;part_number:string;quantity:number;unit_price_scaled:n
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
-const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;erp_reference:string|null;lines:TaxLine[]}[]}>();
+const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;pdf_sha256:string|null;email_status:string|null;email_enabled:boolean;customer_name:string;customer_email:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
 const taxBusy=ref<number|null>(null);
@@ -17,6 +17,20 @@ const taxError=ref('');
 const syncBusy=ref<number|null>(null);
 const syncError=ref('');
 const approvalChecks=ref<Record<number,boolean>>({});
+const emailDrafts=ref<Record<number,{subject:string;body:string;confirmed:boolean}>>({});
+function previewEmail(q:typeof props.quotations[number]){
+    emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
+        body:'Dear '+q.customer_name+',\n\nThank you for your enquiry. Please find attached our quotation '+q.erp_reference+' for your electronic component requirements.\n\n'+q.lines.map(l=>l.part_number+' — '+l.quantity+' PCS').join('\n')+'\n\nThe attached quotation includes pricing, delivery schedules, payment terms and validity. Availability is subject to final confirmation at order.\n\nBest regards,\nChipaxia Sales Team\nhttps://chipaxia.com',confirmed:false};
+}
+function sendQuotationEmail(q:typeof props.quotations[number]){
+    const d=emailDrafts.value[q.id];
+    if(!d?.confirmed||!q.email_enabled||q.email_status||!q.pdf_sha256||syncBusy.value!==null)return;
+    syncBusy.value=q.id;syncError.value='';
+    router.post('/admin/quotations/'+q.id+'/email',{...d,recipient:q.customer_email,pdf_sha256:q.pdf_sha256},{
+        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+        onSuccess:()=>{delete emailDrafts.value[q.id];},onFinish:()=>{syncBusy.value=null;}
+    });
+}
 function quotationAction(id:number,action:string){
     if(syncBusy.value!==null||taxBusy.value!==null)return;
     syncBusy.value=id;syncError.value='';
@@ -248,6 +262,18 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <a v-if="q.pdf_ready" :href="'/admin/quotations/'+q.id+'/pdf'" target="_blank" rel="noopener noreferrer" class="rounded border px-3 py-1">Preview PDF</a>
 <a v-if="q.pdf_ready" :href="'/admin/quotations/'+q.id+'/pdf?download=1'" class="rounded border px-3 py-1">Download PDF</a>
 </div>
+<div v-if="q.pdf_ready && q.status==='approved'" class="space-y-2 py-2">
+<p v-if="q.email_status">Email: {{q.email_status==='submitted'?'Submitted to mail server':'Delivery uncertain — check mail records'}}</p>
+<button v-else type="button" class="rounded border px-3 py-1" @click="previewEmail(q)">Preview customer email</button>
+<div v-if="emailDrafts[q.id] && !q.email_status" class="space-y-2 rounded border p-3">
+<p>To: {{q.customer_email}}</p>
+<label class="block">Subject<input v-model="emailDrafts[q.id].subject" class="block w-full rounded border p-2" maxlength="200"/></label>
+<label class="block">Message<textarea v-model="emailDrafts[q.id].body" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
+<p>Attachment: {{q.erp_reference}}.pdf</p>
+<label class="block"><input v-model="emailDrafts[q.id].confirmed" type="checkbox"/> I have reviewed the recipient, message and official PDF and authorize sending.</label>
+<p v-if="!q.email_enabled">Email sending is disabled in configuration.</p>
+<button type="button" :disabled="!q.email_enabled || !emailDrafts[q.id].confirmed || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="sendQuotationEmail(q)">Send quotation email</button>
+</div></div>
 <p v-if="syncError" class="text-red-700">{{syncError}}</p>
 </div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
