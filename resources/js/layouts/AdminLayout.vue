@@ -9,6 +9,7 @@ import {
     Cpu,
     GitCompareArrows,
     Inbox,
+    FileText,
     LayoutDashboard,
     PackagePlus,
     RefreshCw,
@@ -108,6 +109,7 @@ const nav = [
     { label: 'Surplus Lots', href: '/admin/surplus', icon: Boxes },
     { label: 'Drop-In Cross-Refs', href: '/admin/replacements', icon: GitCompareArrows },
     { label: 'RFQ Queue', href: '/admin/rfqs', icon: Inbox },
+    { label: 'Sales Quotations', href: '/admin/quotations', icon: FileText },
     { label: 'Users', href: '/admin/users', icon: Users },
     { label: 'Stock Submissions', href: '/admin/submissions', icon: Upload },
 ];
@@ -218,5 +220,18 @@ const isActive = (href: string) =>
     color-scheme: light;
     accent-color: #2563eb;
     appearance: auto;
+}
+.chipaxia-admin select {
+    color-scheme: light;
+    background-color: #ffffff;
+    color: #0f172a;
+}
+.chipaxia-admin select option,
+.chipaxia-admin select optgroup {
+    background-color: #ffffff;
+    color: #0f172a;
+}
+.chipaxia-admin select option:disabled {
+    color: #64748b;
 }
 </style>
