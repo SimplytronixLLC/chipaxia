@@ -157,4 +157,57 @@ trait CustomerQuotationEndpoints
             throw new RestException(409, 'Quotation validation not confirmed; reconcile before retry');
         }
     }
+
+    /**
+     * Generate and return the official validated quotation PDF.
+     * @param string $uuid
+     * @param array $request_data
+     * @return array
+     * @url POST /customerquotations/{uuid}/pdf
+     */
+    public function generateCustomerQuotationPdf($uuid, $request_data = null)
+    {
+        global $conf, $langs;
+        $user = $this->quotationUser(true);
+        if (!$user->hasRight('chipaxia','customerquotation','approve')) {
+            throw new RestException(403,'PDF generation denied');
+        }
+        require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
+        try {
+            $saved = $this->quotationRead($uuid);
+            if (!$saved || $saved['proposal_status'] !== 1 || !is_array($request_data)) {
+                throw new RuntimeException('Validated quotation required');
+            }
+            $draft = $saved;
+            $draft['proposal_status'] = 0;
+            CustomerQuotationVerifier::verify($request_data,$draft,$saved['proposal_id']);
+            $proposal = new Propal($this->db);
+            if ($proposal->fetch($saved['proposal_id']) <= 0 || $proposal->fetch_thirdparty() <= 0) {
+                throw new RuntimeException('Quotation unavailable');
+            }
+            // Use only the standard customer-facing proposal template, never a cost report.
+            $model = 'cyan';
+            if ($proposal->generateDocument($model,$langs,0,0,0) <= 0) {
+                throw new RuntimeException('PDF generation failed');
+            }
+            $root = realpath($conf->propal->multidir_output[$proposal->entity] ?? $conf->propal->dir_output);
+            $ref = dol_sanitizeFileName($proposal->ref);
+            $file = $root ? realpath($root.'/'.$ref.'/'.$ref.'.pdf') : false;
+            if (!$file || !str_starts_with($file,$root.DIRECTORY_SEPARATOR) || !is_file($file)
+                || filesize($file) > 10485760 || filesize($file) < 5) {
+                throw new RuntimeException('PDF unavailable');
+            }
+            $bytes = file_get_contents($file);
+            if ($bytes === false || !str_starts_with($bytes,'%PDF-')) {
+                throw new RuntimeException('Invalid PDF');
+            }
+            $after = $this->quotationRead($uuid);
+            if (!$after || $after !== $saved) throw new RuntimeException('Quotation changed during PDF generation');
+            return ['quote_uuid'=>$uuid,'proposal_id'=>$saved['proposal_id'],'proposal_reference'=>$saved['proposal_reference'],
+                'pdf_base64'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes)];
+        } catch (Throwable $e) {
+            dol_syslog('Chipaxia PDF generation failed: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine(), LOG_ERR);
+            throw new RestException(409,'Quotation PDF could not be verified');
+        }
+    }
 }
