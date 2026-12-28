@@ -4,6 +4,7 @@ final class CustomerQuotationPdf
 {
     public static function render(array $saved, $proposal): string
     {
+        global $mysoc, $conf;
         require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
         $pdf = pdf_getInstance(array(297,210));
         $pdf->setPrintHeader(false);
@@ -14,8 +15,18 @@ final class CustomerQuotationPdf
         $pdf->AddPage('L','A4');
         $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $money = static fn($v,$places=2): string => number_format((float)$v,$places,'.',',');
+        // Only use a locally configured company logo inside the company logo directory.
+        $root = realpath(($conf->mycompany->dir_output ?? '').'/logos');
+        $logo = $root && !empty($mysoc->logo) ? realpath($root.'/'.basename($mysoc->logo)) : false;
+        if ($logo && str_starts_with($logo,$root.DIRECTORY_SEPARATOR) && is_file($logo)
+            && in_array(strtolower(pathinfo($logo,PATHINFO_EXTENSION)),['png','jpg','jpeg'],true)
+            && filesize($logo)<=2097152) {
+            $pdf->Image($logo,12,12,35,0,'','','',false,150,'',false,false,0,false,false,false);
+            $pdf->SetY(max(34,$pdf->GetY()));
+        }
+        $company = array_filter([$mysoc->name ?? '',$mysoc->address ?? '',trim(($mysoc->zip ?? '').' '.($mysoc->town ?? '')),$mysoc->country ?? '',$mysoc->phone ?? '',$mysoc->email ?? '']);
         $pdf->SetTitle('Quotation '.$saved['proposal_reference']);
-        $html = '<h1 style="color:#075985">CHIPAXIA &nbsp; | &nbsp; QUOTATION</h1>'
+        $html = '<h1 style="color:#075985">CHIPAXIA &nbsp; | &nbsp; QUOTATION</h1><p>'.$e(implode(' | ',$company)).'<br>www.chipaxia.com</p>'
             .'<table cellpadding="4"><tr><td width="55%"><b>Prepared for</b><br>'.$e($proposal->thirdparty->name)
             .'</td><td width="45%"><b>'.$e($saved['proposal_reference']).'</b><br>RFQ: '.$e($saved['rfq_reference'])
             .'<br>Valid until: '.$e($saved['valid_until']).'<br>Currency: USD</td></tr></table><br>';
@@ -26,7 +37,7 @@ final class CustomerQuotationPdf
         foreach ($saved['lines'] as $i=>$line) {
             $html .= '<tr nobr="true" style="background-color:'.($i%2?'#ffffff':'#eef5f9').'">';
             $values = [$line['part_number'],$line['manufacturer'],$line['quantity'],$line['date_code'],$line['lead_time'],$line['part_condition'],$money($line['unit_price'],4),$money($line['tax_rate']),$money($line['net'])];
-            foreach ($values as $value) $html .= '<td>'.$e($value).'</td>';
+            foreach ($values as $j=>$value) $html .= '<td width="'.array_values($headers)[$j].'%">'.$e($value).'</td>';
             $html .= '</tr>';
         }
         $html .= '</table><br><table cellpadding="4" nobr="true"><tr><td width="60%"><b>Commercial terms</b><br>'
