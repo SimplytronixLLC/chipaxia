@@ -22,6 +22,15 @@ const props = defineProps<{
     };
 }>();
 
+const syncSearch = ref('');
+const syncStatus = ref('all');
+const filteredRuns = computed(() => {
+    const query = syncSearch.value.trim().toLowerCase();
+    return props.sync_runs.filter(run =>
+        (syncStatus.value === 'all' || run.status === syncStatus.value)
+        && [run.reference, run.company, run.reason_code ?? '', String(run.erp_thirdparty_id ?? ''), String(run.erp_contact_id ?? '')].some(value => value.toLowerCase().includes(query))
+    );
+});
 const outcome = ref('all');
 const search = ref('');
 const filtered = computed(() => props.activity.filter(row =>
@@ -81,14 +90,22 @@ function refresh() {
                 <div class="rounded-lg border p-3">Synced mappings: {{ mapping_count }}</div>
                 <div v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" class="rounded-lg border p-3 capitalize">{{ status }} runs: {{ sync_counts[status] ?? 0 }}</div>
             </div>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <input v-model="syncSearch" aria-label="Search RFQ synchronization" placeholder="Search RFQ, company, reason or ERP ID" class="rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-80" />
+                <select v-model="syncStatus" aria-label="Filter synchronization status" class="rounded-md border border-slate-300 px-3 py-2 text-sm">
+                    <option value="all">All statuses</option>
+                    <option v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" :value="status">{{ status }}</option>
+                </select>
+                <span class="text-xs text-slate-500">{{ filteredRuns.length }} of {{ sync_runs.length }} recent runs</span>
+            </div>
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th></tr></thead>
                     <tbody>
-                        <tr v-for="run in sync_runs" :key="run.id" class="border-b border-slate-100">
-                            <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2 capitalize">{{ run.status }}</td><td class="p-2">{{ run.reason_code ?? '—' }}</td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td>
+                        <tr v-for="run in filteredRuns" :key="run.id" class="border-b border-slate-100">
+                            <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2"><span class="rounded-md px-2 py-1 text-xs font-medium capitalize" :class="run.status === 'synced' ? 'bg-emerald-50 text-emerald-800' : run.status === 'review' ? 'bg-amber-50 text-amber-800' : run.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700'">{{ run.status }}</span></td><td class="p-2">{{ run.reason_code ?? '—' }}</td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td>
                         </tr>
-                        <tr v-if="!sync_runs.length"><td colspan="7" class="p-4 text-slate-500">No synchronization runs.</td></tr>
+                        <tr v-if="!filteredRuns.length"><td colspan="7" class="p-4 text-slate-500">No matching synchronization runs.</td></tr>
                     </tbody>
                 </table>
             </div>
