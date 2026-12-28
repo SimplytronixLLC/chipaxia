@@ -20,7 +20,7 @@ class ErpController extends Controller
     public function index(ErpHealthCheck $health): Response
     {
         return Inertia::render('Admin/Erp/Index', [
-            'health' => $health->check(),
+            'health' => fn () => $health->check(),
             'erp_url' => $this->erpUrl(),
             'writes_enabled' => (bool) config('erp.writes_enabled'),
             'sync_counts' => fn () => DB::table('erp_rfq_sync_runs')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
@@ -54,6 +54,22 @@ class ErpController extends Controller
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
     }
+    public function notifications(): \Illuminate\Http\JsonResponse
+    {
+        $latest = DB::table('erp_rfq_sync_runs as runs')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as newer')->whereColumn('newer.sourcing_request_id', 'runs.sourcing_request_id')->whereColumn('newer.id', '>', 'runs.id'));
+        $unmapped = (clone $latest)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'runs.sourcing_request_id'));
+        return response()->json([
+            'approvals' => (clone $unmapped)->where('runs.status', 'review')->where('runs.reason_code', 'new_contact_requires_company_approval')->count(),
+            'reviews' => (clone $latest)->where('runs.status', 'review')->where(fn ($q) => $q->whereNull('runs.reason_code')->orWhere('runs.reason_code', '!=', 'new_contact_requires_company_approval'))->count(),
+            'failed' => (clone $latest)->where('runs.status', 'failed')->count(),
+            'delayed' => (clone $latest)->whereIn('runs.status', ['queued', 'processing'])->where('runs.updated_at', '<', now()->subMinutes(15))->count(),
+            'uncertain' => DB::table('erp_rfq_links')->whereIn('status', ['creating_company', 'creating_contact', 'write_uncertain'])->count(),
+            'skipped' => (clone $unmapped)->where('runs.status', 'skipped')->count(),
+            'legacy' => DB::table('sourcing_requests as rfq')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id', 'rfq.id'))->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'rfq.id'))->count(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function retrySkipped(Request $request, int $run): RedirectResponse
     {
         $request->validate(['confirmed' => ['accepted']]);
