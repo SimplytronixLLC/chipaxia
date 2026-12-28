@@ -5,12 +5,18 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
-type Line = {part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
+type Offer = {supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
+type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
 const props=defineProps<{rfqs:Rfq[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string}[]}>();
-const blank=():Line=>({part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
+const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
 const date=new Date(); date.setDate(date.getDate()+7);
 const form=useForm({rfq_id:0,currency:'USD',valid_until:date.toISOString().slice(0,10),payment_terms:'',delivery_terms:'',lines:[blank()]});
 const selected=computed(()=>props.rfqs.find(r=>r.id===Number(form.rfq_id)));
+function changeRfq(id:number){if(form.rfq_id===id)return;if(form.lines.some(l=>l.part_number||l.offers.length)&&!window.confirm('Changing RFQ resets quotation lines. Continue?'))return;form.rfq_id=id;form.lines=[blank()];populate();}
+function changeCurrency(currency:string){if(form.currency===currency)return;if(form.lines.some(l=>l.cost||l.price||l.offers.length)&&!window.confirm('Changing currency clears prices and supplier offers. Continue?'))return;form.currency=currency;for(const l of form.lines){l.cost='';l.price='';l.offers=[];l.selected_offer=null;l.supplier_reference='';}}
+function addOffer(l:Line){l.offers.push({supplier_reference:'',manufacturer:l.manufacturer,quantity:l.quantity,date_code:'',lead_time:'',part_condition:'Original New',cost:''});}
+function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||o.quantity<l.quantity||scaled(o.cost)===null)return;l.selected_offer=i;Object.assign(l,{supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost,price:''});calculatePrice(l);}
+function invalidateOffer(l:Line){l.selected_offer=null;l.cost='';l.price='';l.supplier_reference='';}
 function populate(){const r=selected.value;if(r&&form.lines.length===1&&!form.lines[0].part_number){Object.assign(form.lines[0],{part_number:r.part_number,manufacturer:r.manufacturer??'',quantity:r.quantity});}}
 function submit(){form.post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
 function scaled(value:string):number|null {
@@ -48,8 +54,8 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p class="text-sm text-slate-600">Local drafts only. No ERP writes or email dispatch.</p>
 <form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
 <div class="grid gap-3 md:grid-cols-3">
-<label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="form.rfq_id=Number($event);populate()"/></label>
-<label class="text-sm">Currency<AdminChoice label="Currency" :model-value="form.currency" :options="['USD','INR'].map(v=>({value:v,label:v}))" @update:model-value="form.currency=String($event)"/></label>
+<label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="changeRfq(Number($event))"/></label>
+<label class="text-sm">Currency<AdminChoice label="Currency" :model-value="form.currency" :options="['USD','INR'].map(v=>({value:v,label:v}))" @update:model-value="changeCurrency(String($event))"/></label>
 <label class="text-sm">Valid until<input v-model="form.valid_until" type="date" required class="block w-full rounded border p-2"/></label>
 </div>
 <p v-if="selected" class="text-sm">{{selected.company}} · {{selected.contact_name}} · {{selected.contact_email}} · {{selected.country_code}}</p>
@@ -58,9 +64,21 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div v-for="(line,i) in form.lines" :key="i" class="space-y-2 rounded border p-3">
 <div class="flex justify-between"><strong>Line {{i+1}}</strong><button type="button" :disabled="form.lines.length===1" class="text-red-700 disabled:opacity-40" @click="form.lines.splice(i,1)">Remove</button></div>
 <div class="grid gap-3 md:grid-cols-3">
-<label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<input v-model="line[field.key]" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
+<label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<input v-model="line[field.key]" :readonly="line.offers.length>0 && field.key!=='price' && field.key!=='part_number'" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Quantity<input v-model.number="line.quantity" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
-<label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.part_condition=String($event)"/></label>
+<label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.offers.length===0 && (line.part_condition=String($event))"/></label>
+</div>
+<div class="space-y-2 rounded border bg-slate-50 p-3">
+<div class="flex justify-between"><strong>Supplier offers (internal)</strong><button type="button" :disabled="line.offers.length>=30" class="rounded border px-2 py-1" @click="addOffer(line);invalidateOffer(line)">Add supplier offer</button></div>
+<div v-for="(offer,j) in line.offers" :key="j" class="space-y-2 rounded border bg-white p-2" @input="invalidateOffer(line)">
+<div class="grid gap-2 md:grid-cols-3">
+<label v-for="field in ['supplier_reference','manufacturer','date_code','lead_time','cost'] as const" :key="field" class="text-sm">{{field.replaceAll('_',' ')}}<input v-model="offer[field]" required class="block w-full rounded border p-2"/></label>
+<label class="text-sm">Available quantity<input v-model.number="offer.quantity" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
+<label class="text-sm">Condition<AdminChoice label="Supplier condition" :model-value="offer.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="offer.part_condition=String($event);invalidateOffer(line)"/></label>
+</div>
+<div class="flex gap-2"><button type="button" :disabled="offer.quantity<line.quantity || scaled(offer.cost)===null" class="rounded border px-2 py-1 disabled:opacity-40" @click="chooseOffer(line,j)">{{line.selected_offer===j?'Finalized supplier':'Finalize supplier'}}</button><button type="button" class="text-red-700" @click="line.offers.splice(j,1);invalidateOffer(line)">Remove offer</button></div>
+</div>
+<p v-if="line.offers.length && (line.selected_offer===null || line.offers[line.selected_offer]?.quantity<line.quantity)" class="text-sm text-red-700">Finalize an offer with sufficient quantity before saving.</p>
 </div>
 <button type="button" class="rounded border px-3 py-1 text-sm" @click="calculatePrice(line)">Calculate selling price</button>
 <p v-if="amounts(line)" class="text-sm">Line subtotal: {{form.currency}} {{money(amounts(line)!.revenue)}} · Profit: {{money(amounts(line)!.revenue-amounts(line)!.cost)}}</p>
@@ -72,7 +90,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p v-else class="text-sm text-slate-600">Enter valid quantities and prices to calculate totals.</p>
 <p class="text-xs text-slate-600">Totals exclude tax and freight.</p>
 <div v-if="form.hasErrors" class="text-sm text-red-700"><p v-for="(error,key) in form.errors" :key="key">{{key}}: {{error}}</p></div>
-<button :disabled="form.processing" class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">Save draft</button>
+<button :disabled="form.processing || form.lines.some(l=>l.offers.length>0 && (l.selected_offer===null || l.offers[l.selected_offer]?.quantity<l.quantity))" class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">Save draft</button>
 </form>
 <div class="rounded border bg-white p-4"><h2 class="font-semibold">Recent quotations</h2><div v-for="q in quotations" :key="q.id" class="border-b py-2 text-sm">Draft #{{q.id}} · {{q.customer_company}} · {{q.currency}} · {{q.status}} · Valid until {{q.valid_until}}</div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
