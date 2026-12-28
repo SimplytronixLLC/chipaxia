@@ -62,6 +62,39 @@ class DolibarrClient
         ]);
     }
 
+    public function countries(): array
+    {
+        return $this->get('setup/dictionary/countries', ['limit' => 1000]);
+    }
+
+    public function countryId(string $code): int
+    {
+        $code = strtoupper(trim($code));
+        if (!preg_match('/^[A-Z]{2}$/', $code)) {
+            throw new RuntimeException('Invalid country code.');
+        }
+
+        $matches = [];
+        foreach ($this->countries() as $row) {
+            if (!is_array($row)) {
+                throw new RuntimeException('Invalid ERP country dictionary.');
+            }
+            if (strtoupper((string) ($row['code'] ?? '')) === $code) {
+                $id = $row['id'] ?? $row['rowid'] ?? null;
+                if (!filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+                    throw new RuntimeException('Invalid ERP country identifier.');
+                }
+                $matches[] = (int) $id;
+            }
+        }
+
+        if (count($matches) !== 1) {
+            throw new RuntimeException('ERP country mapping missing or ambiguous.');
+        }
+
+        return $matches[0];
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
