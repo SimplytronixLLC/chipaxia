@@ -48,6 +48,20 @@ class DolibarrClient
         return $id;
     }
 
+    public function createContact(int $thirdPartyId, string $name, string $email, ?string $phone = null): int
+    {
+        if ($thirdPartyId < 1 || trim($name) === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Invalid contact identity.');
+        }
+
+        return $this->request('POST', 'contacts', [
+            'socid' => $thirdPartyId,
+            'lastname' => trim($name),
+            'email' => trim($email),
+            'phone_pro' => trim((string) $phone),
+        ]);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
