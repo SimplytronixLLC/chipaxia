@@ -5,7 +5,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 import SupplierAutocomplete from '@/components/SupplierAutocomplete.vue';
 
-type TaxLine = {id:number;part_number:string;quantity:number;unit_price_scaled:number;tax_rate_basis_points:number|null};
+type TaxLine = {id:number;part_number:string;manufacturer:string;date_code:string;lead_time:string;part_condition:string;quantity:number;unit_price_scaled:number;tax_rate_basis_points:number|null};
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
@@ -20,7 +20,7 @@ const approvalChecks=ref<Record<number,boolean>>({});
 const emailDrafts=ref<Record<number,{subject:string;body:string;confirmed:boolean;pdf_sha256:string|null}>>({});
 function previewEmail(q:typeof props.quotations[number]){
     emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
-        body:'Dear '+q.customer_name+',\n\nThank you for your enquiry. Please find attached our quotation '+q.erp_reference+' for your electronic component requirements.\n\n'+q.lines.map(l=>l.part_number+' — '+l.quantity+' PCS').join('\n')+'\n\nThe attached quotation includes pricing, delivery schedules, payment terms and validity. Availability is subject to final confirmation at order.\n\nBest regards,\nChipaxia Sales Team\nhttps://chipaxia.com',confirmed:false,pdf_sha256:q.pdf_sha256};
+        body:'Dear '+q.customer_name+',\n\nThank you for your enquiry. Please find attached our quotation '+q.erp_reference+' for your electronic component requirements.\n\n'+q.lines.map(l=>['Part Number: '+l.part_number,'Manufacturer: '+l.manufacturer,'Quantity: '+l.quantity+' PCS','Date Code: '+l.date_code,'Lead Time: '+l.lead_time,'Condition: '+l.part_condition].join('\n')).join('\n\n')+'\n\nThe attached quotation includes pricing, delivery schedules, payment terms and validity. Availability is subject to final confirmation at order.\n\nBest regards,\nChipaxia Sales Team\nhttps://chipaxia.com',confirmed:false,pdf_sha256:q.pdf_sha256};
 }
 function sendQuotationEmail(q:typeof props.quotations[number]){
     const d=emailDrafts.value[q.id];
