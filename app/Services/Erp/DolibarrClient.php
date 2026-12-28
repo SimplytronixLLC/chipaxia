@@ -95,12 +95,26 @@ class DolibarrClient
         return $matches[0];
     }
 
+    public function supplierOffer(string $uuid): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)) {
+            throw new RuntimeException('Invalid supplier offer UUID.');
+        }
+
+        return $this->request('GET', 'chipaxiaapi/supplieroffers/'.$uuid);
+    }
+
+    public function createSupplierOffer(array $payload): array
+    {
+        return $this->request('POST', 'chipaxiaapi/supplieroffers', $payload);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
     }
 
-    private function request(string $method, string $endpoint, array $query = []): array|int
+    private function request(string $method, string $endpoint, array $query = []): array|int|null
     {
         if ($method !== 'GET' && !config('erp.writes_enabled', false)) {
             throw new RuntimeException('ERP writes are disabled.');
@@ -141,10 +155,28 @@ class DolibarrClient
                     return [];
                 }
 
+                if ($method === 'GET' && str_starts_with($endpoint, 'chipaxiaapi/supplieroffers/')
+                    && $response->status() === 404
+                    && $message === 'Not Found: Supplier offer not found') {
+                    $outcome = 'empty';
+                    return null;
+                }
+
                 throw new RuntimeException('ERP request failed (HTTP '.$response->status().').');
             }
 
             $data = $response->json();
+            if ($method === 'POST' && $endpoint === 'chipaxiaapi/supplieroffers') {
+                if (!is_array($data) || array_is_list($data)
+                    || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
+                    || !is_int($data['line_id'] ?? null) || $data['line_id'] < 1
+                    || ($data['offer_uuid'] ?? null) !== ($query['offer_uuid'] ?? null)) {
+                    throw new RuntimeException('ERP offer write response uncertain; reconcile before retrying.');
+                }
+                $outcome = 'success';
+                return $data;
+            }
+
             if ($method === 'POST') {
                 if ((!is_int($data) && !(is_string($data) && ctype_digit($data))) || (int) $data < 1) {
                     throw new RuntimeException('ERP write response uncertain; reconcile before retrying.');
