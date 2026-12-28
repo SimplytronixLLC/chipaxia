@@ -3,11 +3,12 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
+import SupplierAutocomplete from '@/components/SupplierAutocomplete.vue';
 
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
-const props=defineProps<{rfqs:Rfq[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string}[]}>();
+const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;currency:string;status:string;valid_until:string}[]}>();
 const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
 const date=new Date(); date.setDate(date.getDate()+7);
 const form=useForm({rfq_id:0,currency:'USD',valid_until:date.toISOString().slice(0,10),payment_terms:'',delivery_terms:'',lines:[blank()]});
@@ -38,6 +39,7 @@ async function loadOffers(l:Line){
 function offerContext(l:Line){return JSON.stringify([form.rfq_id,l.part_number,l.quantity]);}
 async function saveOffer(l:Line,o:Offer){
     if(o.saving||o.saved_id)return;
+    if(!props.suppliers.some(s=>s.supplier_reference===o.supplier_reference)){o.save_error='Select a mapped supplier by name.';return;}
     o.external_key??=crypto.randomUUID();
     o.saving=true;o.save_error='';
     const context=offerContext(l);
@@ -106,7 +108,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div v-for="(line,i) in form.lines" :key="i" class="space-y-2 rounded border p-3">
 <div class="flex justify-between"><strong>Line {{i+1}}</strong><button type="button" :disabled="form.lines.length===1" class="text-red-700 disabled:opacity-40" @click="form.lines.splice(i,1)">Remove</button></div>
 <div class="grid gap-3 md:grid-cols-3">
-<label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<input v-model="line[field.key]" :readonly="line.offers.length>0 && field.key!=='price' && field.key!=='part_number'" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
+<label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<SupplierAutocomplete v-if="field.key==='supplier_reference'" :model-value="line.supplier_reference" :suppliers="suppliers" :readonly="line.offers.length>0" @update:model-value="line.supplier_reference=$event"/><input v-else v-model="line[field.key]" :readonly="line.offers.length>0 && field.key!=='price' && field.key!=='part_number'" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Quantity<input v-model.number="line.quantity" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.offers.length===0 && (line.part_condition=String($event))"/></label>
 </div>
@@ -114,7 +116,8 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div class="flex justify-between"><strong>Supplier offers (internal)</strong><button type="button" :disabled="!form.rfq_id" class="rounded border px-2 py-1" @click="loadOffers(line)">Load saved offers</button><button type="button" :disabled="line.offers.length>=30" class="rounded border px-2 py-1" @click="addOffer(line);invalidateOffer(line)">Add supplier offer</button></div>
 <div v-for="(offer,j) in line.offers" :key="j" class="space-y-2 rounded border bg-white p-2" @input="invalidateOffer(line)">
 <div class="grid gap-2 md:grid-cols-3">
-<label v-for="field in ['supplier_reference','manufacturer','date_code','lead_time','cost'] as const" :key="field" class="text-sm">{{field.replaceAll('_',' ')}}<input v-model="offer[field]" :readonly="!!offer.external_key" required class="block w-full rounded border p-2"/></label>
+<label class="text-sm">Supplier<SupplierAutocomplete :model-value="offer.supplier_reference" :suppliers="suppliers" :readonly="!!offer.external_key" @update:model-value="offer.supplier_reference=$event;invalidateOffer(line)"/></label>
+<label v-for="field in ['manufacturer','date_code','lead_time','cost'] as const" :key="field" class="text-sm">{{field.replaceAll('_',' ')}}<input v-model="offer[field]" :readonly="!!offer.external_key" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Available quantity<input v-model.number="offer.quantity" :readonly="!!offer.external_key" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Condition<AdminChoice label="Supplier condition" :model-value="offer.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="!offer.external_key && (offer.part_condition=String($event));invalidateOffer(line)"/></label>
 </div>
