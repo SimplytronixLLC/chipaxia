@@ -16,7 +16,10 @@ class SalesQuotationController extends Controller
         return Inertia::render('Admin/Quotations/Index', [
             'rfqs'=>SourcingRequest::whereIn('status',['open','sourcing','quoted'])->latest('id')->limit(100)->get(['id','reference','company','contact_name','contact_email','country_code','part_number','manufacturer','quantity']),
             'suppliers'=>DB::table('erp_supplier_mappings')->orderBy('supplier_name')->get(['supplier_reference','supplier_name','erp_supplier_code','active']),
-            'quotations'=>DB::table('sales_quotations')->latest('id')->limit(100)->get(),
+            'quotations'=>DB::table('sales_quotations')->latest('id')->limit(100)->get()->map(function ($quote) {
+                $quote->lines = DB::table('sales_quotation_lines')->where('sales_quotation_id', $quote->id)->orderBy('position')->get(['id','part_number','quantity','unit_price_scaled','tax_rate_basis_points']);
+                return $quote;
+            }),
         ]);
     }
 
