@@ -12,7 +12,7 @@ const props = defineProps<{
     reconciliation: {
         uncertain_links: { id: number; reference: string; company: string; status: string; erp_thirdparty_id: number | null; erp_contact_id: number | null; last_error_code: string | null; updated_at: string }[];
         attention_runs: { id: number; reference: string; company: string; status: string; reason_code: string | null; updated_at: string }[];
-        missing_history: { id: number; reference: string; company: string; created_at: string }[];
+        missing_history: { id: number; reference: string; company: string; created_at: string; contact_name: string; contact_email: string; country_code: string | null; status: string; part_number: string; quantity: number }[];
     };
     sync_runs: { id: number; sourcing_request_id: number; status: string; reason_code: string | null; candidate_company_id: number | null; contact_name: string; contact_email: string; country_code: string | null; approved_by: number | null; approved_at: string | null; retry_of_id: number | null; requested_by: number | null; mapping_id: number | null; created_at: string; finished_at: string | null; reference: string; company: string; erp_thirdparty_id: number | null; erp_contact_id: number | null }[];
     health: {
@@ -46,6 +46,18 @@ function approveContact(run: typeof props.sync_runs[number]) {
         onError: errors => { approvalError.value = Object.values(errors).join(' '); },
         onFinish: () => { approvalBusy.value = false; },
     });
+}
+const recoveryBusy = ref(false);
+const recoveryError = ref('');
+function eligibleMissing(rfq: typeof props.reconciliation.missing_history[number]) {
+    return ['open','sourcing','quoted'].includes(rfq.status) && /^[A-Z]{2}$/.test(rfq.country_code ?? '') && !!rfq.contact_name && !!rfq.contact_email && !!rfq.company;
+}
+function queueMissing(rfq: typeof props.reconciliation.missing_history[number]) {
+    if (recoveryBusy.value || !props.writes_enabled || !eligibleMissing(rfq)) return;
+    if (!window.confirm('Confirm you independently verified the customer identity and country for '+rfq.reference+'. Queue synchronization? This may create ERP records.')) return;
+    recoveryBusy.value = true;
+    recoveryError.value = '';
+    router.post('/admin/erp/rfqs/'+rfq.id+'/queue-missing',{confirmed:true},{preserveScroll:true,onError:errors=>{recoveryError.value=Object.values(errors).join(' ');},onFinish:()=>{recoveryBusy.value=false;}});
 }
 const retryBusy = ref(false);
 const retryError = ref('');
@@ -93,7 +105,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -188,7 +200,7 @@ function refresh() {
         </section>
         <section v-show="activeTab === 'reconciliation'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 class="text-lg font-semibold">ERP reconciliation</h2>
-            <p class="mt-1 text-sm text-slate-600">Read-only diagnostics. Each category shows up to 100 records. Do not retry uncertain writes before checking Dolibarr.</p>
+            <p class="mt-1 text-sm text-slate-600">Recovery diagnostics. Each category shows up to 100 records. Do not retry uncertain writes before checking Dolibarr.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 <div class="rounded-lg border p-3">Unresolved mappings: {{ reconciliation.uncertain_links.length }}</div>
                 <div class="rounded-lg border p-3">Runs needing attention: {{ reconciliation.attention_runs.length }}</div>
@@ -209,12 +221,22 @@ function refresh() {
                 <p>Run #{{ run.id }} · {{ run.status }} · {{ run.reason_code ?? 'Check queue worker' }} · Updated {{ run.updated_at }}</p>
             </div>
             <h3 class="mt-5 font-semibold">RFQs without history or mapping</h3>
+            <p v-if="recoveryError" role="alert" class="text-sm text-red-800">{{ recoveryError }}</p>
+            <p v-if="!writes_enabled" class="text-xs text-slate-600">ERP writes disabled. Inspection is available; queueing is disabled.</p>
             <p class="text-xs text-slate-500">Includes legacy RFQs submitted before ERP integration. These are not necessarily failures.</p>
             <p v-if="!reconciliation.missing_history.length" class="text-sm text-slate-500">No RFQs missing both history and mapping.</p>
             <div class="max-h-72 overflow-auto">
             <div v-for="rfq in reconciliation.missing_history" :key="rfq.id" class="mt-2 rounded-md border p-3 text-sm">
                 <strong>{{ rfq.reference }} · {{ rfq.company }}</strong>
                 <p>RFQ #{{ rfq.id }} · Received {{ rfq.created_at }}</p>
+                <details class="mt-2">
+                    <summary class="cursor-pointer font-medium text-slate-700">Inspect RFQ</summary>
+                    <p class="mt-2">{{ rfq.contact_name }} · {{ rfq.contact_email }}</p>
+                    <p>Country: {{ rfq.country_code ?? 'Missing' }} · Status: {{ rfq.status }}</p>
+                    <p>{{ rfq.part_number }} · Qty {{ rfq.quantity }}</p>
+                    <p v-if="!eligibleMissing(rfq)" class="text-xs text-amber-800">Missing identity information or ineligible RFQ status. Review before queueing.</p>
+                    <button type="button" :disabled="!writes_enabled || recoveryBusy || !eligibleMissing(rfq)" @click="queueMissing(rfq)" class="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">Queue sync</button>
+                </details>
             </div>
             </div>
         </section>
