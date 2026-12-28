@@ -14,6 +14,20 @@ const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
 const taxBusy=ref<number|null>(null);
 const taxError=ref('');
+const syncBusy=ref<number|null>(null);
+const syncError=ref('');
+const syncChecks=ref<Record<number,boolean>>({});
+function syncQuotation(q:typeof props.quotations[number], reconcile=false){
+    if(syncBusy.value!==null||taxBusy.value!==null||(!reconcile&&!syncChecks.value[q.id]))return;
+    syncBusy.value=q.id;syncError.value='';
+    router.post('/admin/quotations/'+q.id+(reconcile?'/reconcile':'/sync'),{confirmed:true},{
+        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+        onSuccess:()=>{syncChecks.value[q.id]=false;},onFinish:()=>{syncBusy.value=null;}
+    });
+}
+function persistedTax(q:typeof props.quotations[number]){
+    return q.lines.every(l=>l.tax_rate_basis_points!==null && Number(taxRate(l))===l.tax_rate_basis_points/100);
+}
 function taxRate(l:TaxLine){return taxRates.value[l.id]??(l.tax_rate_basis_points===null?'':String(l.tax_rate_basis_points/100));}
 function taxTotals(lines:TaxLine[]){
     let net=0n,tax=0n;
@@ -209,7 +223,14 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <label class="block"><input v-model="taxChecks[q.id]" type="checkbox"/> I confirm the applicable tax rates.</label>
 <button type="button" :disabled="!taxChecks[q.id] || !taxTotals(q.lines) || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="confirmTax(q)">Confirm tax</button>
 <p v-if="taxError" class="text-red-700">{{taxError}}</p>
-</div></div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
+</div>
+<div v-if="q.status==='draft' && q.tax_confirmed_at && !q.external_key && q.erp_sync_status==='pending' && persistedTax(q)" class="space-y-2 py-2">
+<label class="block"><input v-model="syncChecks[q.id]" type="checkbox"/> Freeze confirmed pricing and tax for ERP draft creation.</label>
+<button type="button" :disabled="!syncChecks[q.id] || syncBusy!==null || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q)">Queue ERP draft</button>
+</div>
+<button v-if="q.status==='draft' && q.external_key && q.erp_sync_status!=='synced'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q,true)">Reconcile ERP (read only)</button>
+<p v-if="syncError" class="text-red-700">{{syncError}}</p>
+</div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
 </AdminLayout>
 </template>
