@@ -72,6 +72,7 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::post('erp/runs/{run}/approve-contact', [ErpController::class, 'approveContact'])->whereNumber('run')->middleware('throttle:5,1,erp-approval')->name('erp.approve-contact');
 
+        Route::post('erp/mappings/{mapping}/recover', [ErpController::class, 'recoverMapping'])->whereNumber('mapping')->middleware('throttle:5,1,erp-recover')->name('erp.recover-mapping');
         Route::post('erp/rfqs/{rfq}/link-existing', [ErpController::class, 'linkExisting'])->whereNumber('rfq')->middleware('throttle:5,1,erp-link')->name('erp.link-existing');
         Route::post('erp/rfqs/{rfq}/correct-identity', [ErpController::class, 'correctIdentity'])->whereNumber('rfq')->middleware('throttle:5,1,erp-identity')->name('erp.correct-identity');
         Route::get('erp/rfqs/{rfq}/compare', [ErpController::class, 'compareCustomer'])->whereNumber('rfq')->middleware('throttle:5,1,erp-compare')->name('erp.compare');
