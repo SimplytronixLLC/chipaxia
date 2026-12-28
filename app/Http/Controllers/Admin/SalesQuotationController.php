@@ -28,7 +28,8 @@ class SalesQuotationController extends Controller
             'payment_terms'=>'nullable|string|max:2000',
             'delivery_terms'=>'nullable|string|max:2000',
             'lines'=>'required|array|min:1|max:100',
-            'lines.*'=>'array:part_number,manufacturer,quantity,date_code,lead_time,part_condition,supplier_reference,cost,price,offers,selected_offer',
+            'lines.*'=>'array:part_number,manufacturer,quantity,date_code,lead_time,part_condition,supplier_reference,cost,price,offers,selected_offer,supplier_offer_record_id',
+            'lines.*.supplier_offer_record_id'=>'nullable|integer|exists:supplier_offer_records,id',
             'lines.*.offers'=>'nullable|array|max:30',
             'lines.*.offers.*'=>'array:supplier_reference,manufacturer,quantity,date_code,lead_time,part_condition,cost',
             'lines.*.offers.*.supplier_reference'=>'required|string|max:150',
@@ -91,7 +92,27 @@ class SalesQuotationController extends Controller
                 'customer_company'=>$rfq->company,'customer_name'=>$rfq->contact_name,'customer_email'=>$rfq->contact_email,'country_code'=>$rfq->country_code,
                 'payment_terms'=>$data['payment_terms']??null,'delivery_terms'=>$data['delivery_terms']??null,'created_at'=>now(),'updated_at'=>now(),
             ]);
-            foreach ($lines as $line) DB::table('sales_quotation_lines')->insert($line+['sales_quotation_id'=>$id]);
+            foreach ($lines as $i=>$line) {
+                $offerId=$line['supplier_offer_record_id']??null;
+                if ($offerId !== null) {
+                    $offer=DB::table('supplier_offer_records')->where('id',$offerId)->lockForUpdate()->first();
+                    if (!$offer || (int)$offer->sourcing_request_id !== (int)$rfq->id || $offer->currency !== 'USD'
+                        || $offer->part_number !== $line['part_number']
+                        || (int)$offer->requested_quantity !== (int)$line['quantity']
+                        || (int)$offer->available_quantity < (int)$line['quantity']) {
+                        throw ValidationException::withMessages(["lines.$i.supplier_offer_record_id"=>'Saved offer does not match this RFQ line.']);
+                    }
+                    foreach (['supplier_reference','manufacturer','date_code','lead_time','part_condition','unit_cost_scaled'] as $field) {
+                        if ((string)$line[$field] !== (string)$offer->$field) {
+                            throw ValidationException::withMessages(["lines.$i.supplier_offer_record_id"=>'Saved offer details changed or do not match. Reload and finalize again.']);
+                        }
+                        $line[$field]=$offer->$field;
+                    }
+                } elseif (!empty($offerSnapshots[$i]['offers'])) {
+                    throw ValidationException::withMessages(["lines.$i.supplier_offer_record_id"=>'Finalize a saved supplier offer.']);
+                }
+                DB::table('sales_quotation_lines')->insert($line+['sales_quotation_id'=>$id]);
+            }
             DB::table('sales_quotation_events')->insert(['sales_quotation_id'=>$id,'actor_id'=>$request->user()->id,'event'=>'draft_created','details'=>json_encode(['supplier_offers'=>$offerSnapshots,'currency'=>$data['currency']], JSON_THROW_ON_ERROR),'created_at'=>now()]);
         });
         return redirect()->route('admin.quotations.index');
