@@ -304,7 +304,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p>To: {{q.customer_email}}</p>
 <label class="block">Subject<input v-model="emailDrafts[q.id].subject" @input="emailDrafts[q.id].confirmed=false" class="block w-full rounded border p-2" maxlength="200"/></label>
 <div class="mx-auto max-w-[720px] overflow-hidden rounded border bg-white text-slate-800" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">
-<div class="bg-[#12304c] p-[18px] text-center text-white"><div class="text-[24px] font-bold">CHIPAXIA</div><div class="text-[11px]">Electronic Components &amp; Semiconductor Solutions</div></div>
+<div class="border-b border-slate-200 bg-white p-[18px] text-center text-[#12304c]"><img src="/images/chipaxia-logo.png" alt="CHIPAXIA" width="160" class="mx-auto mb-2 h-auto w-[160px]" /><div class="text-[11px]">Electronic Components &amp; Semiconductor Solutions</div></div>
 <div class="p-5">
 <div class="mb-4 text-[20px] font-bold text-[#12304c]">Sales Quotation</div>
 <div v-for="(block,bi) in emailPreviewBlocks(emailDrafts[q.id].body)" :key="bi">
