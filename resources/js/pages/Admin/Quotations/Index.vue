@@ -13,7 +13,6 @@ const date=new Date(); date.setDate(date.getDate()+7);
 const form=useForm({rfq_id:0,currency:'USD',valid_until:date.toISOString().slice(0,10),payment_terms:'',delivery_terms:'',lines:[blank()]});
 const selected=computed(()=>props.rfqs.find(r=>r.id===Number(form.rfq_id)));
 function changeRfq(id:number){if(form.rfq_id===id)return;if(form.lines.some(l=>l.part_number||l.offers.length)&&!window.confirm('Changing RFQ resets quotation lines. Continue?'))return;form.rfq_id=id;form.lines=[blank()];populate();}
-function changeCurrency(currency:string){if(form.currency===currency)return;if(form.lines.some(l=>l.cost||l.price||l.offers.length)&&!window.confirm('Changing currency clears prices and supplier offers. Continue?'))return;form.currency=currency;for(const l of form.lines){l.cost='';l.price='';l.offers=[];l.selected_offer=null;l.supplier_reference='';}}
 function addOffer(l:Line){l.offers.push({supplier_reference:'',manufacturer:l.manufacturer,quantity:l.quantity,date_code:'',lead_time:'',part_condition:'Original New',cost:''});}
 function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||o.quantity<l.quantity||scaled(o.cost)===null)return;l.selected_offer=i;Object.assign(l,{supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost,price:''});calculatePrice(l);}
 function invalidateOffer(l:Line){l.selected_offer=null;l.cost='';l.price='';l.supplier_reference='';}
@@ -55,11 +54,11 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
 <div class="grid gap-3 md:grid-cols-3">
 <label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="changeRfq(Number($event))"/></label>
-<label class="text-sm">Currency<AdminChoice label="Currency" :model-value="form.currency" :options="['USD','INR'].map(v=>({value:v,label:v}))" @update:model-value="changeCurrency(String($event))"/></label>
+<label class="text-sm">Currency<input value="USD" readonly class="block w-full rounded border bg-slate-50 p-2"/></label>
 <label class="text-sm">Valid until<input v-model="form.valid_until" type="date" required class="block w-full rounded border p-2"/></label>
 </div>
 <p v-if="selected" class="text-sm">{{selected.company}} · {{selected.contact_name}} · {{selected.contact_email}} · {{selected.country_code}}</p>
-<p class="text-xs text-slate-600">Enter costs and prices in the selected currency. Changing currency does not convert values.</p>
+<p class="text-xs text-slate-600">All supplier costs and customer prices are in USD.</p>
 <label class="block text-sm">Target gross margin (%)<input v-model="targetMargin" type="number" min="0" max="95" step="0.01" class="ml-2 w-24 rounded border p-2"/></label>
 <div v-for="(line,i) in form.lines" :key="i" class="space-y-2 rounded border p-3">
 <div class="flex justify-between"><strong>Line {{i+1}}</strong><button type="button" :disabled="form.lines.length===1" class="text-red-700 disabled:opacity-40" @click="form.lines.splice(i,1)">Remove</button></div>
