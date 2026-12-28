@@ -90,6 +90,7 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::post('supplier-offers', [\App\Http\Controllers\Admin\SupplierOfferController::class,'store'])->middleware('throttle:30,1,supplier-offer-write')->name('supplier-offers.store');
         Route::post('supplier-offers/{offer}/reconcile', [\App\Http\Controllers\Admin\SupplierOfferController::class,'reconcile'])->whereNumber('offer')->middleware('throttle:10,1,supplier-offer-reconcile')->name('supplier-offers.reconcile');
         Route::get('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'index'])->name('quotations.index');
+        Route::post('quotations/{quotation}/tax', [\App\Http\Controllers\Admin\QuotationTaxController::class,'update'])->whereNumber('quotation')->middleware('throttle:10,1,quotation-tax')->name('quotations.tax');
         Route::post('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'store'])->middleware('throttle:10,1,quotation-draft')->name('quotations.store');
 
         Route::resource('users', AdminUserController::class)->only(['index', 'update']);
