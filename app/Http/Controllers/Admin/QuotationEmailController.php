@@ -9,17 +9,36 @@ use Illuminate\Support\Facades\Storage;
 
 final class QuotationEmailController extends Controller
 {
-    public function send(Request $request,int $quotation)
+    public function send(Request $request,int $quotation, \App\Services\Erp\DolibarrClient $client)
     {
         $data=$request->validate([
             'confirmed'=>'required|accepted','recipient'=>'required|email:rfc|max:254',
             'subject'=>'required|string|max:200|not_regex:/[\\r\\n]/',
             'body'=>'required|string|max:12000','pdf_sha256'=>'required|regex:/^[a-f0-9]{64}$/D',
         ]);
-        abort_unless(config('erp.quotation_email_enabled',false),503);
-        [$id,$bytes,$name]=DB::transaction(function () use ($request,$quotation,$data) {
+        abort_unless(config('erp.enabled') && config('erp.quotation_email_enabled',false),503);
+        abort_unless(config('mail.mailers.'.config('mail.default').'.transport')==='smtp',503);
+        $snapshot=DB::table('sales_quotations')->where('id',$quotation)->first();
+        abort_unless($snapshot,404);
+        abort_unless($snapshot->status==='approved' && $snapshot->erp_validation_status==='validated'
+            && $snapshot->erp_sync_status==='synced' && $snapshot->erp_payload && $snapshot->external_key
+            && $snapshot->valid_until>=now()->format('Y-m-d'),409);
+        try {
+            $saved=$client->customerQuotation($snapshot->external_key);
+            if (!$saved || ($saved['proposal_status']??null)!==1
+                || ($saved['proposal_reference']??null)!==$snapshot->erp_reference) {
+                throw new \RuntimeException('ERP quotation changed.');
+            }
+            require_once base_path('integrations/dolibarr/CustomerQuotationVerifier.php');
+            $saved['proposal_status']=0;
+            \CustomerQuotationVerifier::verify(json_decode($snapshot->erp_payload,true,512,JSON_THROW_ON_ERROR),$saved,(int)$snapshot->erp_proposal_id);
+        } catch (\Throwable) {
+            return back()->withErrors(['email'=>'ERP quotation could not be verified. No email sent.']);
+        }
+        [$id,$bytes,$name]=DB::transaction(function () use ($request,$quotation,$data,$snapshot) {
             $q=DB::table('sales_quotations')->where('id',$quotation)->lockForUpdate()->first();
             abort_unless($q,404);
+            abort_unless($q->erp_payload===$snapshot->erp_payload && $q->external_key===$snapshot->external_key && $q->erp_reference===$snapshot->erp_reference && $q->erp_proposal_id===$snapshot->erp_proposal_id && $q->valid_until>=now()->format('Y-m-d'),409);
             abort_unless($q->status==='approved' && $q->erp_validation_status==='validated'
                 && $q->external_key && preg_match('/^[a-f0-9-]{36}$/D',$q->external_key)
                 && strcasecmp($q->customer_email,$data['recipient'])===0,409);
