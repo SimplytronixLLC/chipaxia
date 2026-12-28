@@ -10,7 +10,7 @@ const props = defineProps<{
     sync_counts: Record<string, number>;
     mapping_count: number;
     reconciliation: {
-        uncertain_links: { id: number; reference: string; company: string; status: string; erp_thirdparty_id: number | null; erp_contact_id: number | null; last_error_code: string | null; updated_at: string }[];
+        uncertain_links: { id: number; sourcing_request_id: number; reference: string; company: string; status: string; erp_thirdparty_id: number | null; erp_contact_id: number | null; last_error_code: string | null; updated_at: string }[];
         attention_runs: { id: number; reference: string; company: string; status: string; reason_code: string | null; updated_at: string }[];
         missing_history: { id: number; reference: string; company: string; created_at: string; contact_name: string; contact_email: string; country_code: string | null; status: string; part_number: string; quantity: number }[];
     };
@@ -80,6 +80,17 @@ function linkExisting(id:number) {
     linkBusy.value = true;
     linkError.value = '';
     router.post('/admin/erp/rfqs/'+id+'/link-existing',{confirmed:true,company_id:Number(company.erp_id),contact_id:Number(contact.erp_contact_id)},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;},onError:errors=>{linkError.value=Object.values(errors).join(' ');},onFinish:()=>{linkBusy.value=false;}});
+}
+const mappingBusy = ref(false);
+const mappingError = ref('');
+const mappingReason = ref('');
+function recoverMapping(link: typeof props.reconciliation.uncertain_links[number]) {
+    if (mappingBusy.value || props.writes_enabled || !canLinkExisting.value || compareId.value !== link.sourcing_request_id || !comparison.value || mappingReason.value.trim().length < 10) return;
+    const company = comparison.value.comparison.company.candidates[0], contact = comparison.value.comparison.contact_candidates[0];
+    if (!window.confirm('Confirm independently verified existing ERP company and contact, and that all ERP workers are stopped. Repair local mapping only?')) return;
+    mappingBusy.value = true;
+    mappingError.value = '';
+    router.post('/admin/erp/mappings/'+link.id+'/recover',{confirmed:true,company_id:Number(company.erp_id),contact_id:Number(contact.erp_contact_id),reason:mappingReason.value},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;mappingReason.value='';},onError:errors=>{mappingError.value=Object.values(errors).join(' ');},onFinish:()=>{mappingBusy.value=false;}});
 }
 const compareBusy = ref(false);
 const compareId = ref<number | null>(null);
@@ -158,7 +169,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || linkBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || linkBusy.value || mappingBusy.value || identityId.value !== null || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -265,6 +276,18 @@ function refresh() {
                 <strong>{{ link.reference }} · {{ link.company }}</strong>
                 <p>{{ link.status }} · {{ link.last_error_code ?? 'Write intent in progress' }}</p>
                 <p>Mapping #{{ link.id }} · ERP company {{ link.erp_thirdparty_id ?? 'unknown' }} / contact {{ link.erp_contact_id ?? 'unknown' }} · Updated {{ link.updated_at }}</p>
+                <button type="button" :disabled="compareBusy || mappingBusy" @click="mappingReason='';mappingError='';compareCustomer(link.sourcing_request_id)" class="mt-2 rounded border px-3 py-1">Inspect existing ERP records</button>
+                <p v-if="compareError && compareId === link.sourcing_request_id" role="alert">{{ compareError }}</p>
+                <div v-if="comparison && compareId === link.sourcing_request_id" class="mt-2 space-y-2 border-t pt-2">
+                    <p>RFQ: {{ comparison.rfq.company }} · {{ comparison.rfq.country_code }} · {{ comparison.rfq.contact_email }}</p>
+                    <p v-for="company in comparison.comparison.company.candidates" :key="company.erp_id">ERP company #{{ company.erp_id }} · {{ company.name }} · {{ company.country_code }} · {{ company.country_match ? 'Country matches' : 'Country mismatch' }}</p>
+                    <p v-for="contact in comparison.comparison.contact_candidates" :key="contact.erp_contact_id">ERP contact #{{ contact.erp_contact_id }} · Company #{{ contact.erp_thirdparty_id }} · {{ contact.name }} · {{ contact.email }}</p>
+                    <p v-if="!canLinkExisting">No unique verified company/contact pair. Recovery blocked.</p>
+                    <p v-if="writes_enabled">Disable ERP writes and stop workers before recovery.</p>
+                    <label v-if="canLinkExisting" class="block">Recovery reason<textarea v-model="mappingReason" maxlength="1000" class="block w-full rounded border p-2" /></label>
+                    <button v-if="canLinkExisting" type="button" :disabled="writes_enabled || mappingBusy || compareBusy || mappingReason.trim().length < 10" @click="recoverMapping(link)" class="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50">Recover verified mapping</button>
+                    <p v-if="mappingError" role="alert" class="text-red-800">{{ mappingError }}</p>
+                </div>
             </div>
             <h3 class="mt-5 font-semibold">Failed or potentially delayed runs</h3>
             <p class="text-xs text-slate-500">Latest run per RFQ; queued or processing for 15 minutes or longer is flagged for investigation, not automatically declared failed.</p>
