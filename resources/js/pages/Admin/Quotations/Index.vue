@@ -17,7 +17,7 @@ function addOffer(l:Line){l.offers.push({supplier_reference:'',manufacturer:l.ma
 function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||!o.saved_id||o.saved_context!==offerContext(l)||o.quantity<l.quantity||scaled(o.cost)===null)return;l.selected_offer=i;Object.assign(l,{supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost,price:''});calculatePrice(l);}
 function invalidateOffer(l:Line){l.selected_offer=null;l.cost='';l.price='';l.supplier_reference='';}
 function populate(){const r=selected.value;if(r&&form.lines.length===1&&!form.lines[0].part_number){Object.assign(form.lines[0],{part_number:r.part_number,manufacturer:r.manufacturer??'',quantity:r.quantity});}}
-function submit(){form.transform(data=>({...data,lines:data.lines.map(l=>({...l,offers:l.offers.map(o=>({supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:o.quantity,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost}))}))})).post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
+function submit(){form.transform(data=>({...data,lines:data.lines.map(l=>({...l,supplier_offer_record_id:l.selected_offer===null?null:l.offers[l.selected_offer]?.saved_id??null,offers:l.offers.map(o=>({supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:o.quantity,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost}))}))})).post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
 const historyError=ref('');
 async function loadOffers(l:Line){
     const context=offerContext(l);
