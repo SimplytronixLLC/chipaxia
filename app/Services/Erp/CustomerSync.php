@@ -103,14 +103,19 @@ class CustomerSync
                 $trusted = false;
                 foreach ($screen['local_links'] as $candidate) {
                     if ($candidate['status'] !== 'synced'
-                        || (int) $candidate['erp_thirdparty_id'] !== (int) $company['erp_id']
-                        || (int) $candidate['erp_contact_id'] !== (int) $contact['erp_contact_id']) {
+                        || (int) $candidate['erp_thirdparty_id'] !== (int) $company['erp_id']) {
                         return ['status' => 'review'];
                     }
                     $previous = SourcingRequest::find($candidate['sourcing_request_id']);
-                    if ($previous
-                        && mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($rfq->contact_email))
-                        && strtoupper((string) $previous->country_code) === strtoupper((string) $rfq->country_code)) {
+                    if (!$previous || strtoupper((string) $previous->country_code) !== strtoupper((string) $rfq->country_code)) {
+                        return ['status' => 'review'];
+                    }
+                    $sameEmail = mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($rfq->contact_email));
+                    $sameContact = (int) $candidate['erp_contact_id'] === (int) $contact['erp_contact_id'];
+                    if ($sameEmail !== $sameContact) {
+                        return ['status' => 'review'];
+                    }
+                    if ($sameEmail && $sameContact) {
                         $trusted = true;
                     }
                 }
