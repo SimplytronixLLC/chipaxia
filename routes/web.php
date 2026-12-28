@@ -72,6 +72,7 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::post('erp/runs/{run}/approve-contact', [ErpController::class, 'approveContact'])->whereNumber('run')->middleware('throttle:5,1,erp-approval')->name('erp.approve-contact');
 
+        Route::post('erp/rfqs/{rfq}/correct-identity', [ErpController::class, 'correctIdentity'])->whereNumber('rfq')->middleware('throttle:5,1,erp-identity')->name('erp.correct-identity');
         Route::get('erp/rfqs/{rfq}/compare', [ErpController::class, 'compareCustomer'])->whereNumber('rfq')->middleware('throttle:5,1,erp-compare')->name('erp.compare');
         Route::post('erp/rfqs/{rfq}/queue-missing', [ErpController::class, 'queueMissing'])->whereNumber('rfq')->middleware('throttle:5,1,erp-recovery')->name('erp.queue-missing');
         Route::post('erp/runs/{run}/retry', [ErpController::class, 'retrySkipped'])->whereNumber('run')->middleware('throttle:5,1,erp-retry')->name('erp.retry');
