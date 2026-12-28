@@ -25,6 +25,7 @@ class SupplierOfferService
             'date_code' => 'required|string|max:80',
             'lead_time' => 'required|string|max:100',
             'part_condition' => 'required|in:Original New,NOS,Original New - Open Packaging,Refurbished,Used/Pulled,Other',
+            'packaging' => 'nullable|string|max:100',
             'currency' => 'required|in:USD',
             'cost' => 'required|string|max:12',
         ])->validate();
@@ -40,6 +41,7 @@ class SupplierOfferService
         unset($data['cost']);
         $data['external_key'] = strtolower($data['external_key']);
         $data['supplier_quote_reference'] = $data['supplier_quote_reference'] ?? null;
+        $data['packaging'] = isset($data['packaging']) ? (trim($data['packaging']) ?: null) : null;
         $data['unit_cost_scaled'] = $cost;
         $data['created_by'] = $actorId;
 
