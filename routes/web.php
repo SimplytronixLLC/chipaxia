@@ -86,6 +86,8 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::resource('parts', AdminPartController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('replacements', AdminReplacementController::class)->only(['index', 'store', 'destroy']);
         Route::resource('rfqs', AdminSourcingRequestController::class)->only(['index', 'update']);
+        Route::get('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'index'])->name('quotations.index');
+        Route::post('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'store'])->middleware('throttle:10,1,quotation-draft')->name('quotations.store');
 
         Route::resource('users', AdminUserController::class)->only(['index', 'update']);
         Route::resource('submissions', AdminStockSubmissionController::class)->only(['index', 'update']);
