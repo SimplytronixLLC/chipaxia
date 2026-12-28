@@ -17,6 +17,9 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Separate framework rate limits from application cache and ERP locks.
+    'limiter' => env('CACHE_LIMITER_STORE', env('DB_CONNECTION', 'sqlite') === 'sqlite' ? 'file' : env('CACHE_STORE', 'database')),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores
