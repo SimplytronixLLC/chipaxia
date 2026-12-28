@@ -31,13 +31,6 @@ class DolibarrClient
         ]);
     }
 
-    public function contacts(int $limit = 100, int $page = 0): array
-    {
-        return $this->get('contacts', [
-            'limit' => max(1, min(100, $limit)),
-            'page' => max(0, $page),
-        ]);
-    }
 
     private function get(string $endpoint, array $query = []): array
     {
