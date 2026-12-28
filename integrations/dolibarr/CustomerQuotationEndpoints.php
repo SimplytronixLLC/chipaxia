@@ -112,4 +112,49 @@ trait CustomerQuotationEndpoints
             throw new RestException(500, 'Quotation creation failed; reconcile before retry');
         }
     }
+
+    /**
+     * Validate an explicitly approved quotation.
+     * @param string $uuid
+     * @param array $request_data
+     * @return array
+     * @url POST /customerquotations/{uuid}/validate
+     */
+    public function validateCustomerQuotation($uuid, $request_data = null)
+    {
+        $user = $this->quotationUser(true);
+        if (!$user->hasRight('chipaxia', 'customerquotation', 'approve')
+            || !$user->hasRight('propal', 'valider')) {
+            throw new RestException(403, 'Quotation approval denied');
+        }
+        if (!is_array($request_data) || ($request_data['quote_uuid'] ?? null) !== $uuid) {
+            throw new RestException(400, 'Quotation identity mismatch');
+        }
+        require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
+        try {
+            $saved = $this->quotationRead($uuid);
+            if (!$saved || $saved['proposal_status'] !== 0) {
+                throw new RuntimeException('Quotation is not a draft');
+            }
+            CustomerQuotationVerifier::verify($request_data, $saved, $saved['proposal_id']);
+            $proposal = new Propal($this->db);
+            if ($proposal->fetch($saved['proposal_id']) <= 0 || (int)$proposal->statut !== 0) {
+                throw new RuntimeException('Draft unavailable');
+            }
+            if ($proposal->valid($user) <= 0) {
+                throw new RuntimeException('Native validation failed');
+            }
+            $validated = $this->quotationRead($uuid);
+            if (!$validated || $validated['proposal_id'] !== $saved['proposal_id']
+                || $validated['proposal_status'] !== 1
+                || empty($validated['proposal_reference'])
+                || str_starts_with($validated['proposal_reference'], '(PROV')) {
+                throw new RuntimeException('Validation result uncertain');
+            }
+            return $validated;
+        } catch (Throwable $e) {
+            dol_syslog('Chipaxia quotation validation failed: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine(), LOG_ERR);
+            throw new RestException(409, 'Quotation validation not confirmed; reconcile before retry');
+        }
+    }
 }
