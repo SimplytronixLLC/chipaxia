@@ -64,6 +64,9 @@ Route::middleware(['auth', 'verified', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('notifications', [\App\Http\Controllers\Admin\NotificationController::class,'index'])->middleware('throttle:30,1,admin-notices')->name('notifications.index');
+        Route::post('notifications/preferences', [\App\Http\Controllers\Admin\NotificationController::class,'update'])->middleware('throttle:10,1,admin-notice-settings');
+        Route::post('notifications/read', [\App\Http\Controllers\Admin\NotificationController::class,'read'])->middleware('throttle:10,1,admin-notice-read');
         Route::get('erp/notifications', [ErpController::class, 'notifications'])->middleware('throttle:30,1,erp-notifications')->name('erp.notifications');
         Route::get('erp', [ErpController::class, 'index'])->middleware('throttle:10,1,erp-health')->name('erp.index');
 
