@@ -47,6 +47,25 @@ function approveContact(run: typeof props.sync_runs[number]) {
         onFinish: () => { approvalBusy.value = false; },
     });
 }
+const compareBusy = ref(false);
+const compareId = ref<number | null>(null);
+const compareError = ref('');
+type Comparison = { checked_at: string; rfq: { company: string; country_code: string | null; contact_email: string }; comparison: { company: { reason: string; candidates: { erp_id: string; name: string; country_code: string; email: string; country_match: boolean; name_match: boolean; email_match: boolean }[] }; contact_candidates: { erp_contact_id: string; erp_thirdparty_id: string | null; name: string; email: string }[]; contact_scan_complete: boolean; local_links: { sourcing_request_id: number; erp_thirdparty_id: number; erp_contact_id: number; status: string }[] } };
+const comparison = ref<Comparison | null>(null);
+async function compareCustomer(id: number) {
+    if (compareBusy.value) return;
+    compareId.value = id;
+    compareBusy.value = true;
+    comparison.value = null;
+    compareError.value = '';
+    try {
+        const response = await fetch('/admin/erp/rfqs/'+id+'/compare', {headers:{Accept:'application/json'}, cache:'no-store'});
+        if (!response.ok) throw new Error('Comparison unavailable. Check ERP connection or retry later.');
+        comparison.value = await response.json();
+    } catch {
+        compareError.value = 'Comparison unavailable. Do not assume no match.';
+    } finally { compareBusy.value = false; }
+}
 const recoveryBusy = ref(false);
 const recoveryError = ref('');
 function eligibleMissing(rfq: typeof props.reconciliation.missing_history[number]) {
@@ -105,7 +124,7 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 const checking = ref(false);
 onMounted(() => {
     liveTimer = setInterval(() => {
-        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || document.visibilityState !== 'visible') return;
+        if (!live.value || checking.value || approvalBusy.value || retryBusy.value || recoveryBusy.value || compareBusy.value || document.visibilityState !== 'visible') return;
         checking.value = true;
         router.reload({ only: ['writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
     }, 15000);
@@ -235,6 +254,24 @@ function refresh() {
                     <p>Country: {{ rfq.country_code ?? 'Missing' }} · Status: {{ rfq.status }}</p>
                     <p>{{ rfq.part_number }} · Qty {{ rfq.quantity }}</p>
                     <p v-if="!eligibleMissing(rfq)" class="text-xs text-amber-800">Missing identity information or ineligible RFQ status. Review before queueing.</p>
+                    <button type="button" :disabled="compareBusy" @click="compareCustomer(rfq.id)" class="mt-2 mr-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">{{ compareBusy && compareId === rfq.id ? 'Comparing…' : 'Compare ERP customer' }}</button>
+                    <div v-if="compareId === rfq.id" class="mt-2 space-y-2 rounded-md border p-3 text-sm">
+                        <p v-if="compareError" role="alert" class="text-red-800">{{ compareError }}</p>
+                        <template v-if="comparison">
+                            <p class="font-semibold">{{ comparison.comparison.company.reason }}</p>
+                            <p class="text-xs">Snapshot: {{ comparison.checked_at }} · Read-only</p>
+                            <div v-for="candidate in comparison.comparison.company.candidates" :key="candidate.erp_id" class="grid grid-cols-2 gap-2 border-t pt-2">
+                                <div><strong>RFQ</strong><p>{{ comparison.rfq.company }}</p><p>{{ comparison.rfq.country_code ?? 'Missing' }}</p><p>{{ comparison.rfq.contact_email }}</p></div>
+                                <div><strong>ERP #{{ candidate.erp_id }}</strong><p>{{ candidate.name }}</p><p :class="candidate.country_match ? 'text-emerald-800' : 'text-red-800'">{{ candidate.country_code || 'Unknown' }} · {{ candidate.country_match ? 'Country matches' : 'Country mismatch' }}</p><p>{{ candidate.email || 'No company email' }}</p></div>
+                            </div>
+                            <p class="font-semibold">Exact email contact matches</p>
+                            <p v-if="!comparison.comparison.contact_scan_complete" class="text-amber-800">Contact scan incomplete.</p>
+                            <p v-if="!comparison.comparison.contact_candidates.length">No contact matches returned.</p>
+                            <p v-for="contact in comparison.comparison.contact_candidates" :key="contact.erp_contact_id">Contact #{{ contact.erp_contact_id }} · Company #{{ contact.erp_thirdparty_id }} · {{ contact.name }} · {{ contact.email }}</p>
+                            <p>Related local mappings: {{ comparison.comparison.local_links.length }}</p>
+                            <p class="text-xs text-slate-600">Verify identity independently. Comparison does not authorize linking or creation.</p>
+                        </template>
+                    </div>
                     <button type="button" :disabled="!writes_enabled || recoveryBusy || !eligibleMissing(rfq)" @click="queueMissing(rfq)" class="mt-2 rounded-md border border-slate-300 px-3 py-1 text-sm disabled:opacity-50">Queue sync</button>
                 </details>
             </div>
