@@ -27,6 +27,8 @@ const props = defineProps<{
     };
 }>();
 
+const tabs = [{id:'sync',label:'Synchronization'},{id:'approvals',label:'Approvals'},{id:'reconciliation',label:'Reconciliation'},{id:'logs',label:'API logs'}] as const;
+const activeTab = ref<typeof tabs[number]['id']>('sync');
 const approvalBusy = ref(false);
 const approvalError = ref('');
 const approvalRuns = computed(() => props.sync_runs.filter(run =>
@@ -96,36 +98,32 @@ function refresh() {
                 {{ checking ? 'Checking…' : 'Test connection' }}
             </button>
         </template>
-        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-semibold">Dolibarr ERP</h2>
-                    <p class="text-sm text-slate-500">Single instance · ERP writes {{ writes_enabled ? 'enabled' : 'disabled' }}</p>
+        <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="font-semibold text-slate-950">Dolibarr ERP</h2>
+                    <span class="rounded-md px-2 py-1 text-xs font-semibold capitalize" :class="health.status === 'connected' ? 'bg-emerald-50 text-emerald-800' : health.status === 'error' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-600'">{{ health.status }}</span>
+                    <span class="text-xs text-slate-600">v{{ health.version ?? '—' }} · {{ health.currency }} · {{ health.response_ms ?? '—' }} ms</span>
                 </div>
-                <span class="rounded-md px-3 py-1 text-sm font-semibold capitalize" :class="health.status === 'connected' ? 'bg-emerald-50 text-emerald-800' : health.status === 'error' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-600'">{{ health.status }}</span>
+                <span class="rounded-md px-2 py-1 text-xs font-medium" :class="writes_enabled ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'">ERP writes {{ writes_enabled ? 'enabled' : 'disabled' }}</span>
             </div>
-            <p class="mt-4 text-sm text-slate-700" role="status">{{ health.message }}</p>
-            <dl class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div v-for="item in [
-                    { label: 'ERP version', value: health.version ?? 'Not verified' },
-                    { label: 'Configured base currency', value: health.currency },
-                    { label: 'Response time', value: health.response_ms === null ? 'Not measured' : health.response_ms + ' ms' },
-                    { label: 'Server status', value: health.reachable ? 'Verified' : 'Not verified' },
-                    { label: 'Third-party read access', value: health.read_access ? 'Verified' : 'Not verified' },
-                    { label: 'Last check', value: new Date(health.checked_at).toLocaleString() }
-                ]" :key="item.label" class="rounded-lg border border-slate-200 p-4">
-                    <dt class="text-xs font-medium text-slate-500">{{ item.label }}</dt>
-                    <dd class="mt-2 font-semibold text-slate-950">{{ item.value }}</dd>
+            <p class="mt-2 text-xs text-slate-600" role="status">{{ health.message }}</p>
+            <details class="mt-2 text-xs text-slate-600">
+                <summary class="cursor-pointer font-medium">Connection details</summary>
+                <p class="mt-2">Single instance · Server: {{ health.reachable ? 'Verified' : 'Not verified' }} · Third-party read access: {{ health.read_access ? 'Verified' : 'Not verified' }} · Last check: {{ new Date(health.checked_at).toLocaleString() }}</p>
+                <p class="mt-1">Customer and contact synchronization implemented. Quotations, orders, invoices and supplier synchronization planned.</p>
+            </details>
+            <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div v-for="item in [{label:'Synced RFQs',value:mapping_count},{label:'Active runs',value:Number(sync_counts.queued ?? 0)+Number(sync_counts.processing ?? 0)},{label:'Contact approvals (recent)',value:approvalRuns.length},{label:'Issues shown',value:reconciliation.uncertain_links.length+reconciliation.attention_runs.length}]" :key="item.label" class="rounded-lg border border-slate-200 px-3 py-2">
+                    <p class="text-xs text-slate-500">{{ item.label }}</p><p class="text-xl font-semibold text-slate-950">{{ item.value }}</p>
                 </div>
-            </dl>
+            </div>
         </section>
-        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 class="font-semibold">Integration scope</h2>
-            <p class="mt-2 text-sm text-slate-600">Customer and contact synchronization is implemented. Quotations, orders, invoices and supplier synchronization are planned.</p>
-        </section>
-        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 class="text-lg font-semibold">RFQ synchronization</h2>
-            <div class="mt-4 rounded-lg border border-amber-200 p-4">
+        <nav aria-label="ERP sections" class="mt-4 flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1">
+            <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id" class="rounded-md px-3 py-2 text-sm font-medium" :class="activeTab === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'">{{ tab.label }}</button>
+        </nav>
+        <section v-show="activeTab === 'approvals'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="space-y-2">
                 <h3 class="font-semibold">New contact approvals</h3>
                 <p class="text-sm text-slate-600">Independently verify company affiliation before approving. {{ writes_enabled ? 'ERP writes enabled.' : 'ERP writes disabled; approval unavailable.' }}</p>
                 <p v-if="approvalError" role="alert" class="mt-2 text-sm text-red-800">{{ approvalError }}</p>
@@ -135,12 +133,16 @@ function refresh() {
                 </div>
                 <p v-if="!approvalRuns.length" class="mt-2 text-sm text-slate-500">No eligible contact approvals in recent runs.</p>
             </div>
+
+        </section>
+        <section v-show="activeTab === 'sync'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 class="text-lg font-semibold">RFQ synchronization</h2>
             <p v-if="retryError" role="alert" class="mt-2 text-sm text-red-800">{{ retryError }}</p>
             <p class="mt-2 text-xs text-slate-600">Only unmapped RFQs skipped with writes disabled can be queued again. Failed runs require reconciliation. A queue worker must process queued jobs.</p>
             <p class="mt-1 text-xs text-slate-500">Run totals include historical attempts, not unique RFQs. Latest 100 runs shown.</p>
-            <div class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                <div class="rounded-lg border p-3">Synced mappings: {{ mapping_count }}</div>
-                <div v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" class="rounded-lg border p-3 capitalize">{{ status }} runs: {{ sync_counts[status] ?? 0 }}</div>
+            <div class="mt-3 flex flex-wrap gap-2 text-xs">
+                <div class="rounded-md border px-2 py-1">Synced mappings: {{ mapping_count }}</div>
+                <div v-for="status in ['queued', 'processing', 'synced', 'review', 'failed', 'skipped']" :key="status" class="rounded-md border px-2 py-1 capitalize">{{ status }} runs: {{ sync_counts[status] ?? 0 }}</div>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-3">
                 <input v-model="syncSearch" aria-label="Search RFQ synchronization" placeholder="Search RFQ, company, reason or ERP ID" class="rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-80" />
@@ -150,9 +152,9 @@ function refresh() {
                 </select>
                 <span class="text-xs text-slate-500">{{ filteredRuns.length }} of {{ sync_runs.length }} recent runs</span>
             </div>
-            <div class="mt-4 overflow-x-auto">
+            <div class="mt-3 max-h-[60vh] overflow-auto">
                 <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th><th class="p-2">Action</th></tr></thead>
+                    <thead class="sticky top-0 bg-white"><tr class="border-b text-slate-600"><th class="p-2">RFQ</th><th class="p-2">Company</th><th class="p-2">Run status</th><th class="p-2">Reason</th><th class="p-2">ERP company / contact</th><th class="p-2">Queued at</th><th class="p-2">Finished at</th><th class="p-2">Action</th></tr></thead>
                     <tbody>
                         <tr v-for="run in filteredRuns" :key="run.id" class="border-b border-slate-100">
                             <td class="p-2">{{ run.reference }}</td><td class="p-2">{{ run.company }}</td><td class="p-2"><span class="rounded-md px-2 py-1 text-xs font-medium capitalize" :class="run.status === 'synced' ? 'bg-emerald-50 text-emerald-800' : run.status === 'review' ? 'bg-amber-50 text-amber-800' : run.status === 'failed' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700'">{{ run.status }}</span></td><td class="p-2">{{ run.reason_code ?? '—' }}<p v-if="run.approved_by" class="text-xs text-slate-500">Approved by #{{ run.approved_by }} · {{ run.approved_at }}</p></td><td class="p-2">{{ run.erp_thirdparty_id ?? '—' }} / {{ run.erp_contact_id ?? '—' }}</td><td class="p-2 whitespace-nowrap">{{ run.created_at }}</td><td class="p-2 whitespace-nowrap">{{ run.finished_at ?? '—' }}</td><td class="p-2"><button v-if="canRetry(run)" type="button" :disabled="!writes_enabled || retryBusy" @click="retryRun(run)" class="rounded-md border border-slate-300 bg-white px-3 py-1 text-slate-900 disabled:opacity-50">Queue sync</button><p v-if="run.retry_of_id" class="text-xs text-slate-500">Retry of #{{ run.retry_of_id }} by #{{ run.requested_by }}</p></td>
@@ -162,7 +164,7 @@ function refresh() {
                 </table>
             </div>
         </section>
-        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section v-show="activeTab === 'reconciliation'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 class="text-lg font-semibold">ERP reconciliation</h2>
             <p class="mt-1 text-sm text-slate-600">Read-only diagnostics. Each category shows up to 100 records. Do not retry uncertain writes before checking Dolibarr.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -187,12 +189,14 @@ function refresh() {
             <h3 class="mt-5 font-semibold">RFQs without history or mapping</h3>
             <p class="text-xs text-slate-500">Includes legacy RFQs submitted before ERP integration. These are not necessarily failures.</p>
             <p v-if="!reconciliation.missing_history.length" class="text-sm text-slate-500">No RFQs missing both history and mapping.</p>
+            <div class="max-h-72 overflow-auto">
             <div v-for="rfq in reconciliation.missing_history" :key="rfq.id" class="mt-2 rounded-md border p-3 text-sm">
                 <strong>{{ rfq.reference }} · {{ rfq.company }}</strong>
                 <p>RFQ #{{ rfq.id }} · Received {{ rfq.created_at }}</p>
             </div>
+            </div>
         </section>
-        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section v-show="activeTab === 'logs'" class="mt-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 class="text-lg font-semibold">API activity history</h2>
             <p class="mt-1 text-xs text-slate-500">Latest 100 recorded requests. Refresh with Test connection.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -210,9 +214,9 @@ function refresh() {
                     <option class="bg-white text-slate-900" value="connection_error">Connection error</option>
                 </select>
             </div>
-            <div class="mt-4 overflow-x-auto">
+            <div class="mt-3 max-h-[60vh] overflow-auto">
                 <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b text-slate-600"><th class="p-2">Timestamp (server)</th><th class="p-2">Operation</th><th class="p-2">Outcome</th><th class="p-2">HTTP</th><th class="p-2">Duration</th><th class="p-2">Actor ID</th></tr></thead>
+                    <thead class="sticky top-0 bg-white"><tr class="border-b text-slate-600"><th class="p-2">Timestamp (server)</th><th class="p-2">Operation</th><th class="p-2">Outcome</th><th class="p-2">HTTP</th><th class="p-2">Duration</th><th class="p-2">Actor ID</th></tr></thead>
                     <tbody>
                         <tr v-for="row in filtered" :key="row.id" class="border-b border-slate-100">
                             <td class="p-2 whitespace-nowrap">{{ row.created_at }}</td><td class="p-2">{{ row.operation }}</td><td class="p-2">{{ row.outcome }}</td><td class="p-2">{{ row.http_status ?? '—' }}</td><td class="p-2">{{ row.duration_ms }} ms</td><td class="p-2">{{ row.actor_id ?? 'System / CLI' }}</td>
