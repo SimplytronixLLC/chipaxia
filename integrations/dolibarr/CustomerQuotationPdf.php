@@ -1,3 +1,4 @@
+
 <?php
 
 final class CustomerQuotationPdf
@@ -5,53 +6,265 @@ final class CustomerQuotationPdf
     public static function render(array $saved, $proposal): string
     {
         global $mysoc, $conf;
+
         require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
-        $pdf = pdf_getInstance(array(297,210));
+
+        $pdf = pdf_getInstance(array(297, 210));
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
-        $pdf->SetMargins(12,12,12);
-        $pdf->SetAutoPageBreak(true,15);
-        $pdf->SetFont('dejavusans','',9);
-        $pdf->AddPage('L','A4');
-        $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $money = static fn($v,$places=2): string => number_format((float)$v,$places,'.',',');
-        // Only use a locally configured company logo inside the company logo directory.
-        $root = realpath(($conf->mycompany->dir_output ?? '').'/logos');
-        $logo = $root && !empty($mysoc->logo) ? realpath($root.'/'.basename($mysoc->logo)) : false;
-        if ($logo && str_starts_with($logo,$root.DIRECTORY_SEPARATOR) && is_file($logo)
-            && in_array(strtolower(pathinfo($logo,PATHINFO_EXTENSION)),['png','jpg','jpeg'],true)
-            && filesize($logo)<=2097152) {
-            $pdf->Image($logo,12,12,35,18,'','','',true,150,'',false,false,0,'CM',false,false);
-            $pdf->SetXY(12,34);
-        }
-        $company = array_filter([$mysoc->name ?? '',$mysoc->address ?? '',trim(($mysoc->zip ?? '').' '.($mysoc->town ?? '')),$mysoc->country ?? '',$mysoc->phone ?? '',$mysoc->email ?? '']);
+        $pdf->SetMargins(12, 12, 12);
+        $pdf->SetAutoPageBreak(true, 15);
+        $pdf->SetFont('dejavusans', '', 9);
+        $pdf->AddPage('L', 'A4');
+
+        $e = static fn($v): string =>
+            htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $money = static fn($v, $places = 2): string =>
+            number_format((float)$v, $places, '.', ',');
+
         $pdf->SetTitle('Quotation '.$saved['proposal_reference']);
+
+        // Secure company logo loading.
+        $root = realpath(($conf->mycompany->dir_output ?? '').'/logos');
+
+        $logo = $root && !empty($mysoc->logo)
+            ? realpath($root.'/'.basename($mysoc->logo))
+            : false;
+
+        // Center company logo.
+        if (
+            $logo
+            && str_starts_with($logo, $root.DIRECTORY_SEPARATOR)
+            && is_file($logo)
+            && in_array(
+                strtolower(pathinfo($logo, PATHINFO_EXTENSION)),
+                ['png', 'jpg', 'jpeg'],
+                true
+            )
+            && filesize($logo) <= 2097152
+        ) {
+            $dimensions = @getimagesize($logo);
+
+            if ($dimensions && $dimensions[0] > 0 && $dimensions[1] > 0) {
+                $scale = min(
+                    45 / $dimensions[0],
+                    20 / $dimensions[1]
+                );
+
+                $logoWidth = $dimensions[0] * $scale;
+                $logoHeight = $dimensions[1] * $scale;
+
+                $logoX = ($pdf->getPageWidth() - $logoWidth) / 2;
+
+                $pdf->Image(
+                    $logo,
+                    $logoX,
+                    12,
+                    $logoWidth,
+                    $logoHeight
+                );
+
+                $pdf->SetXY(12, 12 + $logoHeight + 3);
+            }
+        }
+
+        // Company address.
+        $companyAddress = array_filter([
+            $mysoc->address ?? '',
+            trim(
+                ($mysoc->town ?? '').' '.
+                ($mysoc->zip ?? '')
+            ),
+            $mysoc->country ?? ''
+        ]);
+
+        // Company contact details.
+        $companyContact = array_filter([
+            $mysoc->phone ?? '',
+            $mysoc->email ?? ''
+        ]);
+
+        // Customer information.
         $customer = $proposal->thirdparty;
-        $address = array_filter([$customer->address ?? '', trim(($customer->zip ?? '').' '.($customer->town ?? '')), $customer->country ?? '']);
-        $issued = !empty($proposal->date) ? dol_print_date($proposal->date, '%Y-%m-%d') : '';
-        $html = '<h1 style="color:#075985">CHIPAXIA &nbsp; | &nbsp; QUOTATION</h1><p>'.$e(implode(' | ',$company)).'<br>www.chipaxia.com</p>'
-            .'<table cellpadding="4"><tr><td width="55%"><b>Prepared for</b><br>'.$e($customer->name).'<br>'.nl2br($e(implode("\n",$address)))
-            .'</td><td width="45%"><b>'.$e($saved['proposal_reference']).'</b><br>RFQ: '.$e($saved['rfq_reference'])
-            .($issued !== '' ? '<br>Quotation date: '.$e($issued) : '').'<br>Valid until: '.$e($saved['valid_until']).'<br>Currency: USD</td></tr></table><br>';
-        $html .= '<table border="1" cellpadding="4" cellspacing="0"><thead><tr style="background-color:#075985;color:#ffffff">';
-        $headers = ['Part number'=>14,'Manufacturer'=>15,'Qty (PCS)'=>8,'Date code'=>9,'Lead time'=>10,'Condition'=>13,'Unit USD'=>11,'Tax %'=>8,'Net USD'=>12];
-        foreach ($headers as $label=>$width) $html .= '<th width="'.$width.'%">'.$e($label).'</th>';
+
+        $address = array_filter([
+            $customer->address ?? '',
+            trim(
+                ($customer->town ?? '').' '.
+                ($customer->zip ?? '')
+            ),
+            $customer->country ?? ''
+        ]);
+
+        $issued = !empty($proposal->date)
+            ? dol_print_date($proposal->date, '%Y-%m-%d')
+            : '';
+
+        // Centered company header.
+        $html = '<div style="text-align:center;">'
+            .'<span style="font-size:20pt;font-weight:bold;color:#075985;">'
+            .$e(strtoupper($mysoc->name ?? 'CHIPAXIA'))
+            .'</span><br>'
+            .'<span style="font-size:9pt;color:#334155;">'
+            .$e(implode(', ', $companyAddress))
+            .'<br>'
+            .$e(implode(' | ', $companyContact))
+            .'<br>'
+            .'<a href="https://www.chipaxia.com" '
+            .'style="color:#075985;text-decoration:none;">'
+            .'www.chipaxia.com'
+            .'</a>'
+            .'</span>'
+            .'</div>';
+
+        // Quotation heading.
+        $html .= '<hr style="color:#075985;">'
+            .'<h1 style="text-align:center;color:#075985;font-size:16pt;">'
+            .'QUOTATION'
+            .'</h1>';
+
+        // Customer and quotation details.
+        $html .= '<table cellpadding="4">'
+            .'<tr>'
+            .'<td width="55%">'
+            .'<b style="color:#075985;">PREPARED FOR</b><br>'
+            .'<b>'.$e($customer->name ?? '').'</b><br>'
+            .nl2br($e(implode("\n", $address)))
+            .'</td>'
+            .'<td width="45%" align="right" style="text-align:right;">'
+	    .'<b style="color:#075985;">QUOTATION DETAILS</b><br>'
+            .'<b>'.$e($saved['proposal_reference']).'</b><br>'
+            .'RFQ: '.$e($saved['rfq_reference'])
+            .($issued !== ''
+                ? '<br>Quotation date: '.$e($issued)
+                : '')
+            .'<br>Valid until: '.$e($saved['valid_until'])
+            .'<br>Currency: USD'
+            .'</td>'
+            .'</tr>'
+            .'</table><br>';
+
+        // Product table.
+        $html .= '<table border="1" cellpadding="4" cellspacing="0">'
+            .'<thead>'
+            .'<tr style="background-color:#075985;color:#ffffff;">';
+
+        $headers = [
+            'Part number'  => 14,
+            'Manufacturer' => 15,
+            'Qty (PCS)'    => 8,
+            'Date code'    => 9,
+            'Lead time'    => 10,
+            'Condition'    => 13,
+            'Unit USD'     => 11,
+            'Tax %'        => 8,
+            'Net USD'      => 12
+        ];
+
+        $widths = array_values($headers);
+
+        foreach ($headers as $label => $width) {
+            $html .= '<th width="'.$width.'%" '
+                .'style="font-weight:bold;text-align:center;">'
+                .$e($label)
+                .'</th>';
+        }
+
         $html .= '</tr></thead>';
-        foreach ($saved['lines'] as $i=>$line) {
-            $html .= '<tr nobr="true" style="background-color:'.($i%2?'#ffffff':'#eef5f9').'">';
-            $values = [$line['part_number'],$line['manufacturer'],$line['quantity'],$line['date_code'],$line['lead_time'],$line['part_condition'],$money($line['unit_price'],4),$money($line['tax_rate']),$money($line['net'])];
-            foreach ($values as $j=>$value) $html .= '<td width="'.array_values($headers)[$j].'%">'.$e($value).'</td>';
+
+        foreach ($saved['lines'] as $i => $line) {
+
+            $background = $i % 2 ? '#ffffff' : '#eef5f9';
+
+            $html .= '<tr nobr="true" '
+                .'style="background-color:'.$background.';">';
+
+            $values = [
+                $line['part_number'],
+                $line['manufacturer'],
+                $line['quantity'],
+                $line['date_code'],
+                $line['lead_time'],
+                $line['part_condition'],
+                $money($line['unit_price'], 4),
+                $money($line['tax_rate']),
+                $money($line['net'])
+            ];
+
+            foreach ($values as $j => $value) {
+
+                $alignment = in_array($j, [6, 7, 8], true)
+                    ? 'right'
+                    : (in_array($j, [2, 3, 4], true)
+                        ? 'center'
+                        : 'left');
+
+                $html .= '<td width="'.$widths[$j].'%" '
+                    .'style="text-align:'.$alignment.';">'
+                    .$e($value)
+                    .'</td>';
+            }
+
             $html .= '</tr>';
         }
-        $html .= '</table><br><br><table cellpadding="4" nobr="true"><tr><td width="60%"><b>Commercial terms</b><br>'
-            .nl2br($e($saved['public_terms'])).'</td><td width="40%">Subtotal USD: '.$money($saved['net'])
-            .'<br>Tax USD: '.$money($saved['tax']).'<br><b>Total USD: '.$money($saved['gross']).'</b></td></tr></table>'
-            .'<br><p>Availability is subject to final confirmation at the time of order.</p><p>www.chipaxia.com</p>';
-        $pdf->writeHTML($html,true,false,true,false,'');
-        $bytes = $pdf->Output('quotation.pdf','S');
-        if (!is_string($bytes) || !str_starts_with($bytes,'%PDF-') || strlen($bytes)>10485760) {
+
+        $html .= '</table><br><br>';
+
+        // Commercial terms and quotation totals.
+        $html .= '<table cellpadding="5" nobr="true">'
+            .'<tr>'
+            .'<td width="60%">'
+            .'<b style="color:#075985;">COMMERCIAL TERMS</b><br>'
+            .nl2br($e($saved['public_terms']))
+            .'</td>'
+            .'<td width="40%">'
+            .'<table cellpadding="4">'
+            .'<tr>'
+            .'<td width="55%">Subtotal USD</td>'
+            .'<td width="45%" align="right">'
+            .$money($saved['net'])
+            .'</td>'
+            .'</tr>'
+            .'<tr>'
+            .'<td>Tax USD</td>'
+            .'<td align="right">'
+            .$money($saved['tax'])
+            .'</td>'
+            .'</tr>'
+            .'<tr style="background-color:#075985;color:#ffffff;">'
+            .'<td><b>TOTAL USD</b></td>'
+            .'<td align="right"><b>'
+            .$money($saved['gross'])
+            .'</b></td>'
+            .'</tr>'
+            .'</table>'
+            .'</td>'
+            .'</tr>'
+            .'</table>';
+
+        // Centered closing information.
+        $html .= '<br><hr style="color:#cbd5e1;">'
+            .'<p style="text-align:center;font-size:8pt;color:#64748b;">'
+            .'Availability is subject to final confirmation at the time of order.'
+            .'<br>'
+            .'<a href="https://www.chipaxia.com" style="color:#075985;">'
+            .'www.chipaxia.com'
+            .'</a>'
+            .'</p>';
+
+        $pdf->writeHTML($html, true, false, true, false, '');
+
+        $bytes = $pdf->Output('quotation.pdf', 'S');
+
+        if (
+            !is_string($bytes)
+            || !str_starts_with($bytes, '%PDF-')
+            || strlen($bytes) > 10485760
+        ) {
             throw new RuntimeException('Invalid custom PDF');
         }
+
         return $bytes;
     }
 }
