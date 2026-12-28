@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Services\Erp\ErpHealthCheck;
 use App\Services\Erp\CustomerSync;
 use App\Models\SourcingRequest;
+use App\Jobs\SyncRfqToErp;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -26,10 +29,46 @@ class ErpController extends Controller
                 ->join('sourcing_requests as rfq', 'rfq.id', '=', 'runs.sourcing_request_id')
                 ->leftJoin('erp_rfq_links as links', 'links.sourcing_request_id', '=', 'rfq.id')
                 ->orderByDesc('runs.id')->limit(100)
-                ->get(['runs.id', 'runs.sourcing_request_id', 'runs.status', 'runs.reason_code', 'runs.candidate_company_id', 'runs.created_at', 'runs.finished_at', 'rfq.reference', 'rfq.company', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'runs.approved_by', 'runs.approved_at', 'links.erp_thirdparty_id', 'links.erp_contact_id']),
+                ->get(['runs.id', 'runs.sourcing_request_id', 'runs.status', 'runs.reason_code', 'runs.candidate_company_id', 'runs.created_at', 'runs.finished_at', 'rfq.reference', 'rfq.company', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'runs.approved_by', 'runs.approved_at', 'runs.retry_of_id', 'runs.requested_by', 'links.id as mapping_id', 'links.erp_thirdparty_id', 'links.erp_contact_id']),
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
     }
+    public function retrySkipped(Request $request, int $run): RedirectResponse
+    {
+        $request->validate(['confirmed' => ['accepted']]);
+        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+            return back()->withErrors(['retry' => 'ERP writes are disabled.']);
+        }
+        try {
+            $queued = Cache::lock('erp:customer-creation', 7200)->block(3, function () use ($request, $run) {
+                return DB::transaction(function () use ($request, $run) {
+                    $row = DB::table('erp_rfq_sync_runs')->find($run);
+                    if (!$row || $row->status !== 'skipped' || $row->reason_code !== 'writes_disabled'
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->where('id', '>', $run)->exists()
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->whereIn('status', ['queued', 'processing', 'failed'])->exists()
+                        || DB::table('erp_rfq_links')->where('sourcing_request_id', $row->sourcing_request_id)->exists()
+                        || DB::table('erp_rfq_links')->whereIn('status', ['creating_company', 'creating_contact', 'write_uncertain'])->exists()) {
+                        return false;
+                    }
+                    $id = DB::table('erp_rfq_sync_runs')->insertGetId([
+                        'sourcing_request_id' => $row->sourcing_request_id,
+                        'status' => 'queued',
+                        'retry_of_id' => $run,
+                        'requested_by' => $request->user()->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    Bus::dispatch((new SyncRfqToErp($row->sourcing_request_id, $id))->beforeCommit());
+                    return true;
+                });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withErrors(['retry' => 'Unable to queue synchronization. Refresh and check status.']);
+        }
+        return $queued ? back() : back()->withErrors(['retry' => 'Retry unavailable. Check current run and mapping status.']);
+    }
+
     public function approveContact(Request $request, int $run, CustomerSync $sync): RedirectResponse
     {
         $request->validate(['confirmed' => ['accepted'], 'company_id' => ['required', 'integer', 'min:1']]);
