@@ -64,6 +64,7 @@ Route::middleware(['auth', 'verified', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('erp/notifications', [ErpController::class, 'notifications'])->middleware('throttle:30,1,erp-notifications')->name('erp.notifications');
         Route::get('erp', [ErpController::class, 'index'])->middleware('throttle:10,1,erp-health')->name('erp.index');
 
         Route::post('erp/runs/{run}/approve-contact', [ErpController::class, 'approveContact'])->whereNumber('run')->middleware('throttle:5,1,erp-approval')->name('erp.approve-contact');
