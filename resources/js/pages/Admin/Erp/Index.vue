@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
-defineProps<{
+const props = defineProps<{
+    activity: { id: number; operation: string; outcome: string; http_status: number | null; duration_ms: number; actor_id: number | null; created_at: string }[];
     erp_url: string | null;
     health: {
         currency: string;
@@ -17,11 +18,18 @@ defineProps<{
     };
 }>();
 
+const outcome = ref('all');
+const search = ref('');
+const filtered = computed(() => props.activity.filter(row =>
+    (outcome.value === 'all' || row.outcome === outcome.value)
+    && row.operation.toLowerCase().includes(search.value.toLowerCase().trim())
+));
+const successful = computed(() => props.activity.filter(row => ['success', 'empty'].includes(row.outcome)).length);
 const checking = ref(false);
 function refresh() {
     if (checking.value) return;
     checking.value = true;
-    router.reload({ only: ['health'], onFinish: () => { checking.value = false; } });
+    router.reload({ only: ['health', 'activity'], onFinish: () => { checking.value = false; } });
 }
 </script>
 
@@ -61,6 +69,36 @@ function refresh() {
         <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="font-semibold">Integration scope</h2>
             <p class="mt-2 text-sm text-slate-600">Customer and supplier synchronization, transaction currencies, quotations, orders, invoices and audit history are planned. No commercial records are written by this integration.</p>
+        </section>
+        <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold">API activity history</h2>
+            <p class="mt-1 text-xs text-slate-500">Latest 100 recorded requests. Refresh with Test connection.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-lg border p-3">Recorded: {{ activity.length }}</div>
+                <div class="rounded-lg border p-3 text-emerald-800">Successful: {{ successful }}</div>
+                <div class="rounded-lg border p-3 text-red-800">Failed: {{ activity.length - successful }}</div>
+            </div>
+            <div class="mt-4 flex flex-wrap gap-3">
+                <input v-model="search" aria-label="Search operation" placeholder="Search operation" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+                <select v-model="outcome" aria-label="Filter outcome" class="rounded-md border border-slate-300 px-3 py-2 text-sm">
+                    <option value="all">All outcomes</option>
+                    <option value="success">Success</option>
+                    <option value="empty">Empty result</option>
+                    <option value="error">Error</option>
+                    <option value="connection_error">Connection error</option>
+                </select>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b text-slate-600"><th class="p-2">Timestamp (server)</th><th class="p-2">Operation</th><th class="p-2">Outcome</th><th class="p-2">HTTP</th><th class="p-2">Duration</th><th class="p-2">Actor ID</th></tr></thead>
+                    <tbody>
+                        <tr v-for="row in filtered" :key="row.id" class="border-b border-slate-100">
+                            <td class="p-2 whitespace-nowrap">{{ row.created_at }}</td><td class="p-2">{{ row.operation }}</td><td class="p-2">{{ row.outcome }}</td><td class="p-2">{{ row.http_status ?? '—' }}</td><td class="p-2">{{ row.duration_ms }} ms</td><td class="p-2">{{ row.actor_id ?? 'System / CLI' }}</td>
+                        </tr>
+                        <tr v-if="!filtered.length"><td colspan="6" class="p-4 text-slate-500">No matching activity.</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
     </AdminLayout>
 </template>
