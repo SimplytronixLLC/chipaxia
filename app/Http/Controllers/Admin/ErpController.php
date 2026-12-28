@@ -49,7 +49,7 @@ class ErpController extends Controller
                     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id', 'rfq.id'))
                     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'rfq.id'))
                     ->orderByDesc('rfq.id')->limit(100)
-                    ->get(['rfq.id', 'rfq.reference', 'rfq.company', 'rfq.created_at']),
+                    ->get(['rfq.id', 'rfq.reference', 'rfq.company', 'rfq.created_at', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'rfq.status', 'rfq.part_number', 'rfq.quantity']),
             ],
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
@@ -68,6 +68,43 @@ class ErpController extends Controller
             'skipped' => (clone $unmapped)->where('runs.status', 'skipped')->count(),
             'legacy' => DB::table('sourcing_requests as rfq')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id', 'rfq.id'))->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'rfq.id'))->count(),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    public function queueMissing(Request $request, int $rfq): RedirectResponse
+    {
+        $request->validate(['confirmed' => ['accepted']]);
+        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+            return back()->withErrors(['recovery' => 'ERP writes are disabled.']);
+        }
+        try {
+            $queued = Cache::lock('erp:customer-creation', 7200)->block(3, function () use ($request, $rfq) {
+                return DB::transaction(function () use ($request, $rfq) {
+                    $row = SourcingRequest::find($rfq);
+                    if (!$row || !in_array($row->status, ['open', 'sourcing', 'quoted'], true)
+                        || !preg_match('/^[A-Z]{2}$/', (string) $row->country_code)
+                        || !filter_var($row->contact_email, FILTER_VALIDATE_EMAIL)
+                        || !trim((string) $row->company) || !trim((string) $row->contact_name)
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $rfq)->exists()
+                        || DB::table('erp_rfq_links')->where('sourcing_request_id', $rfq)->exists()
+                        || DB::table('erp_rfq_links')->whereIn('status', ['creating_company', 'creating_contact', 'write_uncertain'])->exists()) {
+                        return false;
+                    }
+                    $id = DB::table('erp_rfq_sync_runs')->insertGetId([
+                        'sourcing_request_id' => $rfq,
+                        'status' => 'queued',
+                        'requested_by' => $request->user()->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    Bus::dispatch((new SyncRfqToErp($rfq, $id))->beforeCommit());
+                    return true;
+                });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withErrors(['recovery' => 'Unable to queue RFQ. Check current synchronization history.']);
+        }
+        return $queued ? back() : back()->withErrors(['recovery' => 'RFQ is not eligible. Check identity, country, status and existing ERP records.']);
     }
 
     public function retrySkipped(Request $request, int $run): RedirectResponse
