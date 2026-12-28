@@ -28,6 +28,7 @@ const props = defineProps<{
     matched_part: PartItem | null;
     lifecycle_needs: string[];
     urgencies: string[];
+    countries: Record<string, string>;
 }>();
 
 const user = computed(() => usePage().props.auth.user);
@@ -36,6 +37,8 @@ const form = useForm({
     contact_name: user.value?.name ?? '',
     contact_email: user.value?.email ?? '',
     company: user.value?.company ?? '',
+    country_code: '',
+    contact_phone: '',
     part_number: props.prefill.part_number ?? '',
     manufacturer: props.prefill.manufacturer ?? '',
     quantity: props.prefill.quantity ? String(props.prefill.quantity) : '',
@@ -119,6 +122,19 @@ const submit = () => {
                         placeholder="Apex Industrial Automation"
                     />
                     <p v-if="form.errors.company" class="mt-1 text-xs text-destructive">{{ form.errors.company }}</p>
+                </div>
+                <div>
+                    <label for="country_code" class="block text-xs font-semibold text-foreground">Country <span class="text-rose-500">*</span></label>
+                    <select id="country_code" v-model="form.country_code" required autocomplete="country" class="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm">
+                        <option value="" disabled>Select country</option>
+                        <option v-for="(name, code) in props.countries" :key="code" :value="code">{{ name }}</option>
+                    </select>
+                    <p v-if="form.errors.country_code" class="mt-1 text-xs text-destructive">{{ form.errors.country_code }}</p>
+                </div>
+                <div>
+                    <label for="contact_phone" class="block text-xs font-semibold text-foreground">Contact phone (optional)</label>
+                    <input id="contact_phone" v-model="form.contact_phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+91 ..." class="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm" />
+                    <p v-if="form.errors.contact_phone" class="mt-1 text-xs text-destructive">{{ form.errors.contact_phone }}</p>
                 </div>
             </div>
 
