@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ErpController;
 use App\Http\Controllers\Admin\HarvestController;
 use App\Http\Controllers\Admin\ImportController as AdminImportController;
 use App\Http\Controllers\Admin\PartCandidateController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'verified', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('erp', [ErpController::class, 'index'])->middleware('throttle:10,1,erp-health')->name('erp.index');
 
         Route::get('parts-lookup', [AdminPartController::class, 'lookup'])->name('parts.lookup');
         Route::get('parts/{part}/details', [AdminPartController::class, 'details'])->name('parts.details');
