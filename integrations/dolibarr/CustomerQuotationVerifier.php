@@ -38,6 +38,9 @@ final class CustomerQuotationVerifier
                     throw new RuntimeException('Quotation line mismatch: '.$field);
                 }
             }
+            if (array_key_exists('packaging', $line) && ($actual['packaging'] ?? null) !== $line['packaging']) {
+                throw new RuntimeException('Quotation line mismatch: packaging');
+            }
             foreach (['unit_price'=>4, 'unit_cost'=>4, 'tax_rate'=>2, 'net'=>2, 'tax'=>2, 'gross'=>2] as $field=>$places) {
                 if (self::decimal($actual[$field] ?? null, $places) !== self::decimal($line[$field] ?? null, $places)) {
                     throw new RuntimeException('Quotation monetary mismatch: '.$field);
