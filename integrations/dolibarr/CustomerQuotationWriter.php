@@ -28,7 +28,7 @@ final class CustomerQuotationWriter
             $p->duree_validite = $data['validity_days'];
             $p->multicurrency_code = 'USD';
             $p->multicurrency_tx = 1;
-            $p->note_public = dol_escape_htmltag($data['public_terms']);
+            $p->note_public = dol_escape_htmltag($data['public_terms'], 0, 1);
             $p->array_options = [
                 'options_chipaxia_quote_id' => $data['quote_uuid'],
                 'options_chipaxia_rfq_reference' => $data['rfq_reference'],
