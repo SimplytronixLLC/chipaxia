@@ -88,6 +88,7 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::resource('rfqs', AdminSourcingRequestController::class)->only(['index', 'update']);
         Route::get('supplier-offers', [\App\Http\Controllers\Admin\SupplierOfferController::class,'index'])->middleware('throttle:60,1,supplier-offer-read')->name('supplier-offers.index');
         Route::post('supplier-offers', [\App\Http\Controllers\Admin\SupplierOfferController::class,'store'])->middleware('throttle:30,1,supplier-offer-write')->name('supplier-offers.store');
+        Route::post('supplier-offers/{offer}/reconcile', [\App\Http\Controllers\Admin\SupplierOfferController::class,'reconcile'])->whereNumber('offer')->middleware('throttle:10,1,supplier-offer-reconcile')->name('supplier-offers.reconcile');
         Route::get('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'index'])->name('quotations.index');
         Route::post('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'store'])->middleware('throttle:10,1,quotation-draft')->name('quotations.store');
 
