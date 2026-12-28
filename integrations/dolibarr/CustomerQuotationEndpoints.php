@@ -186,7 +186,14 @@ trait CustomerQuotationEndpoints
                 throw new RuntimeException('Quotation unavailable');
             }
             require_once __DIR__.'/CustomerQuotationPdf.php';
-            $bytes = CustomerQuotationPdf::render($saved, $proposal);
+            require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
+            $contact = new Contact($this->db);
+            if (!DolibarrApi::_checkAccessToResource('contact', $saved['contact_id'])
+                || $contact->fetch($saved['contact_id']) <= 0
+                || (int)$contact->socid !== (int)$saved['customer_id']) {
+                throw new RuntimeException('Quotation contact unavailable');
+            }
+            $bytes = CustomerQuotationPdf::render($saved, $proposal, $contact);
             $after = $this->quotationRead($uuid);
             if (!$after || $after !== $saved) throw new RuntimeException('Quotation changed during PDF generation');
             return ['quote_uuid'=>$uuid,'proposal_id'=>$saved['proposal_id'],'proposal_reference'=>$saved['proposal_reference'],
