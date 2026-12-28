@@ -34,6 +34,13 @@ class CustomerSync
                 $contacts = $screen['contact_candidates'] ?? [];
                 $company = $companies[0] ?? [];
                 $contact = $contacts[0] ?? [];
+                // New contacts require explicit company approval, not just a public RFQ name.
+                if (count($companies) === 1 && count($contacts) === 0
+                    && ($screen['contact_scan_complete'] ?? false)
+                    && ($screen['company']['reason'] ?? '') === 'Verify company identity before linking'
+                    && ($company['name_match'] ?? false) && ($company['country_match'] ?? false)) {
+                    return ['status' => 'review', 'reason' => 'new_contact_requires_company_approval', 'candidate_company_id' => (int) $company['erp_id']];
+                }
                 if (count($companies) !== 1 || count($contacts) !== 1
                     || !($screen['contact_scan_complete'] ?? false)
                     || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
