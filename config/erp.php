@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'quotation_email_enabled' => env('ERP_QUOTATION_EMAIL_ENABLED', false),
     'enabled' => env('ERP_ENABLED', false),
     'writes_enabled' => env('ERP_WRITES_ENABLED', false),
     'connect_timeout' => 5,
