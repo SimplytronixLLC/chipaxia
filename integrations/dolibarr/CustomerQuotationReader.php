@@ -36,7 +36,7 @@ final class CustomerQuotationReader
             throw new RuntimeException('Quotation contact missing or ambiguous');
         }
         $lines = [];
-        foreach ($query("SELECT l.rowid,l.qty,l.subprice,l.buy_price_ht,l.tva_tx,l.total_ht,l.total_tva,l.total_ttc,e.part_number,e.manufacturer,e.date_code,e.lead_time,e.part_condition FROM {$prefix}propaldet l LEFT JOIN {$prefix}propaldet_extrafields e ON e.fk_object=l.rowid WHERE l.fk_propal=".$id." ORDER BY l.rang,l.rowid") as $l) {
+        foreach ($query("SELECT l.rowid,l.qty,l.subprice,l.buy_price_ht,l.tva_tx,l.total_ht,l.total_tva,l.total_ttc,e.part_number,e.manufacturer,e.date_code,e.lead_time,e.part_condition,e.packaging FROM {$prefix}propaldet l LEFT JOIN {$prefix}propaldet_extrafields e ON e.fk_object=l.rowid WHERE l.fk_propal=".$id." ORDER BY l.rang,l.rowid") as $l) {
             if ((float) $l->qty !== (float) (int) $l->qty) {
                 throw new RuntimeException('Unexpected fractional quotation quantity');
             }
@@ -48,6 +48,7 @@ final class CustomerQuotationReader
                 'part_number'=>$l->part_number, 'manufacturer'=>$l->manufacturer,
                 'date_code'=>$l->date_code, 'lead_time'=>$l->lead_time,
                 'part_condition'=>$l->part_condition,
+                'packaging'=>$l->packaging,
             ];
         }
         return [
