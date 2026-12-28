@@ -35,7 +35,7 @@ class ErpController extends Controller
                     ->join('sourcing_requests as rfq', 'rfq.id', '=', 'links.sourcing_request_id')
                     ->whereIn('links.status', ['creating_company', 'creating_contact', 'write_uncertain'])
                     ->orderByDesc('links.id')->limit(100)
-                    ->get(['links.id', 'rfq.reference', 'rfq.company', 'links.status', 'links.erp_thirdparty_id', 'links.erp_contact_id', 'links.last_error_code', 'links.updated_at']),
+                    ->get(['links.id', 'links.sourcing_request_id', 'rfq.reference', 'rfq.company', 'links.status', 'links.erp_thirdparty_id', 'links.erp_contact_id', 'links.last_error_code', 'links.updated_at']),
                 'attention_runs' => DB::table('erp_rfq_sync_runs as runs')
                     ->join('sourcing_requests as rfq', 'rfq.id', '=', 'runs.sourcing_request_id')
                     ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('erp_rfq_sync_runs as newer')->whereColumn('newer.sourcing_request_id', 'runs.sourcing_request_id')->whereColumn('newer.id', '>', 'runs.id'))
@@ -68,6 +68,72 @@ class ErpController extends Controller
             'skipped' => (clone $unmapped)->where('runs.status', 'skipped')->count(),
             'legacy' => DB::table('sourcing_requests as rfq')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id', 'rfq.id'))->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id', 'rfq.id'))->count(),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    public function recoverMapping(Request $request, int $mapping, \App\Services\Erp\CustomerMatch $match): RedirectResponse
+    {
+        $data = $request->validate([
+            'confirmed' => ['accepted'],
+            'company_id' => ['required','integer','min:1'],
+            'contact_id' => ['required','integer','min:1'],
+            'reason' => ['required','string','min:10','max:1000'],
+        ]);
+        if (!config('erp.enabled') || config('erp.writes_enabled')) return back()->withErrors(['recover' => 'Recovery requires ERP enabled and remote writes disabled.']);
+        try {
+            $ok = Cache::lock('erp:customer-creation',7200)->block(3,function () use ($request,$mapping,$match,$data) {
+                $link = DB::table('erp_rfq_links')->where('id',$mapping)->first();
+                if (!$link || !in_array($link->status,['creating_company','creating_contact','write_uncertain'],true)) return false;
+                $row = SourcingRequest::find($link->sourcing_request_id);
+                if (!$row || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id',$row->id)->whereIn('status',['queued','processing'])->exists()) return false;
+                $companyId = (int) $data['company_id'];
+                $contactId = (int) $data['contact_id'];
+                if (($link->erp_thirdparty_id !== null && (int) $link->erp_thirdparty_id !== $companyId)
+                    || ($link->erp_contact_id !== null && (int) $link->erp_contact_id !== $contactId)) return false;
+                $screen = $match->preflight($row);
+                $companies = $screen['company']['candidates'] ?? [];
+                $contacts = $screen['contact_candidates'] ?? [];
+                if (count($companies)!==1 || count($contacts)!==1
+                    || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
+                    || !($screen['contact_scan_complete'] ?? false)
+                    || !($companies[0]['name_match'] ?? false) || !($companies[0]['country_match'] ?? false)
+                    || (int) $companies[0]['erp_id'] !== $companyId
+                    || (int) $contacts[0]['erp_contact_id'] !== $contactId
+                    || (int) $contacts[0]['erp_thirdparty_id'] !== $companyId) return false;
+                foreach ($screen['local_links'] as $candidate) {
+                    if ((int) $candidate['sourcing_request_id'] === (int) $row->id) continue;
+                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    if (!$previous || $candidate['status'] !== 'synced'
+                        || (int) $candidate['erp_thirdparty_id'] !== $companyId
+                        || strtoupper((string) $previous->country_code) !== strtoupper((string) $row->country_code)
+                        || (mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($row->contact_email))) !== ((int) $candidate['erp_contact_id'] === $contactId)) return false;
+                }
+                return DB::transaction(function () use ($link,$row,$request,$data,$companyId,$contactId) {
+                    if (DB::table('erp_rfq_links')->where('id',$link->id)->first() != $link
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id',$row->id)->whereIn('status',['queued','processing'])->exists()
+                        || $row->fresh()?->only(['company','country_code','contact_email','contact_name']) !== $row->only(['company','country_code','contact_email','contact_name'])) return false;
+                    DB::table('erp_rfq_links')->where('id',$link->id)->update([
+                        'erp_thirdparty_id'=>$companyId,'erp_contact_id'=>$contactId,'status'=>'synced',
+                        'last_error_code'=>null,'synced_at'=>now(),'updated_at'=>now(),
+                    ]);
+                    DB::table('erp_mapping_recoveries')->insert([
+                        'sourcing_request_id'=>$row->id,'mapping_id'=>$link->id,'actor_id'=>$request->user()->id,
+                        'before_mapping'=>json_encode($link,JSON_THROW_ON_ERROR),
+                        'after_mapping'=>json_encode(DB::table('erp_rfq_links')->where('id',$link->id)->first(),JSON_THROW_ON_ERROR),
+                        'reason'=>$data['reason'],'created_at'=>now(),
+                    ]);
+                    DB::table('erp_rfq_sync_runs')->insert([
+                        'sourcing_request_id'=>$row->id,'status'=>'synced','reason_code'=>'verified_mapping_recovery',
+                        'candidate_company_id'=>$companyId,'requested_by'=>$request->user()->id,'approved_by'=>$request->user()->id,
+                        'approved_at'=>now(),'started_at'=>now(),'finished_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+                    ]);
+                    return true;
+                });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withErrors(['recover'=>'Recovery failed. Refresh and inspect before retrying.']);
+        }
+        return $ok ? back() : back()->withErrors(['recover'=>'Recovery blocked: active run, conflicting mapping or incomplete ERP identity match.']);
     }
 
     public function linkExisting(Request $request, int $rfq, \App\Services\Erp\CustomerMatch $match): RedirectResponse
