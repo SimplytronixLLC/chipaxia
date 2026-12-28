@@ -18,6 +18,22 @@ const syncBusy=ref<number|null>(null);
 const syncError=ref<Record<number,string>>({});
 const approvalChecks=ref<Record<number,boolean>>({});
 const emailDrafts=ref<Record<number,{subject:string;body:string;confirmed:boolean;pdf_sha256:string|null}>>({});
+function emailPreviewBlocks(body:string){
+    const labels=['Part Number','Manufacturer','Quantity','Date Code','Lead Time','Condition','Packaging','Unit Price','Line Subtotal','Tax','Line Total'];
+    return body.replace(/\r\n?/g,'\n').split(/\n[ \t]*\n/).map(block=>{
+        const lines=block.split('\n');
+        const cells:{label:string,value:string}[]=[];
+        if(lines.length===12 && /^Line [0-9]+$/.test(lines[0])){
+            for(const [i,label] of labels.entries()){
+                const line=lines[i+1];
+                const match=label==='Tax'?line.match(/^(Tax \([0-9]+\.[0-9]{2}%\)): (.*)$/):line.startsWith(label+': ')?[line,label,line.slice(label.length+2)]:null;
+                if(!match)break;
+                cells.push({label:match[1],value:match[2]});
+            }
+        }
+        return {text:block,title:lines[0],tables:cells.length===labels.length?[cells.slice(0,7),cells.slice(7)]:[]};
+    });
+}
 function previewEmail(q:typeof props.quotations[number]){
     const usd=(n:bigint,places=2)=>'USD '+String(n/10n**BigInt(places))+'.'+String(n%10n**BigInt(places)).padStart(places,'0');
     let subtotal=0n,tax=0n;
@@ -285,8 +301,25 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <button v-else type="button" class="rounded border px-3 py-1" @click="previewEmail(q)">Preview customer email</button>
 <div v-if="emailDrafts[q.id] && !q.email_status" class="space-y-2 rounded border p-3">
 <p>To: {{q.customer_email}}</p>
-<label class="block">Subject<input v-model="emailDrafts[q.id].subject" class="block w-full rounded border p-2" maxlength="200"/></label>
-<label class="block">Message<textarea v-model="emailDrafts[q.id].body" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
+<label class="block">Subject<input v-model="emailDrafts[q.id].subject" @input="emailDrafts[q.id].confirmed=false" class="block w-full rounded border p-2" maxlength="200"/></label>
+<div class="rounded border bg-white p-4 text-sm text-slate-800">
+<p class="mb-3 font-semibold">Formatted email preview</p>
+<div v-for="(block,bi) in emailPreviewBlocks(emailDrafts[q.id].body)" :key="bi">
+<template v-if="block.tables.length">
+<p class="mb-1 font-semibold">{{block.title}}</p>
+<div v-for="(cells,ti) in block.tables" :key="ti" class="mb-4 overflow-x-auto">
+<table class="w-full border-collapse text-xs">
+<thead><tr><th v-for="cell in cells" :key="cell.label" class="border border-slate-300 bg-[#17365d] p-2 text-left text-white">{{cell.label}}</th></tr></thead>
+<tbody><tr><td v-for="cell in cells" :key="cell.label" class="border border-slate-300 p-2 align-top">{{cell.value}}</td></tr></tbody>
+</table>
+</div>
+</template>
+<p v-else class="mb-3 whitespace-pre-wrap break-words">{{block.text}}</p>
+</div>
+</div>
+<details class="rounded border p-2"><summary class="cursor-pointer">Edit email message</summary>
+<label class="block">Message<textarea v-model="emailDrafts[q.id].body" @input="emailDrafts[q.id].confirmed=false" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
+</details>
 <p>Attachment: {{q.erp_reference}}.pdf</p><p v-if="emailDrafts[q.id].pdf_sha256!==q.pdf_sha256" class="text-red-700">PDF changed. Preview the customer email again.</p>
 <label class="block"><input v-model="emailDrafts[q.id].confirmed" type="checkbox"/> I have reviewed the recipient, message and official PDF and authorize sending.</label>
 <p v-if="!q.email_enabled">Email sending is disabled in configuration.</p>
