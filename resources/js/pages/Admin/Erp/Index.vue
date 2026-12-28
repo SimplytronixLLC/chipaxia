@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 
 defineProps<{
+    erp_url: string | null;
     health: {
         currency: string;
         status: 'connected' | 'disabled' | 'error';
@@ -29,6 +30,7 @@ function refresh() {
     <AdminLayout>
         <template #title>ERP Integration</template>
         <template #actions>
+            <a v-if="erp_url" :href="erp_url" target="_blank" rel="noopener noreferrer" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">Open Dolibarr ERP ↗</a>
             <button type="button" :disabled="checking" @click="refresh" class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">
                 {{ checking ? 'Checking…' : 'Test connection' }}
             </button>
