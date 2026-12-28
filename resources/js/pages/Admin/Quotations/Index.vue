@@ -5,10 +5,10 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import AdminChoice from '@/components/AdminChoice.vue';
 import SupplierAutocomplete from '@/components/SupplierAutocomplete.vue';
 
-type TaxLine = {id:number;part_number:string;manufacturer:string;date_code:string;lead_time:string;part_condition:string;quantity:number;unit_price_scaled:number;tax_rate_basis_points:number|null};
+type TaxLine = {id:number;part_number:string;manufacturer:string;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;quantity:number;unit_price_scaled:number;tax_rate_basis_points:number|null};
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
-type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;cost:string};
-type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
+type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;cost:string};
+type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;supplier_reference:string;cost:string;price:string};
 const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;sourcing_request_id:number;rfq_reference:string|null;payment_terms:string|null;delivery_terms:string|null;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;pdf_sha256:string|null;email_status:string|null;email_enabled:boolean;customer_name:string;customer_email:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
@@ -26,7 +26,7 @@ function previewEmail(q:typeof props.quotations[number]){
         const rate=BigInt(l.tax_rate_basis_points??0);
         const lineTax=(net*rate+5000n)/10000n;
         subtotal+=net;tax+=lineTax;
-        return ['Line '+(i+1),'Part Number: '+l.part_number,'Manufacturer: '+l.manufacturer,'Quantity: '+l.quantity+' PCS','Date Code: '+l.date_code,'Lead Time: '+l.lead_time,'Condition: '+l.part_condition,'Unit Price: '+usd(BigInt(l.unit_price_scaled),4),'Line Subtotal: '+usd(net),'Tax ('+(Number(rate)/100).toFixed(2)+'%): '+usd(lineTax),'Line Total: '+usd(net+lineTax)].join('\n');
+        return ['Line '+(i+1),'Part Number: '+l.part_number,'Manufacturer: '+l.manufacturer,'Quantity: '+l.quantity+' PCS','Date Code: '+l.date_code,'Lead Time: '+l.lead_time,'Condition: '+l.part_condition,'Packaging: '+(l.packaging||'Not specified'),'Unit Price: '+usd(BigInt(l.unit_price_scaled),4),'Line Subtotal: '+usd(net),'Tax ('+(Number(rate)/100).toFixed(2)+'%): '+usd(lineTax),'Line Total: '+usd(net+lineTax)].join('\n');
     });
     const rfq=q.rfq_reference;
     emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
@@ -80,16 +80,16 @@ function confirmTax(q:typeof props.quotations[number]){
         onSuccess:()=>{taxChecks.value[q.id]=false;},onFinish:()=>{taxBusy.value=null;}
     });
 }
-const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',supplier_reference:'',cost:'',price:''});
+const blank=():Line=>({offers:[],selected_offer:null,part_number:'',manufacturer:'',quantity:1,date_code:'',lead_time:'',part_condition:'Original New',packaging:'',supplier_reference:'',cost:'',price:''});
 const date=new Date(); date.setDate(date.getDate()+7);
 const form=useForm({rfq_id:0,currency:'USD',valid_until:date.toISOString().slice(0,10),payment_terms:'',delivery_terms:'',lines:[blank()]});
 const selected=computed(()=>props.rfqs.find(r=>r.id===Number(form.rfq_id)));
 function changeRfq(id:number){if(form.rfq_id===id)return;if(form.lines.some(l=>l.part_number||l.offers.length)&&!window.confirm('Changing RFQ resets quotation lines. Continue?'))return;form.rfq_id=id;form.lines=[blank()];populate();}
-function addOffer(l:Line){l.offers.push({supplier_reference:'',manufacturer:l.manufacturer,quantity:l.quantity,date_code:'',lead_time:'',part_condition:'Original New',cost:''});}
-function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||!o.saved_id||o.saved_context!==offerContext(l)||o.quantity<l.quantity||scaled(o.cost)===null)return;l.selected_offer=i;Object.assign(l,{supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost,price:''});calculatePrice(l);}
+function addOffer(l:Line){l.offers.push({supplier_reference:'',manufacturer:l.manufacturer,quantity:l.quantity,date_code:'',lead_time:'',part_condition:'Original New',packaging:'',cost:''});}
+function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||!o.saved_id||o.saved_context!==offerContext(l)||o.quantity<l.quantity||scaled(o.cost)===null)return;l.selected_offer=i;Object.assign(l,{supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,packaging:o.packaging??null,cost:o.cost,price:''});calculatePrice(l);}
 function invalidateOffer(l:Line){l.selected_offer=null;l.cost='';l.price='';l.supplier_reference='';}
 function populate(){const r=selected.value;if(r&&form.lines.length===1&&!form.lines[0].part_number){Object.assign(form.lines[0],{part_number:r.part_number,manufacturer:r.manufacturer??'',quantity:r.quantity});}}
-function submit(){form.transform(data=>({...data,lines:data.lines.map(l=>({...l,supplier_offer_record_id:l.selected_offer===null?null:l.offers[l.selected_offer]?.saved_id??null,offers:l.offers.map(o=>({supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:o.quantity,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost}))}))})).post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
+function submit(){form.transform(data=>({...data,lines:data.lines.map(l=>({...l,supplier_offer_record_id:l.selected_offer===null?null:l.offers[l.selected_offer]?.saved_id??null,offers:l.offers.map(o=>({supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:o.quantity,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,packaging:o.packaging??null,cost:o.cost}))}))})).post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
 const historyError=ref('');
 async function loadOffers(l:Line){
     const context=offerContext(l);
@@ -102,7 +102,7 @@ async function loadOffers(l:Line){
         for(const o of page.data){
             if(l.offers.length>=30)break;
             if(o.part_number!==l.part_number||Number(o.requested_quantity)!==Number(l.quantity)||l.offers.some(x=>x.saved_id===o.id||x.external_key===o.external_key))continue;
-            l.offers.push({external_key:o.external_key,saved_id:o.id,sync_status:o.sync_status,erp_reference:o.erp_reference,sync_error:o.sync_error,saved_context:context,supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:Number(o.available_quantity),date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:(Number(o.unit_cost_scaled)/10000).toFixed(4)});
+            l.offers.push({external_key:o.external_key,saved_id:o.id,sync_status:o.sync_status,erp_reference:o.erp_reference,sync_error:o.sync_error,saved_context:context,supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:Number(o.available_quantity),date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,packaging:o.packaging??null,cost:(Number(o.unit_cost_scaled)/10000).toFixed(4)});
         }
         if(page.last_page>1)historyError.value='Showing latest 100 records only.';
     }catch(e){historyError.value=e instanceof Error?e.message:'Unable to load offers';}
@@ -162,7 +162,7 @@ async function saveOffer(l:Line,o:Offer){
             external_key:o.external_key,sourcing_request_id:form.rfq_id,
             supplier_reference:o.supplier_reference,part_number:l.part_number,
             manufacturer:o.manufacturer,requested_quantity:l.quantity,available_quantity:o.quantity,
-            date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,currency:'USD',cost:o.cost
+            date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,packaging:o.packaging??null,currency:'USD',cost:o.cost
         };
         const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length);
         const csrf=document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
@@ -225,6 +225,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<SupplierAutocomplete v-if="field.key==='supplier_reference'" :model-value="line.supplier_reference" :suppliers="suppliers" :readonly="line.offers.length>0" @update:model-value="line.supplier_reference=$event"/><input v-else v-model="line[field.key]" :readonly="line.offers.length>0 && field.key!=='price' && field.key!=='part_number'" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Quantity<input v-model.number="line.quantity" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.offers.length===0 && (line.part_condition=String($event))"/></label>
+<label class="text-sm">Packaging<input class="w-full rounded border p-2" v-model="line.packaging" maxlength="100" placeholder="Reel, Tray, Tube, Bulk" :disabled="line.offers.length>0"/></label>
 </div>
 <div class="space-y-2 rounded border bg-slate-50 p-3">
 <div class="flex justify-between"><strong>Supplier offers (internal)</strong><button type="button" :disabled="!form.rfq_id" class="rounded border px-2 py-1" @click="loadOffers(line)">Load saved offers</button><button type="button" :disabled="line.offers.length>=30" class="rounded border px-2 py-1" @click="addOffer(line);invalidateOffer(line)">Add supplier offer</button></div>
@@ -234,6 +235,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <label v-for="field in ['manufacturer','date_code','lead_time','cost'] as const" :key="field" class="text-sm">{{field.replaceAll('_',' ')}}<input v-model="offer[field]" :readonly="!!offer.external_key" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Available quantity<input v-model.number="offer.quantity" :readonly="!!offer.external_key" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Condition<AdminChoice label="Supplier condition" :model-value="offer.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="!offer.external_key && (offer.part_condition=String($event));invalidateOffer(line)"/></label>
+<label class="text-sm">Packaging<input class="w-full rounded border p-2" v-model="offer.packaging" maxlength="100" placeholder="Reel, Tray, Tube, Bulk" :disabled="!!offer.external_key" @input="invalidateOffer(line)"/></label>
 </div>
 <p v-if="offer.save_error" class="text-sm text-red-700">{{offer.save_error}}</p><p v-if="offer.saved_id" class="text-sm">Saved offer #{{offer.saved_id}} · ERP: {{offer.sync_status}} <span v-if="offer.erp_reference">· {{offer.erp_reference}}</span></p><p v-if="offer.sync_error" class="text-sm text-amber-700">{{offer.sync_error}}</p><button v-if="offer.saved_id && offer.sync_status!=='synced'" type="button" :disabled="offer.recovering" class="rounded border px-2 py-1 text-sm disabled:opacity-40" @click="reconcileOffer(offer)">{{offer.recovering?'Checking…':'Reconcile ERP'}}</button><p v-if="offer.recovery_message" class="text-sm">{{offer.recovery_message}}</p><div class="flex gap-2"><button type="button" :disabled="!form.rfq_id || offer.saving || !!offer.saved_id" class="rounded border px-2 py-1 disabled:opacity-40" @click="saveOffer(line,offer)">{{offer.saving?'Saving…':offer.saved_id?'Saved':'Save offer'}}</button><button type="button" :disabled="!offer.saved_id || offer.saved_context!==offerContext(line) || offer.quantity<line.quantity || scaled(offer.cost)===null" class="rounded border px-2 py-1 disabled:opacity-40" @click="chooseOffer(line,j)">{{line.selected_offer===j?'Finalized supplier':'Finalize supplier'}}</button><button type="button" class="text-red-700" @click="line.offers.splice(j,1);invalidateOffer(line)">Remove offer</button></div>
 </div>
