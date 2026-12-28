@@ -41,6 +41,10 @@ class SupplierOfferSyncService
             'part_condition' => $offer->part_condition,
         ];
 
+        if ($offer->packaging !== null && $offer->packaging !== '') {
+            $payload['packaging'] = $offer->packaging;
+        }
+
         $remote = $this->client->supplierOffer($offer->external_key);
         if ($remote === null) {
             if ($offer->sync_status !== 'pending' || $offer->erp_proposal_id !== null) {
