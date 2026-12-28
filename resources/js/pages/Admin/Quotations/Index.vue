@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import AdminChoice from '@/components/AdminChoice.vue';
 
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Line = {part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;supplier_reference:string;cost:string;price:string};
@@ -23,8 +24,8 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p class="text-sm text-slate-600">Local drafts only. No ERP writes or email dispatch.</p>
 <form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
 <div class="grid gap-3 md:grid-cols-3">
-<label class="text-sm">RFQ<select v-model.number="form.rfq_id" class="block w-full rounded border p-2" required @change="populate"><option :value="0" disabled>Select RFQ</option><option v-for="r in rfqs" :key="r.id" :value="r.id">{{r.reference}} · {{r.company}} · {{r.part_number}}</option></select></label>
-<label class="text-sm">Currency<select v-model="form.currency" class="block w-full rounded border p-2"><option>USD</option><option>INR</option></select></label>
+<label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="form.rfq_id=Number($event);populate()"/></label>
+<label class="text-sm">Currency<AdminChoice label="Currency" :model-value="form.currency" :options="['USD','INR'].map(v=>({value:v,label:v}))" @update:model-value="form.currency=String($event)"/></label>
 <label class="text-sm">Valid until<input v-model="form.valid_until" type="date" required class="block w-full rounded border p-2"/></label>
 </div>
 <p v-if="selected" class="text-sm">{{selected.company}} · {{selected.contact_name}} · {{selected.contact_email}} · {{selected.country_code}}</p>
@@ -34,7 +35,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div class="grid gap-3 md:grid-cols-3">
 <label v-for="field in fields" :key="field.key" class="text-sm">{{field.label}}<input v-model="line[field.key]" :required="field.key!=='supplier_reference'" class="block w-full rounded border p-2"/></label>
 <label class="text-sm">Quantity<input v-model.number="line.quantity" type="number" min="1" max="1000000" required class="block w-full rounded border p-2"/></label>
-<label class="text-sm">Condition<select v-model="line.part_condition" class="block w-full rounded border p-2"><option v-for="condition in conditions" :key="condition">{{condition}}</option></select></label>
+<label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.part_condition=String($event)"/></label>
 </div>
 </div>
 <button type="button" :disabled="form.lines.length>=100" class="rounded border px-3 py-2" @click="form.lines.push(blank())">Add line</button>
