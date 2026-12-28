@@ -63,6 +63,7 @@ final class QuotationEmailController extends Controller
         try {
             $sent=Mail::raw($data['body'],function ($message) use ($data,$bytes,$name) {
                 $message->to($data['recipient'])->subject($data['subject'])->attachData($bytes,$name,['mime'=>'application/pdf']);
+                $message->getSymfonyMessage()->html(self::formatBody($data['body']));
             });
             if (!$sent) throw new \RuntimeException('Mail transport did not confirm submission.');
             DB::transaction(function () use ($id,$quotation,$request) {
@@ -78,5 +79,47 @@ final class QuotationEmailController extends Controller
             return back()->withErrors(['email'=>'Delivery uncertain. Check mail records before any resend.']);
         }
         return redirect()->route('admin.quotations.index');
+    }
+
+    private static function formatBody(string $body): string
+    {
+        $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $table = static function (array $headers, array $values) use ($escape): string {
+            $html = '<table cellpadding="7" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:13px"><thead><tr>';
+            foreach ($headers as $header) {
+                $html .= '<th scope="col" style="border:1px solid #cbd5e1;background:#17365d;color:#ffffff;text-align:left">'.$escape($header).'</th>';
+            }
+            $html .= '</tr></thead><tbody><tr>';
+            foreach ($values as $value) {
+                $html .= '<td style="border:1px solid #cbd5e1;vertical-align:top">'.$escape($value).'</td>';
+            }
+            return $html.'</tr></tbody></table>';
+        };
+        $html = '<div style="font-family:Arial,sans-serif;color:#1f2937;font-size:14px;line-height:1.5">';
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        foreach (preg_split('/\n[ \t]*\n/', $body) as $block) {
+            $lines = explode("\n", $block);
+            $labels = ['Part Number','Manufacturer','Quantity','Date Code','Lead Time','Condition','Packaging','Unit Price','Line Subtotal','Tax','Line Total'];
+            $headers = [];
+            $values = [];
+            if (count($lines) === 12 && preg_match('/^Line [0-9]+$/D', $lines[0])) {
+                foreach ($labels as $i => $label) {
+                    $pattern = $label === 'Tax' ? '/^(Tax \([0-9]+\.[0-9]{2}%\)): (.*)$/D' : '/^('.preg_quote($label, '/').'): (.*)$/D';
+                    if (!preg_match($pattern, $lines[$i+1], $match)) {
+                        break;
+                    }
+                    $headers[] = $match[1];
+                    $values[] = $match[2];
+                }
+            }
+            if (count($headers) === count($labels)) {
+                $html .= '<p style="font-weight:bold;margin-bottom:4px">'.$escape($lines[0]).'</p>';
+                $html .= $table(array_slice($headers,0,7),array_slice($values,0,7));
+                $html .= $table(array_slice($headers,7),array_slice($values,7));
+            } else {
+                $html .= '<p style="margin:0 0 14px">'.nl2br($escape($block), false).'</p>';
+            }
+        }
+        return $html.'</div>';
     }
 }
