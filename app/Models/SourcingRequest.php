@@ -15,6 +15,8 @@ class SourcingRequest extends Model
         'contact_name',
         'contact_email',
         'company',
+        'country_code',
+        'contact_phone',
         'part_number',
         'manufacturer',
         'part_id',
