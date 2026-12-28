@@ -250,8 +250,9 @@ const conditions=['Original New','NOS','Original New - Open Packaging','Refurbis
 const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:'Manufacturer'},{key:'date_code',label:'Date code'},{key:'lead_time',label:'Lead time'},{key:'supplier_reference',label:'Supplier reference (internal)'},{key:'cost',label:'Unit cost (internal)'},{key:'price',label:'Unit selling price'}] as const;
 </script>
 <template>
-<Head title="Quotations"/>
+<Head title="Sales Quotations"/>
 <AdminLayout>
+<template #title>Sales Quotations</template>
 <div class="space-y-4 p-4 text-slate-900">
 <header class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0b1220] px-5 py-4 text-white">
 <div><p class="text-[11px] font-medium uppercase tracking-widest text-amber-400">Sales workspace</p><h1 class="text-xl font-semibold">Sales quotations</h1><p class="text-xs text-slate-300">Manage pricing, approval, PDFs and customer delivery.</p></div>
