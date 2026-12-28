@@ -36,8 +36,22 @@ class SourcingRequestController extends Controller
             ],
             'matched_part' => $part ? ChipaxiaPresenter::part($part, $request->user()?->id) : null,
             'lifecycle_needs' => ['eol', 'obsolete', 'hard_to_find', 'excess_recovery', 'cost_reduction'],
+            'countries' => $this->countries(),
             'urgencies' => ['standard', 'urgent', 'production_stop'],
         ]);
+    }
+
+    private function countries(): array
+    {
+        $countries = [];
+        foreach (\ResourceBundle::getLocales('') ?: [] as $locale) {
+            $code = \Locale::getRegion($locale);
+            if (preg_match('/^[A-Z]{2}$/', $code) && !in_array($code, ['ZZ', 'XA', 'XB', 'EU', 'UN'], true)) {
+                $countries[$code] = \Locale::getDisplayRegion('en_'.$code, 'en');
+            }
+        }
+        asort($countries);
+        return $countries;
     }
 
     public function store(Request $request): RedirectResponse
@@ -46,6 +60,8 @@ class SourcingRequestController extends Controller
             'contact_name' => ['required', 'string', 'min:2', 'max:120'],
             'contact_email' => ['required', 'email', 'max:160'],
             'company' => ['required', 'string', 'min:2', 'max:160'],
+            'country_code' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($this->countries()))],
+            'contact_phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+().\\s-]+$/'],
             'part_number' => ['required', 'string', 'min:2', 'max:120', 'regex:/[A-Za-z0-9]/'],
             'manufacturer' => ['nullable', 'string', 'max:120'],
             'quantity' => ['required', 'integer', 'min:1', 'max:10000000'],
@@ -89,6 +105,8 @@ class SourcingRequestController extends Controller
                 "Urgency: {$sourcingRequest->urgency}",
                 "Contact: {$sourcingRequest->contact_name}, {$sourcingRequest->company}",
                 "Email: {$sourcingRequest->contact_email}",
+                "Country: {$sourcingRequest->country_code}",
+                "Phone: {$sourcingRequest->contact_phone}",
                 '',
                 (string) $sourcingRequest->notes,
             ]),
