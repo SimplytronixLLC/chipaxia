@@ -124,7 +124,7 @@ trait CustomerQuotationEndpoints
     {
         $user = $this->quotationUser(true);
         if (!$user->hasRight('chipaxia', 'customerquotation', 'approve')
-            || !$user->hasRight('propal', 'valider')) {
+            || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && !$user->hasRight('propal', 'propal_advance', 'validate'))) {
             throw new RestException(403, 'Quotation approval denied');
         }
         if (!is_array($request_data) || ($request_data['quote_uuid'] ?? null) !== $uuid) {
@@ -138,10 +138,10 @@ trait CustomerQuotationEndpoints
             }
             CustomerQuotationVerifier::verify($request_data, $saved, $saved['proposal_id']);
             $proposal = new Propal($this->db);
-            if ($proposal->fetch($saved['proposal_id']) <= 0 || (int)$proposal->statut !== 0) {
+            if ($proposal->fetch($saved['proposal_id']) <= 0 || (int)$proposal->status !== 0) {
                 throw new RuntimeException('Draft unavailable');
             }
-            if ($proposal->valid($user) <= 0) {
+            if ($proposal->valid($user, 1) <= 0) {
                 throw new RuntimeException('Native validation failed');
             }
             $validated = $this->quotationRead($uuid);
