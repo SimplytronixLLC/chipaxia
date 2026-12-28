@@ -10,6 +10,34 @@ type Rfq = {id:number;reference:string;company:string;contact_name:string;contac
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;supplier_reference:string;cost:string;price:string};
 const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;sourcing_request_id:number;rfq_reference:string|null;payment_terms:string|null;delivery_terms:string|null;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;pdf_sha256:string|null;email_status:string|null;email_enabled:boolean;customer_name:string;customer_email:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
+const showCreate=ref(false);
+const quoteSearch=ref('');
+const quoteFilter=ref('all');
+const expandedQuotes=ref<Record<number,boolean>>({});
+const dashboardStats=computed(()=>[
+    {label:'Recent quotations',value:props.quotations.length,key:'all',tone:'bg-slate-100 text-slate-700'},
+    {label:'Drafts',value:props.quotations.filter(q=>q.status==='draft').length,key:'draft',tone:'bg-amber-100 text-amber-800'},
+    {label:'Approved',value:props.quotations.filter(q=>q.status==='approved').length,key:'approved',tone:'bg-emerald-100 text-emerald-800'},
+    {label:'Email submitted',value:props.quotations.filter(q=>q.email_status==='submitted').length,key:'sent',tone:'bg-blue-100 text-blue-800'},
+]);
+const visibleQuotes=computed(()=>props.quotations.filter(q=>{
+    const term=quoteSearch.value.trim().toLowerCase();
+    return (quoteFilter.value==='all'||(quoteFilter.value==='sent'?q.email_status==='submitted':q.status===quoteFilter.value))
+        && (!term||[q.id,q.erp_reference,q.rfq_reference,q.customer_company,q.customer_email,...q.lines.map(l=>l.part_number)].join(' ').toLowerCase().includes(term));
+}));
+function quoteValue(q:typeof props.quotations[number]){
+    const cents=q.lines.reduce((sum,l)=>{const net=(BigInt(l.unit_price_scaled)*BigInt(l.quantity)+50n)/100n;return sum+net+(net*BigInt(l.tax_rate_basis_points??0)+5000n)/10000n;},0n);
+    return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(cents)/100);
+}
+function quoteStage(q:typeof props.quotations[number]){
+    if(q.email_status==='write_uncertain'||q.erp_sync_status==='write_uncertain'||q.erp_validation_status==='write_uncertain')return 'Needs review';
+    if(q.email_status==='submitted')return 'Email submitted';
+    if(q.pdf_ready)return 'PDF ready';
+    if(q.status==='approved')return 'Approved';
+    if(q.erp_sync_status==='synced')return 'Awaiting approval';
+    if(q.external_key)return 'ERP processing';
+    return q.tax_confirmed_at?'Ready to sync':'Confirm tax';
+}
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
 const taxBusy=ref<number|null>(null);
@@ -224,10 +252,16 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <template>
 <Head title="Quotations"/>
 <AdminLayout>
-<div class="space-y-5 p-4 text-slate-900">
-<h1 class="text-xl font-semibold">Sales quotations</h1>
-<p class="text-sm text-slate-600">Create, synchronize and approve quotations before generating PDFs and authorizing customer email.</p>
-<form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
+<div class="space-y-4 p-4 text-slate-900">
+<header class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0b1220] px-5 py-4 text-white">
+<div><p class="text-[11px] font-medium uppercase tracking-widest text-amber-400">Sales workspace</p><h1 class="text-xl font-semibold">Sales quotations</h1><p class="text-xs text-slate-300">Manage pricing, approval, PDFs and customer delivery.</p></div>
+<button type="button" class="rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950" @click="showCreate=!showCreate">{{showCreate?'Close editor':'+ New quotation'}}</button>
+</header>
+<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+<button v-for="stat in dashboardStats" :key="stat.key" type="button" class="rounded-lg border bg-white p-3 text-left shadow-sm" :class="quoteFilter===stat.key?'ring-2 ring-amber-400':''" @click="quoteFilter=stat.key"><span class="inline-block rounded px-2 py-1 text-xs font-medium" :class="stat.tone">{{stat.label}}</span><div class="mt-2 text-2xl font-semibold tabular-nums">{{stat.value}}</div></button>
+</div>
+<form v-show="showCreate" class="space-y-3 rounded-lg border bg-white p-4" @submit.prevent="submit">
+<h2 class="font-semibold">Create quotation</h2>
 <div class="grid gap-3 md:grid-cols-3">
 <label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="changeRfq(Number($event))"/></label>
 <label class="text-sm">Currency<input value="USD" readonly class="block w-full rounded border bg-slate-50 p-2"/></label>
@@ -271,8 +305,17 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <div v-if="form.hasErrors" class="text-sm text-red-700"><p v-for="(error,key) in form.errors" :key="key">{{key}}: {{error}}</p></div>
 <button :disabled="form.processing || form.lines.some(l=>l.offers.length>0 && (l.selected_offer===null || l.offers[l.selected_offer]?.quantity<l.quantity))" class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">Save draft</button>
 </form>
-<div class="rounded border bg-white p-4"><h2 class="font-semibold">Recent quotations</h2><div v-for="q in quotations" :key="q.id" class="border-b py-2 text-sm">Draft #{{q.id}} · {{q.customer_company}} · {{q.currency}} · {{q.status}} · Valid until {{q.valid_until}}
-<p>ERP: {{q.erp_sync_status==='pending'?(q.external_key?'Awaiting synchronization':'Not queued'):q.erp_sync_status}} {{q.erp_reference??''}} · Tax: {{q.tax_confirmed_at?'Confirmed':'Unconfirmed'}}</p>
+<section class="rounded-xl border bg-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3 border-b p-3"><div><h2 class="font-semibold">Quotation register</h2><p class="text-xs text-slate-500">{{visibleQuotes.length}} of {{quotations.length}} recent records</p></div><div class="flex flex-wrap gap-2"><input v-model="quoteSearch" aria-label="Search quotations" placeholder="Search customer, part or reference" class="w-64 max-w-full rounded-md border px-3 py-2 text-sm"/><select v-model="quoteFilter" aria-label="Filter quotations" class="rounded-md border px-2 py-2 text-sm"><option value="all">All statuses</option><option value="draft">Drafts</option><option value="approved">Approved</option><option value="sent">Email submitted</option></select></div></div>
+<div v-for="q in visibleQuotes" :key="q.id" class="border-b last:border-b-0 text-sm">
+<button type="button" class="grid w-full grid-cols-2 items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 lg:grid-cols-[1fr_1.4fr_1fr_1fr_1fr_auto]" :aria-expanded="!!expandedQuotes[q.id]" @click="expandedQuotes[q.id]=!expandedQuotes[q.id]">
+<div><div class="font-semibold text-slate-900">{{q.erp_reference||'Draft #'+q.id}}</div><div class="text-xs text-slate-500">{{q.rfq_reference||'No RFQ reference'}}</div></div>
+<div><div class="font-medium">{{q.customer_company}}</div><div class="truncate text-xs text-slate-500">{{q.lines.map(l=>l.part_number).join(', ')}}</div></div>
+<div><div class="font-semibold tabular-nums">{{quoteValue(q)}}</div><div class="text-xs text-slate-500">{{q.tax_confirmed_at?'Total USD':'Estimated USD'}}</div></div>
+<div><span class="rounded-full px-2 py-1 text-xs font-medium" :class="q.email_status==='submitted'?'bg-blue-100 text-blue-800':q.status==='approved'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'">{{quoteStage(q)}}</span></div>
+<div class="text-xs text-slate-600">Valid until<br/>{{q.valid_until}}</div><span class="text-right text-slate-500">{{expandedQuotes[q.id]?'−':'+'}}</span>
+</button>
+<div v-show="expandedQuotes[q.id]" class="space-y-2 border-t bg-slate-50/60 p-4">
+<p class="text-xs text-slate-600">ERP: {{q.erp_sync_status==='pending'?(q.external_key?'Awaiting synchronization':'Not queued'):q.erp_sync_status}} {{q.erp_reference??''}} · Tax: {{q.tax_confirmed_at?'Confirmed':'Unconfirmed'}}</p>
 <div v-if="q.status==='draft' && q.erp_sync_status==='pending' && !q.external_key" class="space-y-2 rounded border p-3">
 <label v-for="l in q.lines" :key="l.id" class="block">{{l.part_number}} · {{l.quantity}} PCS · Tax (%)
 <input :value="taxRate(l)" type="number" min="0" max="100" step="0.01" placeholder="Select rate" class="ml-2 w-28 rounded border p-1" @input="taxRates[l.id]=($event.target as HTMLInputElement).value;taxChecks[q.id]=false"/>
@@ -336,7 +379,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <button type="button" :disabled="!q.email_enabled || !emailDrafts[q.id].confirmed || emailDrafts[q.id].pdf_sha256!==q.pdf_sha256 || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="sendQuotationEmail(q)">Send quotation email</button>
 </div></div>
 <p v-if="syncError[q.id]" class="text-red-700">{{syncError[q.id]}}</p>
-</div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
+</div></div><p v-if="!visibleQuotes.length" class="p-6 text-center text-sm text-slate-500">No matching quotations.</p></section>
 </div>
 </AdminLayout>
 </template>
