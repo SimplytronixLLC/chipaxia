@@ -32,8 +32,32 @@ class DolibarrClient
     }
 
 
+    public function createProspect(string $name, int $countryId): int
+    {
+        if (trim($name) === '' || $countryId < 1) {
+            throw new RuntimeException('Invalid prospect identity.');
+        }
+
+        $id = $this->request('POST', 'thirdparties', [
+            'name' => trim($name),
+            'country_id' => $countryId,
+            'client' => 2,
+            'fournisseur' => 0,
+        ]);
+
+        return $id;
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
+        return $this->request('GET', $endpoint, $query);
+    }
+
+    private function request(string $method, string $endpoint, array $query = []): array|int
+    {
+        if ($method !== 'GET' && !config('erp.writes_enabled', false)) {
+            throw new RuntimeException('ERP writes are disabled.');
+        }
         if (!config('erp.enabled')) {
             throw new RuntimeException('ERP integration is disabled.');
         }
@@ -52,17 +76,19 @@ class DolibarrClient
         $httpStatus = null;
         $outcome = 'error';
         try {
-            $response = Http::acceptJson()
+            $http = Http::acceptJson()
                 ->withHeaders(['DOLAPIKEY' => $key])
                 ->withOptions(['allow_redirects' => false])
                 ->connectTimeout((int) config('erp.connect_timeout', 5))
-                ->timeout((int) config('erp.timeout', 15))
-                ->get($url.'/'.$endpoint, $query);
+                ->timeout((int) config('erp.timeout', 15));
+            $response = $method === 'GET'
+                ? $http->get($url.'/'.$endpoint, $query)
+                : $http->post($url.'/'.$endpoint, $query);
             $httpStatus = $response->status();
 
             if (!$response->successful()) {
                 $message = $response->json('error.message');
-                if ($endpoint === 'thirdparties' && $response->status() === 404
+                if ($method === 'GET' && $endpoint === 'thirdparties' && $response->status() === 404
                     && $message === 'No third parties found') {
                     $outcome = 'empty';
                     return [];
@@ -72,6 +98,13 @@ class DolibarrClient
             }
 
             $data = $response->json();
+            if ($method === 'POST') {
+                if ((!is_int($data) && !(is_string($data) && ctype_digit($data))) || (int) $data < 1) {
+                    throw new RuntimeException('ERP write response uncertain; reconcile before retrying.');
+                }
+                $outcome = 'success';
+                return (int) $data;
+            }
             if (!is_array($data) || (in_array($endpoint, ['thirdparties', 'contacts'], true) && !array_is_list($data))) {
                 throw new RuntimeException('ERP returned an invalid response.');
             }
@@ -84,7 +117,7 @@ class DolibarrClient
         } finally {
             try {
                 DB::table('erp_api_logs')->insert([
-                    'operation' => 'GET '.$endpoint,
+                    'operation' => $method.' '.$endpoint,
                     'outcome' => $outcome,
                     'http_status' => $httpStatus,
                     'duration_ms' => (int) round((hrtime(true) - $started) / 1000000),
