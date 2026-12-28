@@ -8,32 +8,27 @@ use RuntimeException;
 
 class DolibarrClient
 {
-    public function status(string $entity): array
+    public function status(): array
     {
-        return $this->get($entity, 'status');
+        return $this->get('status');
     }
 
-    public function thirdParties(string $entity, int $limit = 20, int $page = 0): array
+    public function thirdParties(int $limit = 20, int $page = 0): array
     {
-        return $this->get($entity, 'thirdparties', [
+        return $this->get('thirdparties', [
             'limit' => max(1, min(100, $limit)),
             'page' => max(0, $page),
         ]);
     }
 
-    private function get(string $entity, string $endpoint, array $query = []): array
+    private function get(string $endpoint, array $query = []): array
     {
-        if (!in_array($entity, ['india', 'usa'], true)) {
-            throw new RuntimeException('Unknown ERP entity.');
+        if (!config('erp.enabled')) {
+            throw new RuntimeException('ERP integration is disabled.');
         }
 
-        $settings = config('erp.entities.'.$entity);
-        if (!config('erp.enabled') || !($settings['enabled'] ?? false)) {
-            throw new RuntimeException('ERP entity is disabled.');
-        }
-
-        $url = rtrim((string) ($settings['base_url'] ?? ''), '/');
-        $key = (string) ($settings['api_key'] ?? '');
+        $url = rtrim((string) config('erp.base_url'), '/');
+        $key = (string) config('erp.api_key');
         $parts = parse_url($url);
         if (!$parts || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment']) || trim($key) === ''
