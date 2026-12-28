@@ -68,6 +68,8 @@ Route::middleware(['auth', 'verified', 'admin'])
 
         Route::post('erp/runs/{run}/approve-contact', [ErpController::class, 'approveContact'])->whereNumber('run')->middleware('throttle:5,1,erp-approval')->name('erp.approve-contact');
 
+        Route::post('erp/runs/{run}/retry', [ErpController::class, 'retrySkipped'])->whereNumber('run')->middleware('throttle:5,1,erp-retry')->name('erp.retry');
+
         Route::get('parts-lookup', [AdminPartController::class, 'lookup'])->name('parts.lookup');
         Route::get('parts/{part}/details', [AdminPartController::class, 'details'])->name('parts.details');
         Route::resource('parts', AdminPartController::class)->only(['index', 'store', 'update', 'destroy']);
