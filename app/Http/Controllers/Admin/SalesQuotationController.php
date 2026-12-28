@@ -28,6 +28,17 @@ class SalesQuotationController extends Controller
             'payment_terms'=>'nullable|string|max:2000',
             'delivery_terms'=>'nullable|string|max:2000',
             'lines'=>'required|array|min:1|max:100',
+            'lines.*'=>'array:part_number,manufacturer,quantity,date_code,lead_time,part_condition,supplier_reference,cost,price,offers,selected_offer',
+            'lines.*.offers'=>'nullable|array|max:30',
+            'lines.*.offers.*'=>'array:supplier_reference,manufacturer,quantity,date_code,lead_time,part_condition,cost',
+            'lines.*.offers.*.supplier_reference'=>'required|string|max:150',
+            'lines.*.offers.*.manufacturer'=>'required|string|max:150',
+            'lines.*.offers.*.quantity'=>'required|integer|min:1|max:1000000',
+            'lines.*.offers.*.date_code'=>'required|string|max:80',
+            'lines.*.offers.*.lead_time'=>'required|string|max:100',
+            'lines.*.offers.*.part_condition'=>'required|in:Original New,NOS,Original New - Open Packaging,Refurbished,Used/Pulled,Other',
+            'lines.*.offers.*.cost'=>'required|string|max:12',
+            'lines.*.selected_offer'=>'nullable|integer|min:0|max:29',
             'lines.*.part_number'=>'required|string|max:150',
             'lines.*.manufacturer'=>'required|string|max:150',
             'lines.*.quantity'=>'required|integer|min:1|max:1000000',
@@ -39,7 +50,26 @@ class SalesQuotationController extends Controller
             'lines.*.price'=>'required|string|max:12',
         ]);
         $lines=[];
+        $offerSnapshots=[];
         foreach ($data['lines'] as $i=>$line) {
+            $offers=array_values($line['offers']??[]);
+            $selected=$line['selected_offer']??null;
+            if ($offers) {
+                if ($selected===null || !isset($offers[$selected]) || (int)$offers[$selected]['quantity']<(int)$line['quantity']) {
+                    throw ValidationException::withMessages(["lines.$i.selected_offer"=>'Select a supplier with sufficient quantity.']);
+                }
+                $offer=$offers[$selected];
+                foreach (['supplier_reference','manufacturer','date_code','lead_time','part_condition','cost'] as $key) $line[$key]=$offer[$key];
+            } elseif ($selected!==null) {
+                throw ValidationException::withMessages(["lines.$i.selected_offer"=>'Invalid supplier selection.']);
+            }
+            foreach ($offers as $j=>$offer) {
+                try { $offers[$j]['unit_cost_scaled']=Pricing::parseUnit($offer['cost']); }
+                catch (\InvalidArgumentException $e) { throw ValidationException::withMessages(["lines.$i.offers.$j.cost"=>$e->getMessage()]); }
+                unset($offers[$j]['cost']);
+            }
+            $offerSnapshots[]=['offers'=>$offers,'selected'=>$selected];
+            unset($line['offers'],$line['selected_offer']);
             try {
                 $cost=Pricing::parseUnit($line['cost']);
                 $price=Pricing::parseUnit($line['price']);
@@ -50,7 +80,7 @@ class SalesQuotationController extends Controller
             unset($line['cost'],$line['price']);
             $lines[]=$line+['position'=>$i+1,'unit_cost_scaled'=>$cost,'unit_price_scaled'=>$price,'created_at'=>now(),'updated_at'=>now()];
         }
-        DB::transaction(function () use ($data,$lines,$request) {
+        DB::transaction(function () use ($data,$lines,$request,$offerSnapshots) {
             $rfq=SourcingRequest::findOrFail($data['rfq_id']);
             if (!in_array($rfq->status,['open','sourcing','quoted'],true) || !preg_match('/^[A-Z]{2}$/',(string)$rfq->country_code) || !filter_var($rfq->contact_email,FILTER_VALIDATE_EMAIL) || !trim((string)$rfq->company) || !trim((string)$rfq->contact_name)) {
                 throw ValidationException::withMessages(['rfq_id'=>'Select an active RFQ with complete customer identity.']);
@@ -62,7 +92,7 @@ class SalesQuotationController extends Controller
                 'payment_terms'=>$data['payment_terms']??null,'delivery_terms'=>$data['delivery_terms']??null,'created_at'=>now(),'updated_at'=>now(),
             ]);
             foreach ($lines as $line) DB::table('sales_quotation_lines')->insert($line+['sales_quotation_id'=>$id]);
-            DB::table('sales_quotation_events')->insert(['sales_quotation_id'=>$id,'actor_id'=>$request->user()->id,'event'=>'draft_created','created_at'=>now()]);
+            DB::table('sales_quotation_events')->insert(['sales_quotation_id'=>$id,'actor_id'=>$request->user()->id,'event'=>'draft_created','details'=>json_encode(['supplier_offers'=>$offerSnapshots,'currency'=>$data['currency']], JSON_THROW_ON_ERROR),'created_at'=>now()]);
         });
         return redirect()->route('admin.quotations.index');
     }
