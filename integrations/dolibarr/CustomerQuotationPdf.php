@@ -3,7 +3,7 @@
 
 final class CustomerQuotationPdf
 {
-    public static function render(array $saved, $proposal): string
+    public static function render(array $saved, $proposal, $contact = null): string
     {
         global $mysoc, $conf;
 
@@ -97,6 +97,12 @@ final class CustomerQuotationPdf
             $customer->country ?? ''
         ]);
 
+        $contactDetails = array_filter([
+            trim(($contact->firstname ?? '').' '.($contact->lastname ?? '')),
+            $contact->email ?? '',
+            ($contact->phone_pro ?? '') ?: ($contact->phone_mobile ?? ''),
+        ], static fn($value) => trim((string)$value) !== '');
+
         $issued = !empty($proposal->date)
             ? dol_print_date($proposal->date, '%Y-%m-%d')
             : '';
@@ -130,6 +136,7 @@ final class CustomerQuotationPdf
             .'<td width="55%">'
             .'<b style="color:#075985;">PREPARED FOR</b><br>'
             .'<b>'.$e($customer->name ?? '').'</b><br>'
+            .($contactDetails ? nl2br($e(implode("\n", $contactDetails))).'<br>' : '')
             .nl2br($e(implode("\n", $address)))
             .'</td>'
             .'<td width="45%" align="right" style="text-align:right;">'
