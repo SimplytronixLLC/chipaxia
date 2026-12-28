@@ -131,6 +131,13 @@ class DolibarrClient
         return $this->request('POST', 'chipaxiaapi/customerquotations/'.$uuid.'/validate', $payload);
     }
 
+    public function quotationPdf(string $uuid, array $payload): array
+    {
+        if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid)
+            || ($payload['quote_uuid'] ?? null) !== $uuid) throw new RuntimeException('Invalid quotation identity.');
+        return $this->request('POST','chipaxiaapi/customerquotations/'.$uuid.'/pdf',$payload);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
@@ -227,6 +234,15 @@ class DolibarrClient
                 return $data;
             }
 
+            if ($method === 'POST' && str_starts_with($endpoint,'chipaxiaapi/customerquotations/') && str_ends_with($endpoint,'/pdf')) {
+                if (!is_array($data) || ($data['quote_uuid']??null)!==($query['quote_uuid']??null)
+                    || !is_int($data['proposal_id']??null) || !is_string($data['pdf_base64']??null)
+                    || strlen($data['pdf_base64'])>13981016 || !is_string($data['sha256']??null)) {
+                    throw new RuntimeException('Invalid quotation PDF response.');
+                }
+                $outcome = 'success';
+                return $data;
+            }
             if ($method === 'POST') {
                 if ((!is_int($data) && !(is_string($data) && ctype_digit($data))) || (int) $data < 1) {
                     throw new RuntimeException('ERP write response uncertain; reconcile before retrying.');
