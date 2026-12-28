@@ -7,6 +7,7 @@ type Audit = {id:number;reference:string;actor_id:number|null;actor_name:string|
 const props = defineProps<{
     recovery_audit: Audit[];
     identity_audit: Audit[];
+    stalled_audit: Audit[];
     activity: { id: number; operation: string; outcome: string; http_status: number | null; duration_ms: number; actor_id: number | null; created_at: string }[];
     erp_url: string | null;
     writes_enabled: boolean;
@@ -85,7 +86,7 @@ function linkExisting(id:number) {
     router.post('/admin/erp/rfqs/'+id+'/link-existing',{confirmed:true,company_id:Number(company.erp_id),contact_id:Number(contact.erp_contact_id)},{preserveScroll:true,onSuccess:()=>{comparison.value=null;compareId.value=null;},onError:errors=>{linkError.value=Object.values(errors).join(' ');},onFinish:()=>{linkBusy.value=false;}});
 }
 const auditSearch = ref('');
-const audits = computed(()=>[...props.recovery_audit.map(a=>({...a,kind:'Mapping'})),...props.identity_audit.map(a=>({...a,kind:'Identity'}))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).filter(a=>[a.reference,a.actor_name,a.actor_id,a.reason,a.kind].join(' ').toLowerCase().includes(auditSearch.value.toLowerCase())));
+const audits = computed(()=>[...props.recovery_audit.map(a=>({...a,kind:'Mapping'})),...props.identity_audit.map(a=>({...a,kind:'Identity'})),...props.stalled_audit.map(a=>({...a,kind:'Stalled run'}))].sort((a,b)=>b.created_at.localeCompare(a.created_at)).filter(a=>[a.reference,a.actor_name,a.actor_id,a.reason,a.kind].join(' ').toLowerCase().includes(auditSearch.value.toLowerCase())));
 const stalledError=ref('');
 const stalledBusy=ref(false);
 function resolveStalled(id:number) {
@@ -200,7 +201,7 @@ onUnmounted(() => clearInterval(liveTimer));
 function refresh() {
     if (checking.value) return;
     checking.value = true;
-    router.reload({ only: ['health', 'activity', 'recovery_audit', 'identity_audit', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
+    router.reload({ only: ['health', 'activity', 'recovery_audit', 'identity_audit', 'stalled_audit', 'writes_enabled', 'sync_counts', 'mapping_count', 'sync_runs', 'reconciliation'], onFinish: () => { checking.value = false; } });
 }
 </script>
 
