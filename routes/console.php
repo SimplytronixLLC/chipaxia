@@ -175,3 +175,19 @@ if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
         ->hourlyAt(50)->when(fn () => config('harvest.discovery_schedule.ordering') && $providerReady())
         ->withoutOverlapping(120);
 }
+
+Artisan::command('chipaxia:notifications {--send : Enable opted-in email delivery}', function (\App\Services\AdminNotificationService $service) {
+    $counts=$service->counts();
+    User::where('is_admin',true)->whereNotNull('email_verified_at')->chunkById(50,function ($users) use ($service,$counts) {
+        foreach ($users as $user) {
+            $service->capture($user->id,$counts);
+            if (!$this->option('send')) continue;
+            $prefs=$service->preferences($user->id);
+            $critical=array_intersect_key($counts,array_flip(['uncertain','failed','delayed','overdue_rfqs']));
+            if ($prefs['email'] && array_sum($critical)>0) $service->deliver($user,$critical,'escalation');
+            if ($prefs['digest'] && now()->hour>=9 && array_sum($counts)>0) $service->deliver($user,$counts,'digest');
+        }
+    });
+    $this->info('Notification scan complete.');
+})->purpose('Capture admin task changes and optionally deliver reminders');
+Schedule::command('chipaxia:notifications --send')->everyMinute()->withoutOverlapping(10);
