@@ -13,38 +13,38 @@ const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplie
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
 const taxBusy=ref<number|null>(null);
-const taxError=ref('');
+const taxError=ref<Record<number,string>>({});
 const syncBusy=ref<number|null>(null);
-const syncError=ref('');
+const syncError=ref<Record<number,string>>({});
 const approvalChecks=ref<Record<number,boolean>>({});
-const emailDrafts=ref<Record<number,{subject:string;body:string;confirmed:boolean}>>({});
+const emailDrafts=ref<Record<number,{subject:string;body:string;confirmed:boolean;pdf_sha256:string|null}>>({});
 function previewEmail(q:typeof props.quotations[number]){
     emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
-        body:'Dear '+q.customer_name+',\n\nThank you for your enquiry. Please find attached our quotation '+q.erp_reference+' for your electronic component requirements.\n\n'+q.lines.map(l=>l.part_number+' — '+l.quantity+' PCS').join('\n')+'\n\nThe attached quotation includes pricing, delivery schedules, payment terms and validity. Availability is subject to final confirmation at order.\n\nBest regards,\nChipaxia Sales Team\nhttps://chipaxia.com',confirmed:false};
+        body:'Dear '+q.customer_name+',\n\nThank you for your enquiry. Please find attached our quotation '+q.erp_reference+' for your electronic component requirements.\n\n'+q.lines.map(l=>l.part_number+' — '+l.quantity+' PCS').join('\n')+'\n\nThe attached quotation includes pricing, delivery schedules, payment terms and validity. Availability is subject to final confirmation at order.\n\nBest regards,\nChipaxia Sales Team\nhttps://chipaxia.com',confirmed:false,pdf_sha256:q.pdf_sha256};
 }
 function sendQuotationEmail(q:typeof props.quotations[number]){
     const d=emailDrafts.value[q.id];
-    if(!d?.confirmed||!q.email_enabled||q.email_status||!q.pdf_sha256||syncBusy.value!==null)return;
-    syncBusy.value=q.id;syncError.value='';
-    router.post('/admin/quotations/'+q.id+'/email',{...d,recipient:q.customer_email,pdf_sha256:q.pdf_sha256},{
-        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+    if(!d?.confirmed||!q.email_enabled||q.email_status||!q.pdf_sha256||d.pdf_sha256!==q.pdf_sha256||syncBusy.value!==null)return;
+    syncBusy.value=q.id;syncError.value[q.id]='';
+    router.post('/admin/quotations/'+q.id+'/email',{...d,recipient:q.customer_email,pdf_sha256:d.pdf_sha256},{
+        preserveScroll:true,onError:e=>{syncError.value[q.id]=Object.values(e).join(' ');},
         onSuccess:()=>{delete emailDrafts.value[q.id];},onFinish:()=>{syncBusy.value=null;}
     });
 }
 function quotationAction(id:number,action:string){
     if(syncBusy.value!==null||taxBusy.value!==null)return;
-    syncBusy.value=id;syncError.value='';
+    syncBusy.value=id;syncError.value[id]='';
     router.post('/admin/quotations/'+id+'/'+action,{confirmed:true},{
-        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+        preserveScroll:true,onError:e=>{syncError.value[id]=Object.values(e).join(' ');},
         onSuccess:()=>{approvalChecks.value[id]=false;},onFinish:()=>{syncBusy.value=null;}
     });
 }
 const syncChecks=ref<Record<number,boolean>>({});
 function syncQuotation(q:typeof props.quotations[number], reconcile=false){
     if(syncBusy.value!==null||taxBusy.value!==null||(!reconcile&&!syncChecks.value[q.id]))return;
-    syncBusy.value=q.id;syncError.value='';
+    syncBusy.value=q.id;syncError.value[q.id]='';
     router.post('/admin/quotations/'+q.id+(reconcile?'/reconcile':'/sync'),{confirmed:true},{
-        preserveScroll:true,onError:e=>{syncError.value=Object.values(e).join(' ');},
+        preserveScroll:true,onError:e=>{syncError.value[q.id]=Object.values(e).join(' ');},
         onSuccess:()=>{syncChecks.value[q.id]=false;},onFinish:()=>{syncBusy.value=null;}
     });
 }
@@ -64,9 +64,9 @@ function taxTotals(lines:TaxLine[]){
 }
 function confirmTax(q:typeof props.quotations[number]){
     if(taxBusy.value!==null||!taxChecks.value[q.id]||!taxTotals(q.lines))return;
-    taxBusy.value=q.id;taxError.value='';
+    taxBusy.value=q.id;taxError.value[q.id]='';
     router.post('/admin/quotations/'+q.id+'/tax',{confirmed:true,rates:Object.fromEntries(q.lines.map(l=>[l.id,taxRate(l)]))},{
-        preserveScroll:true,onError:e=>{taxError.value=Object.values(e).join(' ');},
+        preserveScroll:true,onError:e=>{taxError.value[q.id]=Object.values(e).join(' ');},
         onSuccess:()=>{taxChecks.value[q.id]=false;},onFinish:()=>{taxBusy.value=null;}
     });
 }
@@ -193,7 +193,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <AdminLayout>
 <div class="space-y-5 p-4 text-slate-900">
 <h1 class="text-xl font-semibold">Sales quotations</h1>
-<p class="text-sm text-slate-600">Customer quotations remain local drafts. Supplier offers use the ERP background queue.</p>
+<p class="text-sm text-slate-600">Create, synchronize and approve quotations before generating PDFs and authorizing customer email.</p>
 <form class="space-y-4 rounded-lg border bg-white p-4" @submit.prevent="submit">
 <div class="grid gap-3 md:grid-cols-3">
 <label class="text-sm">RFQ<AdminChoice label="RFQ" :model-value="form.rfq_id" :options="rfqs.map(r=>({value:r.id,label:r.reference+' · '+r.company+' · '+r.part_number}))" placeholder="Select RFQ" @update:model-value="changeRfq(Number($event))"/></label>
@@ -237,7 +237,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <button :disabled="form.processing || form.lines.some(l=>l.offers.length>0 && (l.selected_offer===null || l.offers[l.selected_offer]?.quantity<l.quantity))" class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">Save draft</button>
 </form>
 <div class="rounded border bg-white p-4"><h2 class="font-semibold">Recent quotations</h2><div v-for="q in quotations" :key="q.id" class="border-b py-2 text-sm">Draft #{{q.id}} · {{q.customer_company}} · {{q.currency}} · {{q.status}} · Valid until {{q.valid_until}}
-<p>ERP: {{q.erp_sync_status}} {{q.erp_reference??''}} · Tax: {{q.tax_confirmed_at?'Confirmed':'Unconfirmed'}}</p>
+<p>ERP: {{q.erp_sync_status==='pending'?(q.external_key?'Awaiting synchronization':'Not queued'):q.erp_sync_status}} {{q.erp_reference??''}} · Tax: {{q.tax_confirmed_at?'Confirmed':'Unconfirmed'}}</p>
 <div v-if="q.status==='draft' && q.erp_sync_status==='pending' && !q.external_key" class="space-y-2 rounded border p-3">
 <label v-for="l in q.lines" :key="l.id" class="block">{{l.part_number}} · {{l.quantity}} PCS · Tax (%)
 <input :value="taxRate(l)" type="number" min="0" max="100" step="0.01" placeholder="Select rate" class="ml-2 w-28 rounded border p-1" @input="taxRates[l.id]=($event.target as HTMLInputElement).value;taxChecks[q.id]=false"/>
@@ -245,13 +245,13 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p v-if="taxTotals(q.lines)">Subtotal USD {{taxTotals(q.lines)?.net}} · Tax USD {{taxTotals(q.lines)?.tax}} · Total USD {{taxTotals(q.lines)?.gross}}</p>
 <label class="block"><input v-model="taxChecks[q.id]" type="checkbox"/> I confirm the applicable tax rates.</label>
 <button type="button" :disabled="!taxChecks[q.id] || !taxTotals(q.lines) || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="confirmTax(q)">Confirm tax</button>
-<p v-if="taxError" class="text-red-700">{{taxError}}</p>
+<p v-if="taxError[q.id]" class="text-red-700">{{taxError[q.id]}}</p>
 </div>
 <div v-if="q.status==='draft' && q.tax_confirmed_at && !q.external_key && q.erp_sync_status==='pending' && persistedTax(q)" class="space-y-2 py-2">
 <label class="block"><input v-model="syncChecks[q.id]" type="checkbox"/> Freeze confirmed pricing and tax for ERP draft creation.</label>
 <button type="button" :disabled="!syncChecks[q.id] || syncBusy!==null || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q)">Queue ERP draft</button>
 </div>
-<button v-if="q.status==='draft' && q.external_key && q.erp_sync_status!=='synced'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q,true)">Reconcile ERP (read only)</button>
+<button v-if="q.status==='draft' && q.external_key && q.erp_sync_status==='write_uncertain'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q,true)">Reconcile ERP (read only)</button>
 <div v-if="q.status==='draft' && q.erp_sync_status==='synced' && q.erp_validation_status==='pending'" class="space-y-2 py-2">
 <label class="block"><input v-model="approvalChecks[q.id]" type="checkbox"/> Approve confirmed quotation for official ERP validation (no email).</label>
 <button type="button" :disabled="!approvalChecks[q.id] || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="quotationAction(q.id,'approve')">Approve quotation</button>
@@ -269,12 +269,12 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p>To: {{q.customer_email}}</p>
 <label class="block">Subject<input v-model="emailDrafts[q.id].subject" class="block w-full rounded border p-2" maxlength="200"/></label>
 <label class="block">Message<textarea v-model="emailDrafts[q.id].body" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
-<p>Attachment: {{q.erp_reference}}.pdf</p>
+<p>Attachment: {{q.erp_reference}}.pdf</p><p v-if="emailDrafts[q.id].pdf_sha256!==q.pdf_sha256" class="text-red-700">PDF changed. Preview the customer email again.</p>
 <label class="block"><input v-model="emailDrafts[q.id].confirmed" type="checkbox"/> I have reviewed the recipient, message and official PDF and authorize sending.</label>
 <p v-if="!q.email_enabled">Email sending is disabled in configuration.</p>
-<button type="button" :disabled="!q.email_enabled || !emailDrafts[q.id].confirmed || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="sendQuotationEmail(q)">Send quotation email</button>
+<button type="button" :disabled="!q.email_enabled || !emailDrafts[q.id].confirmed || emailDrafts[q.id].pdf_sha256!==q.pdf_sha256 || syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="sendQuotationEmail(q)">Send quotation email</button>
 </div></div>
-<p v-if="syncError" class="text-red-700">{{syncError}}</p>
+<p v-if="syncError[q.id]" class="text-red-700">{{syncError[q.id]}}</p>
 </div><p v-if="!quotations.length" class="text-sm text-slate-500">No quotations yet.</p></div>
 </div>
 </AdminLayout>
