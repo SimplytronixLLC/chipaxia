@@ -94,6 +94,23 @@ class SourcingRequestController extends Controller
             'status' => 'open',
         ]);
 
+        // Keep ERP dispatch independent of the saved public RFQ.
+        if (config('erp.enabled')) {
+            rescue(function () use ($sourcingRequest) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($sourcingRequest) {
+                    $runId = \Illuminate\Support\Facades\DB::table('erp_rfq_sync_runs')->insertGetId([
+                        'sourcing_request_id' => $sourcingRequest->id,
+                        'status' => 'queued',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    \Illuminate\Support\Facades\Bus::dispatch(
+                        (new \App\Jobs\SyncRfqToErp($sourcingRequest->id, $runId))->beforeCommit()
+                    );
+                });
+            });
+        }
+
         // Signed so that sequential references cannot be guessed or enumerated.
         // A mail outage must not lose a request that is already saved.
         rescue(fn () => Mail::to(config('chipaxia.rfq_email'))->send(new InquiryMail(
