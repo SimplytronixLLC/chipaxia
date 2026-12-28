@@ -1,0 +1,69 @@
+<?php
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\SourcingRequest;
+use App\Services\Quotations\QuotationPricing as Pricing;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+class SalesQuotationController extends Controller
+{
+    public function index()
+    {
+        return Inertia::render('Admin/Quotations/Index', [
+            'rfqs'=>SourcingRequest::whereIn('status',['open','sourcing','quoted'])->latest('id')->limit(100)->get(['id','reference','company','contact_name','contact_email','country_code','part_number','manufacturer','quantity']),
+            'quotations'=>DB::table('sales_quotations')->latest('id')->limit(100)->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data=$request->validate([
+            'rfq_id'=>'required|integer|exists:sourcing_requests,id',
+            'currency'=>'required|in:USD,INR',
+            'valid_until'=>'required|date_format:Y-m-d|after_or_equal:today',
+            'payment_terms'=>'nullable|string|max:2000',
+            'delivery_terms'=>'nullable|string|max:2000',
+            'lines'=>'required|array|min:1|max:100',
+            'lines.*.part_number'=>'required|string|max:150',
+            'lines.*.manufacturer'=>'required|string|max:150',
+            'lines.*.quantity'=>'required|integer|min:1|max:1000000',
+            'lines.*.date_code'=>'required|string|max:80',
+            'lines.*.lead_time'=>'required|string|max:100',
+            'lines.*.part_condition'=>'required|in:Original New,NOS,Original New - Open Packaging,Refurbished,Used/Pulled,Other',
+            'lines.*.supplier_reference'=>'nullable|string|max:150',
+            'lines.*.cost'=>'required|string|max:12',
+            'lines.*.price'=>'required|string|max:12',
+        ]);
+        $lines=[];
+        foreach ($data['lines'] as $i=>$line) {
+            try {
+                $cost=Pricing::parseUnit($line['cost']);
+                $price=Pricing::parseUnit($line['price']);
+                Pricing::line($cost,$price,(int)$line['quantity']);
+            } catch (\InvalidArgumentException $e) {
+                throw ValidationException::withMessages(["lines.$i.price"=>$e->getMessage()]);
+            }
+            unset($line['cost'],$line['price']);
+            $lines[]=$line+['position'=>$i+1,'unit_cost_scaled'=>$cost,'unit_price_scaled'=>$price,'created_at'=>now(),'updated_at'=>now()];
+        }
+        DB::transaction(function () use ($data,$lines,$request) {
+            $rfq=SourcingRequest::findOrFail($data['rfq_id']);
+            if (!in_array($rfq->status,['open','sourcing','quoted'],true) || !preg_match('/^[A-Z]{2}$/',(string)$rfq->country_code) || !filter_var($rfq->contact_email,FILTER_VALIDATE_EMAIL) || !trim((string)$rfq->company) || !trim((string)$rfq->contact_name)) {
+                throw ValidationException::withMessages(['rfq_id'=>'Select an active RFQ with complete customer identity.']);
+            }
+            $id=DB::table('sales_quotations')->insertGetId([
+                'sourcing_request_id'=>$rfq->id,'created_by'=>$request->user()->id,'status'=>'draft',
+                'currency'=>$data['currency'],'valid_until'=>$data['valid_until'],
+                'customer_company'=>$rfq->company,'customer_name'=>$rfq->contact_name,'customer_email'=>$rfq->contact_email,'country_code'=>$rfq->country_code,
+                'payment_terms'=>$data['payment_terms']??null,'delivery_terms'=>$data['delivery_terms']??null,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            foreach ($lines as $line) DB::table('sales_quotation_lines')->insert($line+['sales_quotation_id'=>$id]);
+            DB::table('sales_quotation_events')->insert(['sales_quotation_id'=>$id,'actor_id'=>$request->user()->id,'event'=>'draft_created','created_at'=>now()]);
+        });
+        return redirect()->route('admin.quotations.index');
+    }
+}
