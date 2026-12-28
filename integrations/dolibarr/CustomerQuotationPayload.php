@@ -54,6 +54,9 @@ final class CustomerQuotationPayload
                     throw new InvalidArgumentException('Invalid line '.$field);
                 }
             }
+            if (isset($line['packaging']) && (!is_string($line['packaging']) || dol_strlen($line['packaging']) > 100)) {
+                throw new InvalidArgumentException('Invalid line packaging');
+            }
             $qty = $line['quantity'] ?? null;
             $price = self::decimal($line['unit_price'] ?? null, 4);
             $cost = self::decimal($line['unit_cost'] ?? null, 4);
