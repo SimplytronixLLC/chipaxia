@@ -70,6 +70,65 @@ class ErpController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
+    public function linkExisting(Request $request, int $rfq, \App\Services\Erp\CustomerMatch $match): RedirectResponse
+    {
+        $data = $request->validate([
+            'confirmed' => ['accepted'],
+            'company_id' => ['required', 'integer', 'min:1'],
+            'contact_id' => ['required', 'integer', 'min:1'],
+        ]);
+        if (!config('erp.enabled')) return back()->withErrors(['link' => 'ERP integration disabled.']);
+        try {
+            $linked = Cache::lock('erp:customer-creation', 7200)->block(3, function () use ($request, $rfq, $match, $data) {
+                $row = SourcingRequest::find($rfq);
+                if (!$row || !in_array($row->status, ['open', 'sourcing', 'quoted'], true)
+                    || DB::table('erp_rfq_links')->where('sourcing_request_id', $rfq)->exists()
+                    || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $rfq)->exists()
+                    || DB::table('erp_rfq_links')->whereIn('status', ['creating_company', 'creating_contact', 'write_uncertain'])->exists()) return false;
+                $screen = $match->preflight($row);
+                $companies = $screen['company']['candidates'] ?? [];
+                $contacts = $screen['contact_candidates'] ?? [];
+                if (count($companies) !== 1 || count($contacts) !== 1
+                    || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
+                    || !($screen['contact_scan_complete'] ?? false)
+                    || !($companies[0]['name_match'] ?? false) || !($companies[0]['country_match'] ?? false)
+                    || (int) $companies[0]['erp_id'] !== (int) $data['company_id']
+                    || (int) $contacts[0]['erp_contact_id'] !== (int) $data['contact_id']
+                    || (int) $contacts[0]['erp_thirdparty_id'] !== (int) $data['company_id']) return false;
+                foreach ($screen['local_links'] as $candidate) {
+                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    if (!$previous || $candidate['status'] !== 'synced'
+                        || (int) $candidate['erp_thirdparty_id'] !== (int) $data['company_id']
+                        || strtoupper((string) $previous->country_code) !== strtoupper((string) $row->country_code)
+                        || (mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($row->contact_email))) !== ((int) $candidate['erp_contact_id'] === (int) $data['contact_id'])) return false;
+                }
+                return DB::transaction(function () use ($row, $request, $data) {
+                    if (DB::table('erp_rfq_links')->where('sourcing_request_id', $row->id)->exists()
+                        || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->id)->exists()
+                        || $row->fresh()?->only(['company','country_code','contact_email','contact_name','status']) !== $row->only(['company','country_code','contact_email','contact_name','status'])) return false;
+                    \App\Models\ErpRfqLink::create([
+                        'sourcing_request_id' => $row->id,
+                        'erp_thirdparty_id' => $data['company_id'],
+                        'erp_contact_id' => $data['contact_id'],
+                        'status' => 'synced', 'attempts' => 1, 'synced_at' => now(),
+                    ]);
+                    DB::table('erp_rfq_sync_runs')->insert([
+                        'sourcing_request_id' => $row->id, 'status' => 'synced',
+                        'reason_code' => 'verified_existing_link', 'candidate_company_id' => $data['company_id'],
+                        'requested_by' => $request->user()->id, 'approved_by' => $request->user()->id,
+                        'approved_at' => now(), 'started_at' => now(), 'finished_at' => now(),
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    return true;
+                });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withErrors(['link' => 'Linking failed. Refresh and inspect mapping status.']);
+        }
+        return $linked ? back() : back()->withErrors(['link' => 'Linking blocked by current identity, history or mapping checks.']);
+    }
+
     public function correctIdentity(Request $request, int $rfq): RedirectResponse
     {
         $fields = ['company', 'contact_name', 'contact_email', 'country_code'];
