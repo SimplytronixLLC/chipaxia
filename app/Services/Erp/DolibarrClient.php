@@ -109,6 +109,19 @@ class DolibarrClient
         return $this->request('POST', 'chipaxiaapi/supplieroffers', $payload);
     }
 
+    public function customerQuotation(string $uuid): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)) {
+            throw new RuntimeException('Invalid quotation UUID.');
+        }
+        return $this->request('GET', 'chipaxiaapi/customerquotations/'.$uuid);
+    }
+
+    public function createCustomerQuotation(array $payload): array
+    {
+        return $this->request('POST', 'chipaxiaapi/customerquotations', $payload);
+    }
+
     private function get(string $endpoint, array $query = []): array
     {
         return $this->request('GET', $endpoint, $query);
@@ -162,6 +175,12 @@ class DolibarrClient
                     return null;
                 }
 
+                if ($method === 'GET' && str_starts_with($endpoint, 'chipaxiaapi/customerquotations/')
+                    && $response->status() === 404 && $message === 'Not Found: Customer quotation not found') {
+                    $outcome = 'empty';
+                    return null;
+                }
+
                 throw new RuntimeException('ERP request failed (HTTP '.$response->status().').');
             }
 
@@ -172,6 +191,17 @@ class DolibarrClient
                     || !is_int($data['line_id'] ?? null) || $data['line_id'] < 1
                     || ($data['offer_uuid'] ?? null) !== ($query['offer_uuid'] ?? null)) {
                     throw new RuntimeException('ERP offer write response uncertain; reconcile before retrying.');
+                }
+                $outcome = 'success';
+                return $data;
+            }
+
+            if ($method === 'POST' && $endpoint === 'chipaxiaapi/customerquotations') {
+                if (!is_array($data) || array_is_list($data)
+                    || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
+                    || ($data['quote_uuid'] ?? null) !== ($query['quote_uuid'] ?? null)
+                    || ($data['proposal_status'] ?? null) !== 0) {
+                    throw new RuntimeException('ERP quotation write response uncertain; reconcile before retrying.');
                 }
                 $outcome = 'success';
                 return $data;
