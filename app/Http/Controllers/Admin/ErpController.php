@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Erp\ErpHealthCheck;
+use App\Services\Erp\CustomerSync;
+use App\Models\SourcingRequest;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,10 +26,38 @@ class ErpController extends Controller
                 ->join('sourcing_requests as rfq', 'rfq.id', '=', 'runs.sourcing_request_id')
                 ->leftJoin('erp_rfq_links as links', 'links.sourcing_request_id', '=', 'rfq.id')
                 ->orderByDesc('runs.id')->limit(100)
-                ->get(['runs.id', 'runs.sourcing_request_id', 'runs.status', 'runs.reason_code', 'runs.candidate_company_id', 'runs.created_at', 'runs.finished_at', 'rfq.reference', 'rfq.company', 'links.erp_thirdparty_id', 'links.erp_contact_id']),
+                ->get(['runs.id', 'runs.sourcing_request_id', 'runs.status', 'runs.reason_code', 'runs.candidate_company_id', 'runs.created_at', 'runs.finished_at', 'rfq.reference', 'rfq.company', 'rfq.contact_name', 'rfq.contact_email', 'rfq.country_code', 'runs.approved_by', 'runs.approved_at', 'links.erp_thirdparty_id', 'links.erp_contact_id']),
             'activity' => fn () => DB::table('erp_api_logs')->latest('id')->limit(100)->get(['id', 'operation', 'outcome', 'http_status', 'duration_ms', 'actor_id', 'created_at']),
         ]);
     }
+    public function approveContact(Request $request, int $run, CustomerSync $sync): RedirectResponse
+    {
+        $request->validate(['confirmed' => ['accepted'], 'company_id' => ['required', 'integer', 'min:1']]);
+        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+            return back()->withErrors(['approval' => 'ERP writes are disabled.']);
+        }
+        $row = DB::table('erp_rfq_sync_runs')->find($run);
+        if (!$row || $row->status !== 'review' || $row->reason_code !== 'new_contact_requires_company_approval'
+            || (int) $row->candidate_company_id !== (int) $request->input('company_id')
+            || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->where('id', '>', $run)->exists()) {
+            return back()->withErrors(['approval' => 'Approval is stale or unavailable.']);
+        }
+        $rfq = SourcingRequest::findOrFail($row->sourcing_request_id);
+        $claimed = DB::table('erp_rfq_sync_runs')->where('id', $run)->where('status', 'review')
+            ->update(['status' => 'processing', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now(), 'finished_at' => null]);
+        if ($claimed !== 1) {
+            return back()->withErrors(['approval' => 'Approval already processed.']);
+        }
+        try {
+            $sync->approveNewContact($rfq, (int) $row->candidate_company_id);
+            DB::table('erp_rfq_sync_runs')->where('id', $run)->update(['status' => 'synced', 'reason_code' => null, 'finished_at' => now(), 'updated_at' => now()]);
+        } catch (\Throwable $e) {
+            DB::table('erp_rfq_sync_runs')->where('id', $run)->update(['status' => 'failed', 'reason_code' => 'approval_failed_check_mapping', 'finished_at' => now(), 'updated_at' => now()]);
+            return back()->withErrors(['approval' => 'Approval failed. Check ERP mapping before retrying.']);
+        }
+        return back();
+    }
+
     private function erpUrl(): ?string
     {
         $url = rtrim((string) config('erp.base_url'), '/');
