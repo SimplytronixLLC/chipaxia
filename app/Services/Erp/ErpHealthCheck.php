@@ -8,32 +8,27 @@ class ErpHealthCheck
 {
     public function __construct(private DolibarrClient $client) {}
 
-    public function check(string $entity): array
+    public function check(): array
     {
-        if (!in_array($entity, ['india', 'usa'], true)) {
-            throw new RuntimeException('Unknown ERP entity.');
-        }
-
         $result = [
-            'entity' => $entity,
-            'currency' => config('erp.entities.'.$entity.'.currency'),
+            'currency' => config('erp.base_currency'),
             'status' => 'disabled',
             'reachable' => false,
             'read_access' => false,
             'version' => null,
             'response_ms' => null,
             'checked_at' => now()->toIso8601String(),
-            'message' => 'ERP entity is disabled.',
+            'message' => 'ERP integration is disabled.',
         ];
 
-        if (!config('erp.enabled') || !config('erp.entities.'.$entity.'.enabled')) {
+        if (!config('erp.enabled')) {
             return $result;
         }
 
         $start = hrtime(true);
 
         try {
-            $status = $this->client->status($entity);
+            $status = $this->client->status();
             if ((int) data_get($status, 'success.code') !== 200) {
                 throw new RuntimeException('Unexpected ERP status response.');
             }
@@ -41,7 +36,7 @@ class ErpHealthCheck
             $result['reachable'] = true;
             $version = data_get($status, 'success.dolibarr_version');
             $result['version'] = is_string($version) ? $version : null;
-            $this->client->thirdParties($entity, 1);
+            $this->client->thirdParties(1);
             $result['read_access'] = true;
             $result['status'] = 'connected';
             $result['message'] = 'ERP status and third-party read access verified.';
@@ -57,11 +52,4 @@ class ErpHealthCheck
         return $result;
     }
 
-    public function all(): array
-    {
-        return [
-            'india' => $this->check('india'),
-            'usa' => $this->check('usa'),
-        ];
-    }
 }
