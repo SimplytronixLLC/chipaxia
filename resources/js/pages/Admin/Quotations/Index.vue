@@ -18,6 +18,23 @@ function chooseOffer(l:Line,i:number){const o=l.offers[i];if(!o||!o.saved_id||o.
 function invalidateOffer(l:Line){l.selected_offer=null;l.cost='';l.price='';l.supplier_reference='';}
 function populate(){const r=selected.value;if(r&&form.lines.length===1&&!form.lines[0].part_number){Object.assign(form.lines[0],{part_number:r.part_number,manufacturer:r.manufacturer??'',quantity:r.quantity});}}
 function submit(){form.transform(data=>({...data,lines:data.lines.map(l=>({...l,offers:l.offers.map(o=>({supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:o.quantity,date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:o.cost}))}))})).post('/admin/quotations',{preserveScroll:true,onSuccess:()=>{form.reset();}});}
+const historyError=ref('');
+async function loadOffers(l:Line){
+    const context=offerContext(l);
+    historyError.value='';
+    try{
+        const response=await fetch('/admin/supplier-offers?rfq_id='+encodeURIComponent(form.rfq_id),{headers:{Accept:'application/json'},credentials:'same-origin'});
+        if(!response.ok)throw new Error('Unable to load saved offers');
+        const page=await response.json();
+        if(context!==offerContext(l)||!form.lines.includes(l))return;
+        for(const o of page.data){
+            if(l.offers.length>=30)break;
+            if(o.part_number!==l.part_number||Number(o.requested_quantity)!==Number(l.quantity)||l.offers.some(x=>x.saved_id===o.id||x.external_key===o.external_key))continue;
+            l.offers.push({external_key:o.external_key,saved_id:o.id,sync_status:o.sync_status,saved_context:context,supplier_reference:o.supplier_reference,manufacturer:o.manufacturer,quantity:Number(o.available_quantity),date_code:o.date_code,lead_time:o.lead_time,part_condition:o.part_condition,cost:(Number(o.unit_cost_scaled)/10000).toFixed(4)});
+        }
+        if(page.last_page>1)historyError.value='Showing latest 100 records only.';
+    }catch(e){historyError.value=e instanceof Error?e.message:'Unable to load offers';}
+}
 function offerContext(l:Line){return JSON.stringify([form.rfq_id,l.part_number,l.quantity]);}
 async function saveOffer(l:Line,o:Offer){
     if(o.saving||o.saved_id)return;
@@ -94,7 +111,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <label class="text-sm">Condition<AdminChoice label="Condition" :model-value="line.part_condition" :options="conditions.map(v=>({value:v,label:v}))" @update:model-value="line.offers.length===0 && (line.part_condition=String($event))"/></label>
 </div>
 <div class="space-y-2 rounded border bg-slate-50 p-3">
-<div class="flex justify-between"><strong>Supplier offers (internal)</strong><button type="button" :disabled="line.offers.length>=30" class="rounded border px-2 py-1" @click="addOffer(line);invalidateOffer(line)">Add supplier offer</button></div>
+<div class="flex justify-between"><strong>Supplier offers (internal)</strong><button type="button" :disabled="!form.rfq_id" class="rounded border px-2 py-1" @click="loadOffers(line)">Load saved offers</button><button type="button" :disabled="line.offers.length>=30" class="rounded border px-2 py-1" @click="addOffer(line);invalidateOffer(line)">Add supplier offer</button></div>
 <div v-for="(offer,j) in line.offers" :key="j" class="space-y-2 rounded border bg-white p-2" @input="invalidateOffer(line)">
 <div class="grid gap-2 md:grid-cols-3">
 <label v-for="field in ['supplier_reference','manufacturer','date_code','lead_time','cost'] as const" :key="field" class="text-sm">{{field.replaceAll('_',' ')}}<input v-model="offer[field]" :readonly="!!offer.external_key" required class="block w-full rounded border p-2"/></label>
@@ -103,6 +120,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 </div>
 <p v-if="offer.save_error" class="text-sm text-red-700">{{offer.save_error}}</p><p v-if="offer.saved_id" class="text-sm">Saved offer #{{offer.saved_id}} · ERP: {{offer.sync_status}}</p><div class="flex gap-2"><button type="button" :disabled="!form.rfq_id || offer.saving || !!offer.saved_id" class="rounded border px-2 py-1 disabled:opacity-40" @click="saveOffer(line,offer)">{{offer.saving?'Saving…':offer.saved_id?'Saved':'Save offer'}}</button><button type="button" :disabled="!offer.saved_id || offer.saved_context!==offerContext(line) || offer.quantity<line.quantity || scaled(offer.cost)===null" class="rounded border px-2 py-1 disabled:opacity-40" @click="chooseOffer(line,j)">{{line.selected_offer===j?'Finalized supplier':'Finalize supplier'}}</button><button type="button" class="text-red-700" @click="line.offers.splice(j,1);invalidateOffer(line)">Remove offer</button></div>
 </div>
+<p v-if="historyError" class="text-sm text-slate-600">{{historyError}}</p>
 <p v-if="line.offers.length && (line.selected_offer===null || line.offers[line.selected_offer]?.quantity<line.quantity)" class="text-sm text-red-700">Finalize an offer with sufficient quantity before saving.</p>
 </div>
 <button type="button" class="rounded border px-3 py-1 text-sm" @click="calculatePrice(line)">Calculate selling price</button>
