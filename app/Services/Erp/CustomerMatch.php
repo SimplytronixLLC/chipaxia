@@ -36,6 +36,9 @@ class CustomerMatch
                 if ($sameName || $sameEmail) {
                     $matches[] = [
                         'erp_id' => $id,
+                        'name' => $row['name'],
+                        'country_code' => (string) ($row['country_code'] ?? ''),
+                        'email' => (string) ($row['email'] ?? ''),
                         'name_match' => $sameName,
                         'email_match' => $sameEmail,
                         'country_match' => strtoupper(trim((string) ($row['country_code'] ?? ''))) === $country,
@@ -74,7 +77,7 @@ class CustomerMatch
                 }
                 $seen[$id] = true;
                 if ($email !== '' && mb_strtolower(trim((string) ($row['email'] ?? ''))) === $email) {
-                    $matches[] = ['erp_contact_id' => $id, 'erp_thirdparty_id' => $row['socid'] ?? null];
+                    $matches[] = ['erp_contact_id' => $id, 'erp_thirdparty_id' => $row['socid'] ?? null, 'name' => trim((string) ($row['firstname'] ?? '').' '.(string) ($row['lastname'] ?? '')), 'email' => (string) ($row['email'] ?? '')];
                 }
             }
             if (count($rows) < 100) {
