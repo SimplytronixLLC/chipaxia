@@ -20,7 +20,7 @@ class StockSubmissionController extends Controller
         'part_number' => ['required', 'string', 'max:120'],
         'manufacturer' => ['required', 'string', 'max:120'],
         'quantity' => ['required', 'integer', 'min:1', 'max:10000000'],
-        'unit_price' => ['required', 'numeric', 'min:0', 'max:999999'],
+        'unit_price' => ['nullable', 'numeric', 'min:0', 'max:999999'],
         'date_code' => ['nullable', 'string', 'max:50'],
     ];
 
@@ -63,7 +63,7 @@ class StockSubmissionController extends Controller
         ];
         $headers = array_map(fn ($h) => $aliases[$h] ?? $h, $headers);
         if (!$headers || count($headers) !== count(array_unique($headers))
-            || array_diff(['part_number','manufacturer','quantity','unit_price'], $headers)) {
+            || array_diff(['part_number','manufacturer','quantity'], $headers)) {
             fclose($handle);
             throw ValidationException::withMessages(['file'=>'Missing required columns or duplicate mapped headers.']);
         }
@@ -83,7 +83,8 @@ class StockSubmissionController extends Controller
                 throw ValidationException::withMessages(['file'=>"Row {$line}: column count mismatch."]);
             }
             $row = array_combine($headers, $values);
-            if (isset($row['currency']) && strtoupper(trim($row['currency'])) !== 'USD') {
+            $row['unit_price'] = trim($row['unit_price'] ?? '') === '' ? null : trim($row['unit_price']);
+            if ($row['unit_price'] !== null && isset($row['currency']) && strtoupper(trim($row['currency'])) !== 'USD') {
                 fclose($handle);
                 throw ValidationException::withMessages(['file'=>"Row {$line}: USD pricing required."]);
             }
@@ -130,6 +131,7 @@ class StockSubmissionController extends Controller
     {
         DB::transaction(function () use ($user, $rows) {
             foreach ($rows as $row) {
+                $row['unit_price'] = $row['unit_price'] ?? null;
                 $row['part_number'] = strtoupper(trim($row['part_number']));
                 $user->stockSubmissions()->create($row);
             }
