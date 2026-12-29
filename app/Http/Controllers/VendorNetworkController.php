@@ -78,4 +78,58 @@ class VendorNetworkController extends Controller
         });
         return back();
     }
+
+    public function accept(Request $request, int $offer, \App\Services\Quotations\SupplierOfferService $service)
+    {
+        $data = $request->validate(['supplier_reference'=>'required|string|max:150']);
+        DB::transaction(function () use ($request,$offer,$service,$data) {
+            $response = DB::table('vendor_responses')->where('id',$offer)->lockForUpdate()->first();
+            abort_unless($response,404);
+            abort_unless($response->status==='submitted',409);
+            $invitation = DB::table('vendor_invitations')->where('id',$response->vendor_invitation_id)->first();
+            $vendor = User::findOrFail($invitation->user_id);
+            abort_unless($vendor->canUploadStock(),422);
+            $mapping = DB::table('vendor_erp_links')->where('user_id',$vendor->id)->first();
+            abort_unless($mapping && $mapping->supplier_reference === $data['supplier_reference'],422,'Vendor mapping must be confirmed.');
+            abort_unless(DB::table('erp_supplier_mappings')->where('supplier_reference',$mapping->supplier_reference)->where('active',true)->exists(),422,'Active ERP mapping required.');
+            $rfq = DB::table('sourcing_requests')->where('id',$invitation->sourcing_request_id)->lockForUpdate()->first();
+            abort_unless($rfq && $response->available_quantity >= $rfq->quantity,422,'Full requested quantity required for this workflow.');
+            $saved = $service->save([
+                'external_key'=>$response->external_key,
+                'sourcing_request_id'=>$rfq->id,
+                'supplier_reference'=>$mapping->supplier_reference,
+                'supplier_quote_reference'=>'VENDOR-'.$response->id,
+                'part_number'=>$rfq->part_number,
+                'manufacturer'=>$rfq->manufacturer,
+                'requested_quantity'=>$rfq->quantity,
+                'available_quantity'=>$response->available_quantity,
+                'date_code'=>$response->date_code,
+                'lead_time'=>$response->lead_time,
+                'part_condition'=>$response->part_condition,
+                'packaging'=>$response->packaging,
+                'currency'=>'USD',
+                'cost'=>(string)$response->cost,
+            ],(int)$request->user()->id);
+            DB::table('vendor_responses')->where('id',$offer)->update(['status'=>'accepted','updated_at'=>now()]);
+        });
+        return back();
+    }
+
+    public function linkSupplier(Request $request)
+    {
+        $data=$request->validate(['user_id'=>'required|integer|exists:users,id','supplier_reference'=>'required|string|max:150']);
+        DB::transaction(function () use ($data,$request) {
+            $vendor=User::query()->lockForUpdate()->findOrFail($data['user_id']);
+            abort_unless($vendor->canUploadStock(),422);
+            abort_unless(DB::table('erp_supplier_mappings')->where('supplier_reference',$data['supplier_reference'])->where('active',true)->exists(),422);
+            $existing=DB::table('vendor_erp_links')->where('user_id',$vendor->id)->first();
+            if ($existing) {
+                abort_unless($existing->supplier_reference===$data['supplier_reference'],409,'Existing mapping requires manual reconciliation.');
+                return;
+            }
+            abort_if(DB::table('vendor_erp_links')->where('supplier_reference',$data['supplier_reference'])->exists(),409);
+            DB::table('vendor_erp_links')->insert($data+['created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+        });
+        return back();
+    }
 }
