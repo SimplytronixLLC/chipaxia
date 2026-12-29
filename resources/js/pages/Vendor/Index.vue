@@ -14,7 +14,7 @@ function submit(id:number){form.post('/vendor/requirements/'+id+'/offer',{preser
 <p v-if="!approved">Access requires an approved stockist or distributor account. Contact Chipaxia for account review.</p>
 <template v-else>
 <Link href="/my-stock" class="inline-block rounded bg-slate-900 px-4 py-2 text-white">Manage inventory</Link>
-<h2 class="text-xl font-semibold">Incoming requirements</h2>
+<nav class="flex gap-4"><Link href="/vendor/orders">Purchase orders</Link><Link href="/vendor/finance">Invoices and payments</Link></nav><h2 class="text-xl font-semibold">Incoming requirements</h2>
 <p v-if="!requirements?.data.length">No open requirements.</p>
 <section v-for="r in requirements?.data" :key="r.id" class="space-y-3 rounded-lg border p-4">
 <div class="flex flex-wrap items-center justify-between gap-2"><div><strong>{{r.part_number}}</strong><p>{{r.manufacturer}} · {{r.quantity}} Pcs</p></div><button class="rounded border px-3 py-2" @click="selected=r.id;form.reset();form.clearErrors()">Submit offer</button></div>
