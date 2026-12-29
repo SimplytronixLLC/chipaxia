@@ -73,7 +73,8 @@ final class CustomerQuotationPdf
         $companyAddress = array_filter([
             $mysoc->address ?? '',
             trim(
-                ($mysoc->town ?? '').' '.
+                ($mysoc->town ?? '').', '.
+                (($mysoc->state ?? '') === 'Delaware' && ($mysoc->country_code ?? '') === 'US' ? 'DE' : ($mysoc->state ?? '')).' '.
                 ($mysoc->zip ?? '')
             ),
             $mysoc->country ?? ''
@@ -84,6 +85,12 @@ final class CustomerQuotationPdf
             $mysoc->phone ?? '',
             $mysoc->email ?? ''
         ]);
+
+        $website = trim((string)($mysoc->url ?? ''));
+        if (!filter_var($website, FILTER_VALIDATE_URL) || !in_array(parse_url($website, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            $website = 'https://chipaxia.com';
+        }
+        $websiteLabel = preg_replace('~^https?://~i', '', $website);
 
         // Customer information.
         $customer = $proposal->thirdparty;
@@ -117,9 +124,9 @@ final class CustomerQuotationPdf
             .'<br>'
             .$e(implode(' | ', $companyContact))
             .'<br>'
-            .'<a href="https://www.chipaxia.com" '
+            .'<a href="'.$e($website).'" '
             .'style="color:#075985;text-decoration:none;">'
-            .'www.chipaxia.com'
+             .$e($websiteLabel)
             .'</a>'
             .'</span>'
             .'</div>';
@@ -257,8 +264,8 @@ final class CustomerQuotationPdf
             .'<p style="text-align:center;font-size:8pt;color:#64748b;">'
             .'Availability is subject to final confirmation at the time of order.'
             .'<br>'
-            .'<a href="https://www.chipaxia.com" style="color:#075985;">'
-            .'www.chipaxia.com'
+            .'<a href="'.$e($website).'" style="color:#075985;">'
+             .$e($websiteLabel)
             .'</a>'
             .'</p>';
 
