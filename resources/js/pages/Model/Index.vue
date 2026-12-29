@@ -35,8 +35,8 @@ const pillars = [
     },
     {
         icon: Boxes,
-        title: 'Zero owned inventory',
-        body: 'Chipaxia never buys, warehouses, or resells stock on our own balance sheet. We broker directly from OEM excess rooms, contract-manufacturer surplus, and vetted authorized channels, so there is no inventory risk passed to you.',
+        title: 'Network Sourced',
+        body: 'Chipaxia sources through OEM excess rooms, contract-manufacturer surplus, and vetted authorized channels. Our network-based model connects buyers with supplier inventory, subject to availability confirmation.',
     },
     {
         icon: LockKeyhole,
@@ -54,7 +54,7 @@ const verificationSteps = [
 </script>
 
 <template>
-    <Head title="Our Zero-Inventory Model — Chipaxia" />
+    <Head title="Our Network Sourcing Model — Chipaxia" />
 
     <div class="min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Forced dark hero so light/dark layout wrappers cannot wash out text -->
@@ -69,8 +69,7 @@ const verificationSteps = [
                     Pure-play brokerage for semiconductors that standard distribution cannot supply.
                 </h1>
                 <p class="mt-6 max-w-3xl text-base leading-relaxed text-slate-300">
-                    Chipaxia is not a catalog aggregator and not a stocking distributor. We are an
-                    engineering-led sourcing partner connecting buyers of EOL, obsolete, and
+                    Chipaxia is an engineering-led network sourcing partner connecting buyers of EOL, obsolete, and
                     hard-to-find parts with verified excess inventory — while protecting the identity
                     of every supplier in the chain.
                 </p>
