@@ -297,8 +297,8 @@ const steps = [
                 <div class="flex items-center gap-3">
                     <Zap class="size-5 shrink-0 text-amber-600" />
                     <div>
-                        <p class="text-xs font-semibold text-slate-950">Zero owned inventory</p>
-                        <p class="text-[11px] text-slate-600">Pure brokerage, no catalog noise</p>
+                        <p class="text-xs font-semibold text-slate-950">Network Sourced</p>
+                        <p class="text-[11px] text-slate-600">Supplier network sourcing</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
