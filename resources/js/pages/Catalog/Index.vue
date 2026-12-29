@@ -375,13 +375,10 @@ const watch = (part: PartItem) => {
                                 class="px-4 py-4 text-right font-medium tabular-nums"
                             >
                                 {{
-                                    part.total_stock
-                                        ? formatNumber(part.total_stock) + ' pcs — subject to confirmation'
+                                    (part.total_stock || part.planning_quantity)
+                                        ? formatNumber(part.total_stock || part.planning_quantity || 0) + ' pcs — Subject to confirmation'
                                         : 'Quantity on request'
                                 }}
-                                <div v-if="!part.total_stock && part.planning_quantity" class="mt-1 text-xs font-normal text-muted-foreground">
-                                    Planning example: {{ formatNumber(part.planning_quantity) }} pcs<br />Not actual inventory
-                                </div>
                             </td>
                             <td
                                 class="px-4 py-4 text-right font-semibold tabular-nums"
