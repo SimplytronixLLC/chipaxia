@@ -10,7 +10,7 @@ defineProps<{
             part_number: string;
             manufacturer: string;
             quantity: number;
-            unit_price: string;
+            unit_price: string | null;
             date_code: string | null;
             user: { name: string; company: string | null; email: string };
         }>;
@@ -50,10 +50,10 @@ const decide = (id: number, status: 'approved' | 'rejected') =>
                             <p>{{ row.user.email }}</p>
                         </td>
                         <td class="px-5 py-3 text-right tabular-nums">{{ formatNumber(row.quantity) }}</td>
-                        <td class="px-5 py-3 text-right tabular-nums">{{ formatMoney(row.unit_price) }}</td>
+                        <td class="px-5 py-3 text-right tabular-nums">{{ row.unit_price === null ? 'Request Price' : formatMoney(row.unit_price) }}</td>
                         <td class="px-5 py-3 text-xs text-slate-700">{{ row.date_code ?? '—' }}</td>
                         <td class="px-5 py-3 text-right whitespace-nowrap">
-                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline" @click="decide(row.id, 'approved')">List it</button>
+                            <button type="button" class="mr-3 text-xs font-semibold text-emerald-700 hover:underline" @click="decide(row.id, 'approved')">{{ row.unit_price === null ? 'Approve for sourcing' : 'List it' }}</button>
                             <button type="button" class="text-xs font-semibold text-red-600 hover:underline" @click="decide(row.id, 'rejected')">Reject</button>
                         </td>
                     </tr>
