@@ -232,15 +232,13 @@ const toggleWatch = () => {
                     <p
                         class="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase"
                     >
-                        Listed stock
+                        Network Availability
                     </p>
                     <p
                         class="mt-1 text-xl font-semibold text-foreground tabular-nums"
                     >
-                        {{ formatNumber(props.part.total_stock) }}
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >pcs</span
-                        >
+                        {{ props.part.total_stock ? formatNumber(props.part.total_stock) + ' pcs' : 'Quantity on request' }}
+                        <span v-if="props.part.total_stock" class="block text-xs font-normal text-muted-foreground">Subject to confirmation</span>
                     </p>
                 </div>
                 <div class="rounded-lg border border-border bg-card p-4">
