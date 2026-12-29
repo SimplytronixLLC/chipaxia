@@ -101,12 +101,12 @@ class DolibarrClient
             throw new RuntimeException('Invalid supplier offer UUID.');
         }
 
-        return $this->request('GET', 'chipaxiaapi/supplieroffers/'.$uuid);
+        return $this->request('GET', $this->customPrefix().'/supplieroffers/'.$uuid);
     }
 
     public function createSupplierOffer(array $payload): array
     {
-        return $this->request('POST', 'chipaxiaapi/supplieroffers', $payload);
+        return $this->request('POST', $this->customPrefix().'/supplieroffers', $payload);
     }
 
     public function customerQuotation(string $uuid): ?array
@@ -114,12 +114,12 @@ class DolibarrClient
         if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)) {
             throw new RuntimeException('Invalid quotation UUID.');
         }
-        return $this->request('GET', 'chipaxiaapi/customerquotations/'.$uuid);
+        return $this->request('GET', $this->customPrefix().'/customerquotations/'.$uuid);
     }
 
     public function createCustomerQuotation(array $payload): array
     {
-        return $this->request('POST', 'chipaxiaapi/customerquotations', $payload);
+        return $this->request('POST', $this->customPrefix().'/customerquotations', $payload);
     }
 
     public function validateCustomerQuotation(string $uuid, array $payload): array
@@ -128,14 +128,23 @@ class DolibarrClient
             || ($payload['quote_uuid'] ?? null) !== $uuid) {
             throw new RuntimeException('Invalid quotation identity.');
         }
-        return $this->request('POST', 'chipaxiaapi/customerquotations/'.$uuid.'/validate', $payload);
+        return $this->request('POST', $this->customPrefix().'/customerquotations/'.$uuid.'/validate', $payload);
     }
 
     public function quotationPdf(string $uuid, array $payload): array
     {
         if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid)
             || ($payload['quote_uuid'] ?? null) !== $uuid) throw new RuntimeException('Invalid quotation identity.');
-        return $this->request('POST','chipaxiaapi/customerquotations/'.$uuid.'/pdf',$payload);
+        return $this->request('POST',$this->customPrefix().'/customerquotations/'.$uuid.'/pdf',$payload);
+    }
+
+    private function customPrefix(): string
+    {
+        $prefix = config('erp.custom_api_prefix', app()->environment('local', 'testing') ? 'chipaxiaapi' : 'chipaxia');
+        if (!in_array($prefix, ['chipaxia', 'chipaxiaapi'], true)) {
+            throw new RuntimeException('Invalid ERP custom API prefix.');
+        }
+        return $prefix;
     }
 
     private function get(string $endpoint, array $query = []): array
@@ -184,14 +193,14 @@ class DolibarrClient
                     return [];
                 }
 
-                if ($method === 'GET' && str_starts_with($endpoint, 'chipaxiaapi/supplieroffers/')
+                if ($method === 'GET' && str_starts_with($endpoint, $this->customPrefix().'/supplieroffers/')
                     && $response->status() === 404
                     && $message === 'Not Found: Supplier offer not found') {
                     $outcome = 'empty';
                     return null;
                 }
 
-                if ($method === 'GET' && str_starts_with($endpoint, 'chipaxiaapi/customerquotations/')
+                if ($method === 'GET' && str_starts_with($endpoint, $this->customPrefix().'/customerquotations/')
                     && $response->status() === 404 && $message === 'Not Found: Customer quotation not found') {
                     $outcome = 'empty';
                     return null;
@@ -201,7 +210,7 @@ class DolibarrClient
             }
 
             $data = $response->json();
-            if ($method === 'POST' && $endpoint === 'chipaxiaapi/supplieroffers') {
+            if ($method === 'POST' && $endpoint === $this->customPrefix().'/supplieroffers') {
                 if (!is_array($data) || array_is_list($data)
                     || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
                     || !is_int($data['line_id'] ?? null) || $data['line_id'] < 1
@@ -212,7 +221,7 @@ class DolibarrClient
                 return $data;
             }
 
-            if ($method === 'POST' && $endpoint === 'chipaxiaapi/customerquotations') {
+            if ($method === 'POST' && $endpoint === $this->customPrefix().'/customerquotations') {
                 if (!is_array($data) || array_is_list($data)
                     || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
                     || ($data['quote_uuid'] ?? null) !== ($query['quote_uuid'] ?? null)
@@ -223,7 +232,7 @@ class DolibarrClient
                 return $data;
             }
 
-            if ($method === 'POST' && str_starts_with($endpoint, 'chipaxiaapi/customerquotations/') && str_ends_with($endpoint, '/validate')) {
+            if ($method === 'POST' && str_starts_with($endpoint, $this->customPrefix().'/customerquotations/') && str_ends_with($endpoint, '/validate')) {
                 if (!is_array($data) || array_is_list($data)
                     || !is_int($data['proposal_id'] ?? null) || $data['proposal_id'] < 1
                     || ($data['quote_uuid'] ?? null) !== ($query['quote_uuid'] ?? null)
@@ -234,7 +243,7 @@ class DolibarrClient
                 return $data;
             }
 
-            if ($method === 'POST' && str_starts_with($endpoint,'chipaxiaapi/customerquotations/') && str_ends_with($endpoint,'/pdf')) {
+            if ($method === 'POST' && str_starts_with($endpoint,$this->customPrefix().'/customerquotations/') && str_ends_with($endpoint,'/pdf')) {
                 if (!is_array($data) || ($data['quote_uuid']??null)!==($query['quote_uuid']??null)
                     || !is_int($data['proposal_id']??null) || !is_string($data['pdf_base64']??null)
                     || strlen($data['pdf_base64'])>13981016 || !is_string($data['sha256']??null)) {
