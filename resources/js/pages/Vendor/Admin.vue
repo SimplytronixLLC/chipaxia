@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-defineProps<{vendors:{id:number;company:string;name:string}[];rfqs:{id:number;reference:string;part_number:string;quantity:number}[];offers:{id:number;company:string;part_number:string;reference:string;available_quantity:number;cost:string;lead_time:string;status:string}[]}>();
+const props=defineProps<{links:{user_id:number;supplier_reference:string}[];mappings:{supplier_reference:string;erp_supplier_code:string}[];vendors:{id:number;company:string;name:string}[];rfqs:{id:number;reference:string;part_number:string;quantity:number}[];offers:{id:number;user_id:number;company:string;part_number:string;reference:string;available_quantity:number;cost:string;lead_time:string;status:string}[]}>();
 const form=useForm({rfq_id:'',vendor_ids:[] as number[]});
+const mapping=useForm({user_id:'',supplier_reference:''});
+const acceptance=useForm({supplier_reference:''});
+function linked(id:number){return props.links.find(l=>l.user_id===id)?.supplier_reference || '';}
+function accept(id:number,userId:number){const supplier=linked(userId);if(!supplier || !window.confirm('Accept this offer and queue supplier proposal synchronization?'))return;acceptance.supplier_reference=supplier;acceptance.post('/admin/vendor-network/offers/'+id+'/accept',{preserveScroll:true});}
 </script>
 <template><Head title="Vendor Network Administration"/>
 <main class="mx-auto max-w-6xl space-y-6 p-6">
 <Link href="/admin">Admin dashboard</Link><h1 class="text-3xl font-semibold">Vendor Network</h1>
+<form class="space-y-3 rounded-lg border p-4" @submit.prevent="mapping.post('/admin/vendor-network/link',{preserveScroll:true,onSuccess:()=>mapping.reset()})">
+<h2 class="text-xl font-semibold">Link vendor to ERP supplier</h2>
+<select v-model="mapping.user_id" required class="w-full rounded border p-2"><option value="">Select vendor</option><option v-for="v in vendors" :key="v.id" :value="String(v.id)" :disabled="!!linked(v.id)">{{v.company || v.name}} {{linked(v.id)}}</option></select>
+<select v-model="mapping.supplier_reference" required class="w-full rounded border p-2"><option value="">Select active ERP mapping</option><option v-for="m in mappings" :key="m.supplier_reference" :value="m.supplier_reference">{{m.supplier_reference}} · {{m.erp_supplier_code}}</option></select>
+<p v-for="(error,key) in mapping.errors" :key="key" class="text-red-600">{{error}}</p>
+<button :disabled="mapping.processing" class="rounded bg-slate-900 px-4 py-2 text-white">Confirm supplier identity and link</button></form>
 <form class="space-y-4 rounded-lg border p-4" @submit.prevent="form.post('/admin/vendor-network/invite',{preserveScroll:true,onSuccess:()=>form.reset()})">
 <h2 class="text-xl font-semibold">Distribute requirement</h2>
 <select v-model="form.rfq_id" required class="w-full rounded border p-2"><option value="">Select RFQ</option><option v-for="r in rfqs" :key="r.id" :value="String(r.id)">{{r.reference}} · {{r.part_number}} · {{r.quantity}} Pcs</option></select>
@@ -13,5 +23,5 @@ const form=useForm({rfq_id:'',vendor_ids:[] as number[]});
 <p v-for="(error,key) in form.errors" :key="key" class="text-red-600">{{error}}</p>
 <button :disabled="form.processing || !form.vendor_ids.length" class="rounded bg-slate-900 px-4 py-2 text-white">Assign to selected vendors</button>
 </form><h2 class="text-xl font-semibold">Received offers</h2>
-<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>RFQ</th><th>Vendor</th><th>Part</th><th>Quantity</th><th>USD/pc</th><th>Lead time</th><th>Status</th></tr></thead><tbody><tr v-for="o in offers" :key="o.id" class="border-t"><td>{{o.reference}}</td><td>{{o.company}}</td><td>{{o.part_number}}</td><td>{{o.available_quantity}}</td><td>{{o.cost}}</td><td>{{o.lead_time}}</td><td>{{o.status}}</td></tr></tbody></table></div>
-</main></template>
+<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>RFQ</th><th>Vendor</th><th>Part</th><th>Quantity</th><th>USD/pc</th><th>Lead time</th><th>Status</th><th>Action</th></tr></thead><tbody><tr v-for="o in offers" :key="o.id" class="border-t"><td>{{o.reference}}</td><td>{{o.company}}</td><td>{{o.part_number}}</td><td>{{o.available_quantity}}</td><td>{{o.cost}}</td><td>{{o.lead_time}}</td><td>{{o.status}}</td><td><button v-if="o.status==='submitted' && linked(o.user_id)" :disabled="acceptance.processing" class="rounded border px-2 py-1" @click="accept(o.id,o.user_id)">Accept</button><span v-else-if="o.status==='submitted'">Link supplier first</span></td></tr></tbody></table></div>
+<p v-for="(error,key) in acceptance.errors" :key="key" class="text-red-600">{{error}}</p></main></template>
