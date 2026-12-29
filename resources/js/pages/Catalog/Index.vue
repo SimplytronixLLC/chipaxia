@@ -26,6 +26,7 @@ type PartItem = {
     offer_count: number;
     verified_offer_count: number;
     total_stock: number;
+    planning_quantity?: number | null;
     best_price: string | null;
     replacement_count: number;
     top_replacement: string | null;
@@ -378,6 +379,9 @@ const watch = (part: PartItem) => {
                                         ? formatNumber(part.total_stock) + ' pcs — subject to confirmation'
                                         : 'Quantity on request'
                                 }}
+                                <div v-if="!part.total_stock && part.planning_quantity" class="mt-1 text-xs font-normal text-muted-foreground">
+                                    Planning example: {{ formatNumber(part.planning_quantity) }} pcs<br />Not actual inventory
+                                </div>
                             </td>
                             <td
                                 class="px-4 py-4 text-right font-semibold tabular-nums"
