@@ -7,6 +7,7 @@ use App\Models\Replacement;
 use App\Models\SourcingRequest;
 use App\Models\StockOffer;
 use App\Support\ChipaxiaPresenter;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,9 +30,17 @@ class HomeController extends Controller
             ->map(fn ($offer) => ChipaxiaPresenter::offer($offer))
             ->all();
 
+        $network = DB::table('network_inventory_staging')
+            ->join('parts', 'parts.id', '=', 'network_inventory_staging.part_id')
+            ->where('inventory_status', 'pending_confirmation')
+            ->where('quantity', '>', 0);
+        $coverage = (clone $network)->selectRaw('COUNT(*) as records, COUNT(DISTINCT part_id) as matched_parts')->first();
+
         return Inertia::render('Welcome', [
             'stats' => [
                 'tracked_parts' => Part::count(),
+                'network_matched_parts' => (int) $coverage->matched_parts,
+                'network_inventory_records' => (int) $coverage->records,
                 'verified_lots' => StockOffer::active()->verified()->count(),
                 'available_units' => StockOffer::active()->verified()->sum('quantity'),
                 'verified_replacements' => Replacement::where('confidence', 'verified')->count(),
