@@ -87,7 +87,7 @@ trait CustomerQuotationEndpoints
             || (int) $contact->socid !== $d['customer_id']
             || (int) $contact->statut !== 1
             || !DolibarrApi::_checkAccessToResource('societe', $d['customer_id'])
-            || !DolibarrApi::_checkAccessToResource('contact', $d['contact_id'])) {
+            || !DolibarrApi::_checkAccessToResource('contact', $d['contact_id'], 'socpeople&societe')) {
             throw new RestException(403, 'Customer or contact access denied');
         }
         try {
@@ -188,7 +188,7 @@ trait CustomerQuotationEndpoints
             require_once __DIR__.'/CustomerQuotationPdf.php';
             require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
             $contact = new Contact($this->db);
-            if (!DolibarrApi::_checkAccessToResource('contact', $saved['contact_id'])
+            if (!DolibarrApi::_checkAccessToResource('contact', $saved['contact_id'], 'socpeople&societe')
                 || $contact->fetch($saved['contact_id']) <= 0
                 || (int)$contact->socid !== (int)$saved['customer_id']) {
                 throw new RuntimeException('Quotation contact unavailable');
