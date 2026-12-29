@@ -243,9 +243,9 @@ const conditionLabels: Record<string, string> = {
                 </div>
 
                 <div class="rounded-xl border border-border bg-card p-5 text-card-foreground">
-                    <h3 class="text-sm font-semibold text-foreground">Zero-inventory commitment</h3>
+                    <h3 class="text-sm font-semibold text-foreground">Network sourcing commitment</h3>
                     <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                        This lot is not owned by Chipaxia. We broker excess directly between
+                        This lot is sourced through our supplier network. We broker excess directly between
                         the originating factory or authorized channel and your organization.
                     </p>
                     <Link href="/model" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-foreground transition hover:text-brand">
