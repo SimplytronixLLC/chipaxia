@@ -238,9 +238,8 @@ const toggleWatch = () => {
                     <p
                         class="mt-1 text-xl font-semibold text-foreground tabular-nums"
                     >
-                        {{ props.part.total_stock ? formatNumber(props.part.total_stock) + ' pcs' : 'Quantity on request' }}
-                        <span v-if="props.part.total_stock" class="block text-xs font-normal text-muted-foreground">Subject to confirmation</span>
-                        <span v-else-if="props.part.planning_quantity" class="mt-1 block text-sm font-normal text-muted-foreground">Planning example: {{ formatNumber(props.part.planning_quantity) }} pcs — not actual inventory</span>
+                        {{ (props.part.total_stock || props.part.planning_quantity) ? formatNumber(props.part.total_stock || props.part.planning_quantity || 0) + ' pcs' : 'Quantity on request' }}
+                        <span v-if="props.part.total_stock || props.part.planning_quantity" class="block text-xs font-normal text-muted-foreground">Subject to confirmation</span>
                     </p>
                 </div>
                 <div class="rounded-lg border border-border bg-card p-4">
