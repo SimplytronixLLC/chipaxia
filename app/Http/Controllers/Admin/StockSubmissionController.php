@@ -36,7 +36,7 @@ class StockSubmissionController extends Controller
             // A second click must not publish the same lot twice.
             abort_unless($submission->status === 'pending', 409);
 
-            if ($decision === 'approved') {
+            if ($decision === 'approved' && $submission->unit_price !== null) {
                 $this->publish($submission);
             }
 
