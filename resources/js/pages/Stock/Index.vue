@@ -9,7 +9,7 @@ defineProps<{
         part_number: string;
         manufacturer: string;
         quantity: number;
-        unit_price: string;
+        unit_price: string | null;
         date_code: string | null;
         status: string;
     }>;
@@ -17,7 +17,7 @@ defineProps<{
 
 const statusLabels: Record<string, string> = {
     pending: 'In review',
-    approved: 'Listed',
+    approved: 'Approved',
     rejected: 'Not accepted',
 };
 
@@ -40,7 +40,7 @@ const fields = [
     { key: 'part_number', label: 'Part number', type: 'text', required: true },
     { key: 'manufacturer', label: 'Manufacturer', type: 'text', required: true },
     { key: 'quantity', label: 'Quantity', type: 'number', required: true },
-    { key: 'unit_price', label: 'Unit price (USD)', type: 'number', required: true },
+    { key: 'unit_price', label: 'Unit price (USD, optional)', type: 'number', required: false },
     { key: 'date_code', label: 'Date code', type: 'text', required: false },
 ] as const;
 </script>
@@ -52,7 +52,7 @@ const fields = [
         <div>
             <h1 class="text-2xl font-semibold text-foreground">My Stock</h1>
             <p class="mt-1 text-sm text-muted-foreground">
-                Each line is reviewed before it is listed. Your company name is never shown to buyers.
+                Each line is reviewed before approval. Unpriced stock is retained for sourcing. Your company name is never shown to buyers.
             </p>
         </div>
 
@@ -77,6 +77,7 @@ const fields = [
         <form class="rounded-xl border border-border bg-card p-5" @submit.prevent="submitFile">
             <p class="text-sm font-semibold text-foreground">Upload a CSV (up to 500 rows)</p>
             <p class="mt-1 font-mono text-xs text-muted-foreground">part_number,manufacturer,quantity,unit_price,date_code</p>
+            <p class="text-xs text-muted-foreground">Price and date code columns are optional.</p>
             <div class="mt-3 flex flex-wrap items-center gap-3">
                 <input ref="fileInput" type="file" accept=".csv,.txt" required class="text-sm" @change="upload.file = ($event.target as HTMLInputElement).files?.[0] ?? null" />
                 <button type="submit" :disabled="upload.processing" class="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-60">
@@ -104,7 +105,7 @@ const fields = [
                             <span class="block text-xs text-muted-foreground">{{ row.manufacturer }}</span>
                         </td>
                         <td class="px-5 py-3 text-right tabular-nums">{{ formatNumber(row.quantity) }}</td>
-                        <td class="px-5 py-3 text-right tabular-nums">{{ formatMoney(row.unit_price) }}</td>
+                        <td class="px-5 py-3 text-right tabular-nums">{{ row.unit_price === null ? 'Request Price' : formatMoney(row.unit_price) }}</td>
                         <td class="px-5 py-3">{{ row.date_code ?? '—' }}</td>
                         <td class="px-5 py-3">{{ statusLabels[row.status] }}</td>
                     </tr>
