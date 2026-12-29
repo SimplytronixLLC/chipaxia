@@ -52,6 +52,8 @@ type LotItem = {
 const props = defineProps<{
     stats: {
         tracked_parts: number;
+        network_matched_parts: number;
+        network_inventory_records: number;
         verified_lots: number;
         available_units: number;
         verified_replacements: number;
@@ -157,7 +159,7 @@ const steps = [
                                 href="/catalog"
                                 class="inline-flex items-center gap-2 rounded-md border border-slate-600 bg-slate-900/70 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
                             >
-                                Browse verified supply
+                                Browse catalog
                                 <ArrowRight class="size-4" />
                             </Link>
                         </div>
@@ -218,72 +220,50 @@ const steps = [
                             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                                 <div>
                                     <p class="text-[10px] font-semibold tracking-[0.2em] text-amber-400 uppercase">
-                                        Live Supply Signal
+                                        Global Supply Network
                                     </p>
-                                    <p class="mt-1 text-sm font-medium text-white">Verified network snapshot</p>
+                                    <p class="mt-1 text-sm font-medium text-white">Network sourcing snapshot</p>
                                 </div>
                                 <span class="inline-flex items-center gap-1.5 rounded border border-emerald-500/35 bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
                                     <span class="size-1.5 rounded-full bg-emerald-400" />
-                                    Active
+                                    On demand
                                 </span>
                             </div>
 
                             <div class="grid grid-cols-2 gap-3 py-5">
                                 <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Verified lots</p>
+                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Catalog parts</p>
                                     <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
-                                        {{ props.stats.verified_lots }}
+                                        {{ formatNumber(props.stats.tracked_parts) }}
                                     </p>
                                 </div>
                                 <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Available units</p>
+                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Network-matched parts</p>
                                     <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
-                                        {{ formatNumber(props.stats.available_units) }}
+                                        {{ formatNumber(props.stats.network_matched_parts) }}
                                     </p>
                                 </div>
                                 <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Verified drop-ins</p>
+                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Reported inventory records</p>
                                     <p class="mt-1 text-2xl font-semibold tabular-nums text-amber-400">
-                                        {{ props.stats.verified_replacements }}
+                                        {{ formatNumber(props.stats.network_inventory_records) }}
                                     </p>
                                 </div>
                                 <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Anonymous sources</p>
+                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Sourcing model</p>
                                     <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
-                                        {{ props.stats.anonymous_suppliers }}
+                                        On demand
                                     </p>
                                 </div>
                             </div>
 
                             <div class="border-t border-slate-800 pt-4">
-                                <p class="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                    Recent verified lots
+                                <p class="text-xs leading-relaxed text-slate-400">
+                                    Network-reported availability. Stock, pricing and lead times are subject to confirmation.
                                 </p>
-                                <div class="mt-3 space-y-2.5">
-                                    <Link
-                                        v-for="lot in props.recent_lots"
-                                        :key="lot.id"
-                                        :href="`/surplus/${lot.id}`"
-                                        class="flex items-center justify-between gap-3 rounded-md border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs transition hover:border-amber-400/50"
-                                    >
-                                        <div class="min-w-0">
-                                            <p class="truncate font-mono font-medium text-white">
-                                                {{ lot.part?.part_number ?? lot.lot_code }}
-                                            </p>
-                                            <p class="truncate text-[11px] text-slate-400">
-                                                {{ lot.lot_code }} · DC {{ lot.date_code ?? '—' }} · {{ lot.supplier_code }}
-                                            </p>
-                                        </div>
-                                        <div class="shrink-0 text-right">
-                                            <p class="font-semibold tabular-nums text-amber-400">
-                                                {{ formatMoney(lot.unit_price) }}
-                                            </p>
-                                            <p class="text-[10px] tabular-nums text-slate-400">
-                                                {{ formatNumber(lot.quantity) }} pcs
-                                            </p>
-                                        </div>
-                                    </Link>
-                                </div>
+                                <Link href="/rfq" class="mt-4 flex items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400">
+                                    Request a Quote <ArrowRight class="size-4" />
+                                </Link>
                             </div>
                         </div>
                     </div>
@@ -365,13 +345,13 @@ const steps = [
                 <div class="flex flex-wrap items-end justify-between gap-4">
                     <div>
                         <p class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase">
-                            Verified Supply Board
+                            Network Sourcing Board
                         </p>
                         <h2 class="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
                             Featured EOL &amp; hard-to-find parts
                         </h2>
                         <p class="mt-2 text-sm text-slate-600">
-                            Live lots from anonymous OEM excess and screened factory surplus.
+                            Explore catalog parts and request current network availability.
                         </p>
                     </div>
                     <Link
@@ -523,15 +503,15 @@ const steps = [
                                 <span class="text-xl font-semibold tabular-nums text-white">{{ props.stats.tracked_parts }}</span>
                             </div>
                             <div class="flex items-baseline justify-between border-b border-slate-800 pb-3">
-                                <span class="text-sm text-slate-300">Anonymous supplier codes</span>
+                                <span class="text-sm text-slate-300">Network-matched parts</span>
                                 <span class="text-xl font-semibold tabular-nums text-white">{{ props.stats.anonymous_suppliers }}</span>
                             </div>
                             <div class="flex items-baseline justify-between border-b border-slate-800 pb-3">
-                                <span class="text-sm text-slate-300">Sourcing requests processed</span>
-                                <span class="text-xl font-semibold tabular-nums text-white">{{ props.stats.sourcing_requests }}</span>
+                                <span class="text-sm text-slate-300">Reported inventory records</span>
+                                <span class="text-xl font-semibold tabular-nums text-white">{{ formatNumber(props.stats.network_inventory_records) }}</span>
                             </div>
                             <div class="flex items-baseline justify-between">
-                                <span class="text-sm text-slate-300">Verified drop-in cross-refs</span>
+                                <span class="text-sm text-slate-300">Sourcing model</span>
                                 <span class="text-xl font-semibold tabular-nums text-amber-400">{{ props.stats.verified_replacements }}</span>
                             </div>
                         </div>
