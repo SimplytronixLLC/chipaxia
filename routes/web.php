@@ -128,4 +128,12 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::delete('/surplus/{stockOffer}', [StockOfferController::class, 'destroy'])->name('surplus.destroy');
     });
 
+Route::middleware(['auth','verified'])->group(function () {
+    Route::get('/vendor', [\App\Http\Controllers\VendorNetworkController::class,'index'])->name('vendor.index');
+    Route::post('/vendor/requirements/{invitation}/offer', [\App\Http\Controllers\VendorNetworkController::class,'respond'])->whereNumber('invitation')->middleware('throttle:20,1');
+});
+Route::middleware(['auth','verified','admin'])->group(function () {
+    Route::get('/admin/vendor-network', [\App\Http\Controllers\VendorNetworkController::class,'adminIndex'])->name('admin.vendor-network');
+    Route::post('/admin/vendor-network/invite', [\App\Http\Controllers\VendorNetworkController::class,'invite'])->middleware('throttle:10,1');
+});
 require __DIR__.'/settings.php';
