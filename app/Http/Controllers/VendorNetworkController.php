@@ -66,6 +66,26 @@ class VendorNetworkController extends Controller
         ]);
     }
 
+    public function recommend(Request $request)
+    {
+        $data=$request->validate(['rfq_id'=>'required|integer|exists:sourcing_requests,id']);
+        $rfq=DB::table('sourcing_requests')->where('id',$data['rfq_id'])->first();
+        abort_unless($rfq && in_array($rfq->status,['open','sourcing','quoted'],true),422);
+        $matches=DB::table('vendor_responses as o')
+            ->join('vendor_invitations as v','v.id','=','o.vendor_invitation_id')
+            ->join('sourcing_requests as r','r.id','=','v.sourcing_request_id')
+            ->join('users as u','u.id','=','v.user_id')
+            ->where('r.part_number',$rfq->part_number)
+            ->where('r.manufacturer',$rfq->manufacturer)
+            ->where('u.account_status','approved')
+            ->whereIn('u.account_type',['stockist','distributor'])
+            ->where('o.created_at','>=',now()->subDays(90))
+            ->select('u.id','u.company')
+            ->selectRaw('COUNT(*) as historical_offers, MAX(o.created_at) as last_offer_at')
+            ->groupBy('u.id','u.company')->orderByDesc('last_offer_at')->limit(50)->get();
+        return response()->json(['matches'=>$matches,'basis'=>'Historical offers within 90 days; not current stock confirmation.'])->header('Cache-Control','no-store');
+    }
+
     public function invite(Request $request)
     {
         $data=$request->validate(['rfq_id'=>'required|integer|exists:sourcing_requests,id','vendor_ids'=>'required|array|min:1|max:100','vendor_ids.*'=>'required|integer|distinct|exists:users,id']);
