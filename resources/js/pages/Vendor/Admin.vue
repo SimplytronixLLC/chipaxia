@@ -9,7 +9,7 @@ function accept(id:number,userId:number){const supplier=linked(userId);if(!suppl
 </script>
 <template><Head title="Vendor Network Administration"/>
 <main class="mx-auto max-w-6xl space-y-6 p-6">
-<Link href="/admin">Admin dashboard</Link><h1 class="text-3xl font-semibold">Vendor Network</h1>
+<Link href="/admin">Admin dashboard</Link><h1 class="text-3xl font-semibold">Vendor Network</h1><nav class="flex gap-4"><Link href="/admin/vendor-orders">Purchase orders</Link><Link href="/admin/vendor-finance">Vendor finance</Link></nav>
 <form class="space-y-3 rounded-lg border p-4" @submit.prevent="mapping.post('/admin/vendor-network/link',{preserveScroll:true,onSuccess:()=>mapping.reset()})">
 <h2 class="text-xl font-semibold">Link vendor to ERP supplier</h2>
 <select v-model="mapping.user_id" required class="w-full rounded border p-2"><option value="">Select vendor</option><option v-for="v in vendors" :key="v.id" :value="String(v.id)" :disabled="!!linked(v.id)">{{v.company || v.name}} {{linked(v.id)}}</option></select>
