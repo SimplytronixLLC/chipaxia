@@ -95,7 +95,16 @@ class VendorNetworkController extends Controller
             foreach ($data['vendor_ids'] as $id) {
                 $vendor=User::findOrFail($id);
                 abort_unless($vendor->canUploadStock(),422);
-                DB::table('vendor_invitations')->insertOrIgnore(['user_id'=>$id,'sourcing_request_id'=>$rfq->id,'created_by'=>$request->user()->id,'status'=>'open','created_at'=>now(),'updated_at'=>now()]);
+                $inserted = DB::table('vendor_invitations')->insertOrIgnore(['user_id'=>$id,'sourcing_request_id'=>$rfq->id,'created_by'=>$request->user()->id,'status'=>'open','created_at'=>now(),'updated_at'=>now()]);
+                if ($inserted && $vendor->hasVerifiedEmail() && config('vendor.rfq_email_enabled')) {
+                    $vendorId=$vendor->id;
+                    DB::afterCommit(function () use ($vendorId) {
+                        $recipient=User::find($vendorId);
+                        if ($recipient && $recipient->canUploadStock() && $recipient->hasVerifiedEmail()) {
+                            \App\Support\Notify::send($recipient->email,'Chipaxia: New sourcing requirement','A new requirement is available in your vendor workspace: '.url('/vendor'));
+                        }
+                    });
+                }
             }
         });
         return back();
