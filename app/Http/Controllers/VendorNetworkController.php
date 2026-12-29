@@ -83,7 +83,23 @@ class VendorNetworkController extends Controller
             ->select('u.id','u.company')
             ->selectRaw('COUNT(*) as historical_offers, MAX(o.created_at) as last_offer_at')
             ->groupBy('u.id','u.company')->orderByDesc('last_offer_at')->limit(50)->get();
-        return response()->json(['matches'=>$matches,'basis'=>'Historical offers within 90 days; not current stock confirmation.'])->header('Cache-Control','no-store');
+        $inventory=DB::table('stock_submissions as s')
+            ->join('users as u','u.id','=','s.user_id')
+            ->where('s.part_number',$rfq->part_number)
+            ->where('s.manufacturer',$rfq->manufacturer)
+            ->where('s.status','approved')->where('s.quantity','>',0)
+            ->where('u.account_status','approved')
+            ->whereIn('u.account_type',['stockist','distributor'])
+            ->select('u.id','u.company')
+            ->selectRaw('MAX(s.quantity) as reported_quantity')
+            ->groupBy('u.id','u.company')->orderByDesc('reported_quantity')->limit(50)->get();
+        $combined=$matches->keyBy('id');
+        foreach ($inventory as $stock) {
+            $match=$combined->get($stock->id) ?? (object)['id'=>$stock->id,'company'=>$stock->company,'historical_offers'=>0,'last_offer_at'=>null];
+            $match->reported_quantity=(int)$stock->reported_quantity;
+            $combined->put($stock->id,$match);
+        }
+        return response()->json(['matches'=>$combined->values()->take(50)->values(),'basis'=>'Approved reported inventory and historical offers within 90 days; not current stock confirmation.'])->header('Cache-Control','no-store');
     }
 
     public function invite(Request $request)
