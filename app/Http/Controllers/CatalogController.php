@@ -8,6 +8,7 @@ use App\Models\Replacement;
 use App\Models\StockOffer;
 use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,8 +50,10 @@ class CatalogController extends Controller
 
         $parts = $query->orderBy('id')
             ->paginate(25)
-            ->withQueryString()
-            ->through(fn (Part $part) => ChipaxiaPresenter::part($part, $userId));
+            ->withQueryString();
+
+        $planning = $this->planningQuantities($parts->getCollection()->pluck('id')->all());
+        $parts->through(fn (Part $part) => ChipaxiaPresenter::part($part, $userId) + ['planning_quantity' => isset($planning[$part->id]) ? (int) $planning[$part->id] : null]);
 
         return Inertia::render('Catalog/Index', [
             'parts' => $parts,
@@ -116,7 +119,7 @@ class CatalogController extends Controller
             'required_quantity' => $quantity,
             'discovered_alternates' => $alternates,
             'ordering_variants' => app(\App\Services\AlternateDiscoveryService::class)->orderingVariants($part, $quantity),
-            'part' => ChipaxiaPresenter::part($part, $request->user()?->id),
+            'part' => ChipaxiaPresenter::part($part, $request->user()?->id) + ['planning_quantity' => $this->planningQuantities([$part->id])[$part->id] ?? null],
             'offers' => $part->activeStockOffers->map(fn ($offer) => ChipaxiaPresenter::offer($offer))->all(),
             'replacements' => $part->originalReplacements
                 ->map(fn (Replacement $r) => ChipaxiaPresenter::replacement($r))
@@ -126,5 +129,17 @@ class CatalogController extends Controller
                 ->all(),
             'related_parts' => $related,
         ]);
+    }
+    private function planningQuantities(array $ids): array
+    {
+        return DB::table('network_inventory_staging')
+            ->whereIn('part_id', $ids)
+            ->where('inventory_status', 'pending_confirmation')
+            ->where('quantity', '>', 0)
+            ->groupBy('part_id')
+            ->selectRaw('part_id, MAX(quantity) as planning_quantity')
+            ->pluck('planning_quantity', 'part_id')
+            ->map(fn ($quantity) => (int) $quantity)
+            ->all();
     }
 }
