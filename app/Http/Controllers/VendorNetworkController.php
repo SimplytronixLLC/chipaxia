@@ -58,9 +58,11 @@ class VendorNetworkController extends Controller
     public function adminIndex()
     {
         return Inertia::render('Vendor/Admin',[
+            'links'=>DB::table('vendor_erp_links')->select('user_id','supplier_reference')->get(),
+            'mappings'=>DB::table('erp_supplier_mappings')->where('active',true)->select('supplier_reference','erp_supplier_code')->orderBy('supplier_reference')->limit(500)->get(),
             'vendors'=>User::query()->where('account_status','approved')->whereIn('account_type',['stockist','distributor'])->select('id','company','name')->orderBy('company')->limit(500)->get(),
             'rfqs'=>DB::table('sourcing_requests')->whereIn('status',['open','sourcing','quoted'])->select('id','reference','part_number','manufacturer','quantity')->orderByDesc('id')->limit(100)->get(),
-            'offers'=>DB::table('vendor_responses as o')->join('vendor_invitations as v','v.id','=','o.vendor_invitation_id')->join('users as u','u.id','=','v.user_id')->join('sourcing_requests as r','r.id','=','v.sourcing_request_id')->select('o.*','u.company','r.part_number','r.reference')->orderByDesc('o.id')->limit(100)->get(),
+            'offers'=>DB::table('vendor_responses as o')->join('vendor_invitations as v','v.id','=','o.vendor_invitation_id')->join('users as u','u.id','=','v.user_id')->join('sourcing_requests as r','r.id','=','v.sourcing_request_id')->select('o.*','u.company','v.user_id','r.part_number','r.reference')->orderByDesc('o.id')->limit(100)->get(),
         ]);
     }
 
