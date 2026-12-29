@@ -776,13 +776,12 @@ const toggleWatch = () => {
 
             <div class="rounded-xl border border-border bg-card p-5">
                 <h3 class="text-sm font-semibold text-foreground">
-                    Zero-inventory assurance
+                    Network sourcing assurance
                 </h3>
                 <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Chipaxia does not buy or warehouse these components. Lots
-                    shown here are consigned leads from verified OEM excess,
-                    factory surplus, and authorized channels, released under
-                    confidentiality.
+                    Chipaxia sources components through OEM excess, factory surplus,
+                    and authorized channels. Network availability is subject to
+                    supplier confirmation, with sourcing handled confidentially.
                 </p>
                 <Link
                     href="/model"
