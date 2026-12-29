@@ -134,6 +134,8 @@ Route::middleware(['auth','verified'])->group(function () {
 });
 Route::middleware(['auth','verified','admin'])->group(function () {
     Route::get('/admin/vendor-network', [\App\Http\Controllers\VendorNetworkController::class,'adminIndex'])->name('admin.vendor-network');
+    Route::post('/admin/vendor-network/link', [\App\Http\Controllers\VendorNetworkController::class,'linkSupplier'])->middleware('throttle:10,1');
+    Route::post('/admin/vendor-network/offers/{offer}/accept', [\App\Http\Controllers\VendorNetworkController::class,'accept'])->whereNumber('offer')->middleware('throttle:10,1');
     Route::post('/admin/vendor-network/invite', [\App\Http\Controllers\VendorNetworkController::class,'invite'])->middleware('throttle:10,1');
 });
 require __DIR__.'/settings.php';
