@@ -54,7 +54,21 @@ class StockSubmissionController extends Controller
             fgetcsv($handle, escape: '') ?: [],
         );
 
+        $aliases = [
+            'mpn'=>'part_number','part #'=>'part_number','p/n'=>'part_number','part number'=>'part_number',
+            'mfr'=>'manufacturer','mfg'=>'manufacturer','brand'=>'manufacturer',
+            'stock'=>'quantity','qty'=>'quantity','available'=>'quantity',
+            'cost'=>'unit_price','usd'=>'unit_price','unit price'=>'unit_price',
+            'dc'=>'date_code','d/c'=>'date_code','date code'=>'date_code',
+        ];
+        $headers = array_map(fn ($h) => $aliases[$h] ?? $h, $headers);
+        if (!$headers || count($headers) !== count(array_unique($headers))
+            || array_diff(['part_number','manufacturer','quantity','unit_price'], $headers)) {
+            fclose($handle);
+            throw ValidationException::withMessages(['file'=>'Missing required columns or duplicate mapped headers.']);
+        }
         $rows = [];
+        $seen = [];
         $line = 1;
 
         while (($values = fgetcsv($handle, escape: '')) !== false) {
@@ -64,14 +78,29 @@ class StockSubmissionController extends Controller
                 continue;
             }
 
-            $row = array_combine($headers, array_slice(array_pad($values, count($headers), null), 0, count($headers)));
+            if (count($values) !== count($headers)) {
+                fclose($handle);
+                throw ValidationException::withMessages(['file'=>"Row {$line}: column count mismatch."]);
+            }
+            $row = array_combine($headers, $values);
+            if (isset($row['currency']) && strtoupper(trim($row['currency'])) !== 'USD') {
+                fclose($handle);
+                throw ValidationException::withMessages(['file'=>"Row {$line}: USD pricing required."]);
+            }
             $validator = Validator::make($row, self::RULES);
 
             if ($validator->fails()) {
                 throw ValidationException::withMessages(['file' => "Row {$line}: {$validator->errors()->first()} Nothing was uploaded."]);
             }
 
-            $rows[] = $validator->validated();
+            $validated = $validator->validated();
+            $key = json_encode([mb_strtolower(trim($validated['part_number'])),mb_strtolower(trim($validated['manufacturer'])),trim($validated['date_code'] ?? '')], JSON_THROW_ON_ERROR);
+            if (isset($seen[$key])) {
+                fclose($handle);
+                throw ValidationException::withMessages(['file'=>"Row {$line}: duplicate part, manufacturer and date code. Consolidate before uploading."]);
+            }
+            $seen[$key] = true;
+            $rows[] = $validated;
 
             if (count($rows) > self::MAX_ROWS) {
                 throw ValidationException::withMessages(['file' => 'Upload at most '.self::MAX_ROWS.' rows at a time.']);
