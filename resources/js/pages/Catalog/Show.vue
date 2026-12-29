@@ -46,6 +46,7 @@ type PartItem = {
     offer_count: number;
     verified_offer_count: number;
     total_stock: number;
+    planning_quantity?: number | null;
     best_price: string | null;
     replacement_count: number;
     is_saved: boolean;
@@ -239,6 +240,7 @@ const toggleWatch = () => {
                     >
                         {{ props.part.total_stock ? formatNumber(props.part.total_stock) + ' pcs' : 'Quantity on request' }}
                         <span v-if="props.part.total_stock" class="block text-xs font-normal text-muted-foreground">Subject to confirmation</span>
+                        <span v-else-if="props.part.planning_quantity" class="mt-1 block text-sm font-normal text-muted-foreground">Planning example: {{ formatNumber(props.part.planning_quantity) }} pcs — not actual inventory</span>
                     </p>
                 </div>
                 <div class="rounded-lg border border-border bg-card p-4">
