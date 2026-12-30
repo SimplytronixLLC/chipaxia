@@ -247,7 +247,7 @@ const toggleWatch = () => {
                     <p
                         class="text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase"
                     >
-                        Indicative from
+                        Indicative Price
                     </p>
                     <p
                         class="mt-1 text-xl font-semibold text-foreground tabular-nums"
