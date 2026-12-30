@@ -17,6 +17,40 @@ class PageSeo
         ];
     }
 
+    public static function structuredData(): array
+    {
+        $part = request()->route('part');
+        if (request()->route()?->getName() === 'catalog.show' && $part instanceof Part && SeoEligibility::allows($part)) {
+            $url = route('catalog.show', ['part' => $part->id]);
+            return [
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => 'Product',
+                        '@id' => $url.'#product',
+                        'url' => $url,
+                        'name' => $part->part_number.' - '.$part->manufacturer,
+                        'mpn' => $part->part_number,
+                        'description' => strip_tags($part->description ?? ''),
+                        'manufacturer' => ['@type' => 'Organization', 'name' => $part->manufacturer],
+                    ],
+                    [
+                        '@type' => 'BreadcrumbList',
+                        'itemListElement' => [
+                            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => route('home')],
+                            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Catalog', 'item' => route('catalog.index')],
+                            ['@type' => 'ListItem', 'position' => 3, 'name' => $part->part_number, 'item' => $url],
+                        ],
+                    ],
+                ],
+            ];
+        }
+        if (request()->route()?->getName() === 'home') {
+            return ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Chipaxia', 'url' => route('home')];
+        }
+        return [];
+    }
+
     public static function current(): array
     {
         $route = request()->route()?->getName();
