@@ -169,7 +169,8 @@ const toggleWatch = () => {
                         <span
                             class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                         >
-                            {{ props.part.manufacturer }}
+                            <a v-if="props.part.manufacturer && !props.part.manufacturer.includes('/')" :href="'/directory/manufacturers/' + encodeURIComponent(props.part.manufacturer)" class="hover:underline">{{ props.part.manufacturer }}</a>
+                            <span v-else>{{ props.part.manufacturer }}</span>
                         </span>
                         <span
                             v-if="props.part.rohs_compliant"
