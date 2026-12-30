@@ -12,7 +12,10 @@ class SeoEligibility
         return Part::query()
             ->whereRaw("TRIM(COALESCE(part_number, '')) <> ''")
             ->whereRaw("TRIM(COALESCE(manufacturer, '')) <> ''")
-            ->whereRaw("LENGTH(TRIM(COALESCE(description, ''))) >= 30");
+            ->whereRaw("LENGTH(TRIM(COALESCE(description, ''))) >= 30")
+            ->whereRaw("LOWER(TRIM(manufacturer)) NOT IN ('unknown', 'n/a', 'na', 'not specified', 'generic')")
+            ->whereRaw("LOWER(TRIM(description)) NOT IN ('description not available', 'product description not available', 'no description available', 'technical information not available')")
+            ->whereRaw("LOWER(TRIM(description)) <> LOWER(TRIM(part_number))");
     }
 
     public static function allows(Part $part): bool
