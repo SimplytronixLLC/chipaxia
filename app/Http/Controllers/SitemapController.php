@@ -13,14 +13,14 @@ class SitemapController extends Controller
 
     public function index(): Response
     {
-        $max = Cache::remember('seo:sitemap:max-id', 3600, fn () => (int) SeoEligibility::query()->max('id'));
+        $pages = $this->pages();
         $xml = new \XMLWriter();
         $xml->openMemory();
         $xml->startDocument('1.0', 'UTF-8');
         $xml->startElement('sitemapindex');
         $xml->writeAttribute('xmlns', 'http://www.sitemaps.org/schemas/sitemap/0.9');
         $this->entry($xml, 'sitemap', route('sitemap.static'));
-        for ($page = 1; $page <= (int) ceil($max / self::SIZE); $page++) {
+        foreach ($pages as $page) {
             $this->entry($xml, 'sitemap', route('sitemap.products', ['page' => $page]));
         }
         $xml->endElement();
@@ -40,15 +40,24 @@ class SitemapController extends Controller
         return $this->response($xml);
     }
 
-    public function products(int $page): Response
+    public function products(string $page): Response
     {
-        abort_if($page < 1 || $page > (int) ceil(SeoEligibility::query()->max('id') / self::SIZE), 404);
+        abort_unless(preg_match('/^[1-9][0-9]{0,8}$/D', $page) && in_array((int) $page, $this->pages(), true), 404);
+        $page = (int) $page;
         $xml = $this->urlset();
         foreach (SeoEligibility::query()->whereBetween('id', [($page - 1) * self::SIZE + 1, $page * self::SIZE])->select('id')->lazyById(1000) as $part) {
             $this->entry($xml, 'url', route('catalog.show', ['part' => $part->id]));
         }
         $xml->endElement();
         return $this->response($xml);
+    }
+
+    private function pages(): array
+    {
+        return Cache::remember('seo:sitemap:nonempty-pages:v1', 900, function () {
+            return SeoEligibility::query()->selectRaw('FLOOR((id - 1) / 10000) + 1 as bucket')
+                ->distinct()->orderBy('bucket')->pluck('bucket')->map(fn ($bucket) => (int) $bucket)->all();
+        });
     }
 
     private function urlset(): \XMLWriter
@@ -64,7 +73,8 @@ class SitemapController extends Controller
     private function entry(\XMLWriter $xml, string $tag, string $url): void
     {
         $xml->startElement($tag);
-        $xml->writeElement('loc', $url);
+        $path = parse_url($url, PHP_URL_PATH) ?: '/';
+        $xml->writeElement('loc', rtrim(config('app.url'), '/').$path);
         $xml->endElement();
     }
 
