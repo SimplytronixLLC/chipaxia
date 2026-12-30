@@ -63,6 +63,19 @@ class PageSeo
         if ($route === 'catalog.show' && $part instanceof Part) {
             return self::product($part);
         }
+        if (in_array($route, ['seo.directory.index', 'seo.directory.show'], true)) {
+            $type = request()->route('type');
+            $name = request()->route('name');
+            $parameters = ['type' => $type];
+            if ($name !== null) $parameters['name'] = $name;
+            if (request()->integer('page', 1) > 1) $parameters['page'] = request()->integer('page');
+            return [
+                'title' => ($name !== null ? $name.' electronic components' : ucfirst($type).' directory').' | Chipaxia',
+                'description' => $name !== null ? 'Explore '.$name.' component specifications and request current sourcing availability.' : 'Browse Chipaxia electronic components by '.$type.'.',
+                'canonical' => self::canonicalRoute($route, $parameters),
+                'robots' => 'index,follow',
+            ];
+        }
         $pages = [
             'home' => ['Semiconductor Sourcing | Chipaxia', 'Source obsolete, EOL and hard-to-find electronic components through Chipaxia. Request current availability and technical alternatives.'],
             'catalog.index' => ['Electronic Components Catalog | Chipaxia', 'Explore semiconductor part numbers, manufacturers, specifications and sourcing options.'],
