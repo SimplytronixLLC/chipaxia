@@ -68,12 +68,13 @@ class PageSeo
             $name = request()->route('name');
             $parameters = ['type' => $type];
             if ($name !== null) $parameters['name'] = $name;
-            if (request()->integer('page', 1) > 1) $parameters['page'] = request()->integer('page');
+            $filtered = request()->hasAny(['q', 'sort']);
+            if (!$filtered && request()->integer('page', 1) > 1) $parameters['page'] = request()->integer('page');
             return [
                 'title' => ($name !== null ? $name.' electronic components' : ucfirst($type).' directory').' | Chipaxia',
                 'description' => $name !== null ? 'Explore '.$name.' component specifications and request current sourcing availability.' : 'Browse Chipaxia electronic components by '.$type.'.',
                 'canonical' => self::canonicalRoute($route, $parameters),
-                'robots' => 'index,follow',
+                'robots' => $filtered ? 'noindex,follow' : 'index,follow',
             ];
         }
         $pages = [
