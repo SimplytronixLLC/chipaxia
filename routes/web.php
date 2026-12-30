@@ -29,6 +29,9 @@ Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'ind
 Route::get('/sitemap-static.xml', [\App\Http\Controllers\SitemapController::class, 'static'])->name('sitemap.static');
 Route::get('/sitemap-products-{page}.xml', [\App\Http\Controllers\SitemapController::class, 'products'])->whereNumber('page')->name('sitemap.products');
 
+Route::get('/directory/{type}', [\App\Http\Controllers\SeoDirectoryController::class, 'index'])->whereIn('type', ['manufacturers', 'categories'])->name('seo.directory.index');
+Route::get('/directory/{type}/{name}', [\App\Http\Controllers\SeoDirectoryController::class, 'show'])->whereIn('type', ['manufacturers', 'categories'])->name('seo.directory.show');
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // Homepage part number search
