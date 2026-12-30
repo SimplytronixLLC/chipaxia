@@ -11,6 +11,22 @@ class SeoReleaseTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_directory_layout_and_metadata(): void
+    {
+        $this->withoutVite();
+        Part::create(['part_number'=>'DIR-VALID', 'manufacturer'=>'Directory Test', 'category'=>'Gate Drivers', 'description'=>'High side gate driver for industrial switching applications']);
+        foreach (['manufacturers', 'categories', 'manufacturers/Directory%20Test', 'categories/Gate%20Drivers'] as $path) {
+            $this->get('/directory/'.$path)->assertOk()
+                ->assertSee('directory-fallback')
+                ->assertSee('index,follow')
+                ->assertSee('rel="canonical"', false)
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('Directory/Index')->has('seo'));
+        }
+        $this->get('/directory/manufacturers/Nonexistent')->assertNotFound();
+        $this->get('/directory/manufacturers?page=2')->assertOk()
+            ->assertSee(\App\Support\PageSeo::canonicalRoute('seo.directory.index', ['type'=>'manufacturers', 'page'=>2]));
+    }
+
     public function test_catalog_eligibility_and_sitemap_agree(): void
     {
         $this->withoutVite();
