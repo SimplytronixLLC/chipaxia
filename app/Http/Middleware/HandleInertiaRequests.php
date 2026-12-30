@@ -38,6 +38,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'seo' => \Inertia\Inertia::always(fn () => [
+                ...\App\Support\PageSeo::current(),
+                'structuredData' => \App\Support\PageSeo::structuredData(),
+            ]),
             'contactEmail' => config('chipaxia.info_email'),
             'auth' => [
                 'user' => $request->user(),
