@@ -11,6 +11,21 @@ class SeoReleaseTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_directory_filters(): void
+    {
+        $this->withoutVite();
+        foreach ([['A-1','Alpha','Gate Drivers'], ['B-1','Beta','Amplifiers'], ['B-2','Beta','Amplifiers']] as [$mpn,$manufacturer,$category]) {
+            Part::create(['part_number'=>$mpn,'manufacturer'=>$manufacturer,'category'=>$category,'description'=>'High quality semiconductor for industrial switching applications']);
+        }
+        foreach (['manufacturers'=>'Beta', 'categories'=>'Amplifiers'] as $type => $name) {
+            $this->get('/directory/'.$type.'?q='.$name.'&sort=most')->assertOk()
+                ->assertSee('noindex,follow')
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('Directory/Index')->where('groups.total', 1)->where('groups.data.0.name', $name)->where('groups.data.0.total', 2));
+            $this->get('/directory/'.$type.'?sort=most')->assertOk()
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('groups.data.0.name', $name));
+        }
+    }
+
     public function test_directory_layout_and_metadata(): void
     {
         $this->withoutVite();
