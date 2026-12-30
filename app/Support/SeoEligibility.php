@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Part;
+use Illuminate\Database\Eloquent\Builder;
+
+class SeoEligibility
+{
+    public static function query(): Builder
+    {
+        return Part::query()
+            ->whereRaw("TRIM(COALESCE(part_number, '')) <> ''")
+            ->whereRaw("TRIM(COALESCE(manufacturer, '')) <> ''")
+            ->whereRaw("LENGTH(TRIM(COALESCE(description, ''))) >= 30");
+    }
+
+    public static function allows(Part $part): bool
+    {
+        return self::query()->whereKey($part->getKey())->exists();
+    }
+}
