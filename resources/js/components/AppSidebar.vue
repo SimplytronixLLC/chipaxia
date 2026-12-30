@@ -6,8 +6,11 @@ import {
     ClipboardList,
     GitCompareArrows,
     LayoutGrid,
+    Network,
     PackageSearch,
+    ShoppingCart,
     Upload,
+    Wallet,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -26,7 +29,18 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const baseNavItems: NavItem[] = [
+const page = usePage();
+
+const canAccessVendor = computed(() => {
+    const user = page.props.auth.user;
+
+    return user?.account_status === 'approved' &&
+        ['stockist', 'distributor'].includes(
+            String(user.account_type)
+        );
+});
+
+const buyerNavItems: NavItem[] = [
     {
         title: 'Dashboard',
         href: dashboard(),
@@ -59,18 +73,28 @@ const baseNavItems: NavItem[] = [
     },
 ];
 
-const page = usePage();
-
-const mainNavItems = computed<NavItem[]>(() => {
-    const user = page.props.auth.user;
-    const canUpload =
-        user.account_status === 'approved' &&
-        ['stockist', 'distributor'].includes(String(user.account_type));
-
-    return canUpload
-        ? [...baseNavItems, { title: 'My Stock', href: '/my-stock', icon: Upload }]
-        : baseNavItems;
-});
+const vendorNavItems: NavItem[] = [
+    {
+        title: 'Vendor Network',
+        href: '/vendor',
+        icon: Network,
+    },
+    {
+        title: 'My Stock',
+        href: '/my-stock',
+        icon: Upload,
+    },
+    {
+        title: 'Vendor Orders',
+        href: '/vendor/orders',
+        icon: ShoppingCart,
+    },
+    {
+        title: 'Finance & Payments',
+        href: '/vendor/finance',
+        icon: Wallet,
+    },
+];
 
 const footerNavItems: NavItem[] = [
     {
@@ -96,7 +120,16 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain
+                :items="buyerNavItems"
+                label="Buyer Workspace"
+            />
+
+            <NavMain
+                v-if="canAccessVendor"
+                :items="vendorNavItems"
+                label="Vendor Workspace"
+            />
         </SidebarContent>
 
         <SidebarFooter>

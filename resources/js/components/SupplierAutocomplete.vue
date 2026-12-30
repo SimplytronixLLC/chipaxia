@@ -11,9 +11,19 @@ const matches=computed(()=>props.suppliers.filter(s=>[s.supplier_name,s.erp_supp
 function change(e:Event){query.value=(e.target as HTMLInputElement).value;open.value=true;emit('update:modelValue','');}
 function select(s:Supplier){query.value=s.supplier_name;open.value=false;emit('update:modelValue',s.supplier_reference);}
 function close(){open.value=false;query.value=display();}
+function handleFocusOut(e: FocusEvent) {
+    const container = e.currentTarget;
+    const next = e.relatedTarget;
+
+    if (!(container instanceof HTMLElement)) return;
+
+    if (!(next instanceof Node) || !container.contains(next)) {
+        close();
+    }
+}
 </script>
 <template>
-<div class="relative" @focusout="e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))close()}">
+<div class="relative" @focusout="handleFocusOut">
 <input :value="query" :readonly="readonly" placeholder="Search supplier name" autocomplete="off" aria-label="Supplier name" class="block w-full rounded border p-2" @input="change" @focus="!readonly&&(open=true)" @keydown.escape="close" @keydown.enter.prevent="open&&matches.length===1&&select(matches[0])"/>
 <div v-if="open&&!readonly" class="absolute z-30 max-h-56 w-full overflow-auto rounded border bg-white shadow-lg">
 <button v-for="s in matches" :key="s.supplier_reference" type="button" class="block w-full px-3 py-2 text-left hover:bg-slate-100" @click="select(s)">

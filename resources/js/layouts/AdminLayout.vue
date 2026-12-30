@@ -16,6 +16,9 @@ import {
     ArrowLeft,
     Users,
     Upload,
+    Network,
+    ShoppingCart,
+    Wallet,
 } from '@lucide/vue';
 
 const page = usePage();
@@ -112,6 +115,9 @@ const nav = [
     { label: 'Sales Quotations', href: '/admin/quotations', icon: FileText },
     { label: 'Users', href: '/admin/users', icon: Users },
     { label: 'Stock Submissions', href: '/admin/submissions', icon: Upload },
+    { label: 'Vendor Network', href: '/admin/vendor-network', icon: Network },
+    { label: 'Vendor Orders', href: '/admin/vendor-orders', icon: ShoppingCart },
+    { label: 'Vendor Finance', href: '/admin/vendor-finance', icon: Wallet },
 ];
 
 const isActive = (href: string) =>
