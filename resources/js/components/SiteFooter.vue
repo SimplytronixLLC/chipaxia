@@ -24,6 +24,8 @@ import { ShieldCheck } from '@lucide/vue';
                     <h3 class="text-xs font-semibold tracking-[0.16em] text-white uppercase">Platform</h3>
                     <ul class="mt-4 space-y-2.5 text-sm">
                         <li><Link href="/catalog" class="hover:text-brand">Sourcing Catalog</Link></li>
+                        <li><a href="/directory/manufacturers" class="hover:text-brand">Browse Manufacturers</a></li>
+                        <li><a href="/directory/categories" class="hover:text-brand">Browse Component Categories</a></li>
                         <li><Link href="/replacements" class="hover:text-brand">Drop-In Replacements</Link></li>
                         <li><Link href="/surplus" class="hover:text-brand">Anonymous OEM Surplus</Link></li>
                         <li><Link href="/rfq" class="hover:text-brand">Submit a Sourcing Request</Link></li>
