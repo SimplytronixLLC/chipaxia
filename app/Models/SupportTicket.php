@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class SupportTicket extends Model
+{
+    public const STATUSES = [
+        'open',
+        'in_progress',
+        'awaiting_user',
+        'resolved',
+        'closed',
+        'reopened',
+    ];
+
+    public const PRIORITIES = [
+        'low',
+        'normal',
+        'high',
+        'urgent',
+    ];
+
+    public const CATEGORIES = [
+        'account',
+        'technical',
+        'rfq',
+        'inventory',
+        'quotation',
+        'order',
+        'shipping',
+        'finance',
+        'other',
+    ];
+
+    protected $fillable = [
+        'subject',
+        'category',
+        'priority',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'last_reply_at' => 'datetime',
+            'user_read_at' => 'datetime',
+            'admin_read_at' => 'datetime',
+            'resolved_at' => 'datetime',
+            'closed_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(SupportMessage::class);
+    }
+
+    public function publicMessages(): HasMany
+    {
+        return $this->messages()->where('is_internal', false);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(SupportTicketEvent::class);
+    }
+}
