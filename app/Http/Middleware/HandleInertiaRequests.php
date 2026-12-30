@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'supportUnread' => fn () => $request->user()?->hasVerifiedEmail() ? \App\Models\SupportTicket::query()->where('user_id', $request->user()->id)->whereNotNull('last_reply_at')->where(fn ($q) => $q->whereNull('user_read_at')->orWhereColumn('last_reply_at', '>', 'user_read_at'))->count() : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

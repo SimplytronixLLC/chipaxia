@@ -412,6 +412,11 @@ class SupportTicketService
         ], true)) {
             $eventId = (int) $record->id;
 
+            if (config('support.background_notifications')) {
+                app(SupportNotificationService::class)->capture($eventId);
+                return;
+            }
+
             DB::afterCommit(static function () use ($eventId): void {
                 try {
                     app(SupportNotificationService::class)

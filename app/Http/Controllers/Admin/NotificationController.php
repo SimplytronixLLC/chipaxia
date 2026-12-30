@@ -11,7 +11,9 @@ class NotificationController extends Controller {
         return response()->json(['counts'=>$counts,'preferences'=>$service->preferences($id),'history'=>DB::table('admin_notification_events')->where('user_id',$id)->latest('id')->limit(50)->get(),'unread'=>DB::table('admin_notification_events')->where('user_id',$id)->whereNull('read_at')->count(),'deliveries'=>DB::table('admin_notification_deliveries')->where('user_id',$id)->latest('id')->limit(10)->get()])->header('Cache-Control','no-store');
     }
     public function update(Request $request) {
-        $data=$request->validate(array_fill_keys(array_keys(AdminNotificationService::DEFAULTS),['required','boolean']));
+        $rules=array_fill_keys(array_keys(AdminNotificationService::DEFAULTS),['required','boolean']);
+        $rules['support_email']=['sometimes','boolean'];
+        $data=$request->validate($rules);
         DB::table('admin_notification_preferences')->upsert([array_merge($data,['user_id'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()])],['user_id'],array_merge(array_keys($data),['updated_at']));
         return back();
     }

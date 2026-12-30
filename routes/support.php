@@ -41,6 +41,8 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::get('/', [\App\Http\Controllers\Admin\SupportTicketController::class, 'index'])
             ->name('index');
 
+        Route::get('/deliveries', [\App\Http\Controllers\Admin\SupportDeliveryController::class, 'index'])->name('deliveries');
+
         Route::get('/{ticket}', [\App\Http\Controllers\Admin\SupportTicketController::class, 'show'])
             ->name('show');
 

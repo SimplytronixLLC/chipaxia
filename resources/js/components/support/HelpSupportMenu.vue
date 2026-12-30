@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     CircleHelp,
     ChevronDown,
@@ -15,6 +16,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+const page = usePage();
+const unread = computed(() => Number(page.props.supportUnread ?? 0));
 </script>
 
 <template>
@@ -31,6 +34,7 @@ import {
                        sm:px-3"
             >
                 <CircleHelp class="size-5 shrink-0" />
+                <span v-if="unread > 0" class="rounded-full bg-primary px-2 text-xs text-primary-foreground" :aria-label="`${unread} unread support tickets`">{{ unread }}</span>
 
                 <span class="hidden md:inline">
                     Help &amp; Support

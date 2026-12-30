@@ -16,179 +16,202 @@ class SupportNotificationService
     public function dispatch(int $eventId): void
     {
         try {
-            $event = SupportTicketEvent::query()
-                ->find($eventId);
-
-            if (!$event) {
-                return;
+            if (DB::table('support_notification_outbox')->where('support_ticket_event_id', $eventId)->exists()) {
+                return; // Snapshot events are processed exclusively by the outbox.
             }
+            $this->selectRecipients($eventId);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
 
-            $ticket = SupportTicket::query()
-                ->find($event->support_ticket_id);
+    private bool $capturing = false;
 
-            if (!$ticket) {
-                return;
-            }
+    public function capture(int $eventId): void
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('Snapshot capture requires a transaction.');
+        }
+        $capture = clone $this;
+        $capture->capturing = true;
+        $capture->selectRecipients($eventId);
+        if (DB::table('support_notification_deliveries')->where('support_ticket_event_id', $eventId)->whereNotNull('payload')->exists()) {
+            app(SupportNotificationOutboxService::class)->enqueue($eventId);
+        }
+    }
 
-            $actor = User::query()->find($event->actor_id);
-            $metadata = $event->metadata ?? [];
+    private function selectRecipients(int $eventId): void
+    {
+        $event = SupportTicketEvent::query()
+            ->find($eventId);
 
-            $owner = User::query()
-                ->whereKey($ticket->user_id)
-                ->whereNotNull('email_verified_at')
-                ->first();
+        if (!$event) {
+            return;
+        }
 
-            switch ($event->event) {
-                case 'created':
+        $ticket = SupportTicket::query()
+            ->find($event->support_ticket_id);
+
+        if (!$ticket) {
+            return;
+        }
+
+        $actor = User::query()->find($event->actor_id);
+        $metadata = $event->metadata ?? [];
+
+        $owner = User::query()
+            ->whereKey($ticket->user_id)
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        switch ($event->event) {
+            case 'created':
+                if ($owner) {
+                    $this->deliver(
+                        $event,
+                        $ticket,
+                        $owner,
+                        'Support ticket received',
+                        'Your support ticket has been received. Our support team will review your request.',
+                        false
+                    );
+                }
+
+                $this->notifyAdministrators(
+                    $event,
+                    $ticket,
+                    'New support ticket',
+                    'A new support ticket requires your attention.'
+                );
+                break;
+
+            case 'reply_added':
+                $message = $ticket->publicMessages()
+                    ->whereKey($metadata['message_id'] ?? 0)
+                    ->first();
+
+                if (!$message || !$actor) {
+                    return;
+                }
+
+                if (
+                    (bool) $actor->is_admin
+                    && (int) $actor->id !== (int) $ticket->user_id
+                ) {
                     if ($owner) {
                         $this->deliver(
                             $event,
                             $ticket,
                             $owner,
-                            'Support ticket received',
-                            'Your support ticket has been received. Our support team will review your request.',
+                            'Support team response',
+                            'Our support team has responded to your ticket. Please sign in to review the response.',
                             false
                         );
                     }
-
+                } elseif (
+                    (int) $actor->id === (int) $ticket->user_id
+                ) {
                     $this->notifyAdministrators(
                         $event,
                         $ticket,
-                        'New support ticket',
-                        'A new support ticket requires your attention.'
+                        'New customer response',
+                        'A customer has responded to a support ticket.'
                     );
-                    break;
+                }
+                break;
 
-                case 'reply_added':
-                    $message = $ticket->publicMessages()
-                        ->whereKey($metadata['message_id'] ?? 0)
-                        ->first();
+            case 'assignment_changed':
+                $adminId = $metadata['to'] ?? null;
 
-                    if (!$message || !$actor) {
-                        return;
-                    }
+                if (
+                    $adminId
+                    && (int) $adminId !== (int) ($metadata['from'] ?? 0)
+                ) {
+                    $this->notifyAdministrators(
+                        $event,
+                        $ticket,
+                        'Support ticket assigned',
+                        'A support ticket has been assigned to you.',
+                        (int) $adminId
+                    );
+                }
+                break;
 
-                    if (
-                        (bool) $actor->is_admin
-                        && (int) $actor->id !== (int) $ticket->user_id
-                    ) {
-                        if ($owner) {
-                            $this->deliver(
-                                $event,
-                                $ticket,
-                                $owner,
-                                'Support team response',
-                                'Our support team has responded to your ticket. Please sign in to review the response.',
-                                false
-                            );
-                        }
-                    } elseif (
-                        (int) $actor->id === (int) $ticket->user_id
-                    ) {
-                        $this->notifyAdministrators(
-                            $event,
-                            $ticket,
-                            'New customer response',
-                            'A customer has responded to a support ticket.'
-                        );
-                    }
-                    break;
+            case 'status_changed':
+                $status = $metadata['to'] ?? null;
 
-                case 'assignment_changed':
-                    $adminId = $metadata['to'] ?? null;
-
-                    if (
-                        $adminId
-                        && (int) $adminId !== (int) ($metadata['from'] ?? 0)
-                    ) {
-                        $this->notifyAdministrators(
-                            $event,
-                            $ticket,
-                            'Support ticket assigned',
-                            'A support ticket has been assigned to you.',
-                            (int) $adminId
-                        );
-                    }
-                    break;
-
-                case 'status_changed':
-                    $status = $metadata['to'] ?? null;
-
-                    if ($status === 'reopened') {
-                        $this->notifyAdministrators(
-                            $event,
-                            $ticket,
-                            'Support ticket reopened',
-                            'A previously resolved or closed ticket has been reopened.'
-                        );
-
-                        if (
-                            $owner
-                            && (int) $event->actor_id === (int) $owner->id
-                        ) {
-                            $this->deliver(
-                                $event,
-                                $ticket,
-                                $owner,
-                                'Support ticket reopened',
-                                'Your support ticket has been reopened for further assistance.',
-                                false
-                            );
-                        }
-                    }
-
-                    if (
-                        $status === 'closed'
-                        && (int) $event->actor_id === (int) $ticket->user_id
-                    ) {
-                        $this->notifyAdministrators(
-                            $event,
-                            $ticket,
-                            'Support ticket closed',
-                            'A customer has closed their support ticket.'
-                        );
-                    }
+                if ($status === 'reopened') {
+                    $this->notifyAdministrators(
+                        $event,
+                        $ticket,
+                        'Support ticket reopened',
+                        'A previously resolved or closed ticket has been reopened.'
+                    );
 
                     if (
                         $owner
-                        && (int) $event->actor_id !== (int) $owner->id
-                        && in_array(
-                            $status,
-                            ['awaiting_user', 'resolved', 'closed', 'reopened'],
-                            true
-                        )
+                        && (int) $event->actor_id === (int) $owner->id
                     ) {
-                        $heading = match ($status) {
-                            'awaiting_user' => 'Your response is required',
-                            'resolved' => 'Support ticket resolved',
-                            'closed' => 'Support ticket closed',
-                            'reopened' => 'Support ticket reopened',
-                        };
-
-                        $text = match ($status) {
-                            'awaiting_user' => 'Our support team requires additional information from you.',
-                            'resolved' => 'Your support ticket has been marked as resolved. You may reopen it if further assistance is required.',
-                            'closed' => 'Your support ticket has been closed.',
-                            'reopened' => 'Your support ticket has been reopened for further review.',
-                        };
-
                         $this->deliver(
                             $event,
                             $ticket,
                             $owner,
-                            $heading,
-                            $text,
+                            'Support ticket reopened',
+                            'Your support ticket has been reopened for further assistance.',
                             false
                         );
                     }
-                    break;
+                }
 
-                // Internal notes and priority changes never send email.
-                default:
-                    break;
-            }
-        } catch (Throwable $exception) {
-            report($exception);
+                if (
+                    $status === 'closed'
+                    && (int) $event->actor_id === (int) $ticket->user_id
+                ) {
+                    $this->notifyAdministrators(
+                        $event,
+                        $ticket,
+                        'Support ticket closed',
+                        'A customer has closed their support ticket.'
+                    );
+                }
+
+                if (
+                    $owner
+                    && (int) $event->actor_id !== (int) $owner->id
+                    && in_array(
+                        $status,
+                        ['awaiting_user', 'resolved', 'closed', 'reopened'],
+                        true
+                    )
+                ) {
+                    $heading = match ($status) {
+                        'awaiting_user' => 'Your response is required',
+                        'resolved' => 'Support ticket resolved',
+                        'closed' => 'Support ticket closed',
+                        'reopened' => 'Support ticket reopened',
+                    };
+
+                    $text = match ($status) {
+                        'awaiting_user' => 'Our support team requires additional information from you.',
+                        'resolved' => 'Your support ticket has been marked as resolved. You may reopen it if further assistance is required.',
+                        'closed' => 'Your support ticket has been closed.',
+                        'reopened' => 'Your support ticket has been reopened for further review.',
+                    };
+
+                    $this->deliver(
+                        $event,
+                        $ticket,
+                        $owner,
+                        $heading,
+                        $text,
+                        false
+                    );
+                }
+                break;
+
+            // Internal notes and priority changes never send email.
+            default:
+                break;
         }
     }
 
@@ -223,7 +246,7 @@ class SupportNotificationService
                         AdminNotificationService::class
                     )->preferences($admin->id);
 
-                    if (!($preferences['email'] ?? false)) {
+                    if (!($preferences[$this->capturing ? 'support_email' : 'email'] ?? false)) {
                         continue;
                     }
 
@@ -268,6 +291,26 @@ class SupportNotificationService
             'user_id' => $recipient->id,
             'channel' => 'email',
         ];
+
+        if ($this->capturing) {
+            DB::table('support_notification_deliveries')->insertOrIgnore([
+                ...$key,
+                'status' => 'pending',
+                'attempts' => 0,
+                'payload' => json_encode([
+                    'version' => 1,
+                    'ticket_id' => $ticket->id,
+                    'reference' => $ticket->reference,
+                    'ticket_status' => $event->event === 'status_changed' ? ($event->metadata['to'] ?? $ticket->status) : $ticket->status,
+                    'recipient_role' => $admin ? 'admin' : 'customer',
+                    'heading' => $heading,
+                    'notification_text' => $text,
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            return;
+        }
 
         $inserted = DB::table(
             'support_notification_deliveries'

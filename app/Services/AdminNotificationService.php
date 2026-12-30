@@ -8,8 +8,8 @@ use App\Models\User;
 
 class AdminNotificationService
 {
-    public const DEFAULTS = ['desktop'=>false,'sound'=>false,'email'=>false,'digest'=>false,'auto_refresh'=>true];
-    public const LABELS = ['uncertain'=>'Unresolved ERP writes','failed'=>'Failed synchronization','delayed'=>'Delayed jobs','approvals'=>'Contact approvals','reviews'=>'Identity reviews','skipped'=>'Skipped RFQs','legacy'=>'RFQs without history','rfqs'=>'Open RFQs','overdue_rfqs'=>'RFQs awaiting quotation over 24 hours','accounts'=>'Pending account approvals'];
+    public const DEFAULTS = ['desktop'=>false,'sound'=>false,'email'=>false,'digest'=>false,'auto_refresh'=>true,'support_email'=>false];
+    public const LABELS = ['uncertain'=>'Unresolved ERP writes','failed'=>'Failed synchronization','delayed'=>'Delayed jobs','approvals'=>'Contact approvals','reviews'=>'Identity reviews','skipped'=>'Skipped RFQs','legacy'=>'RFQs without history','rfqs'=>'Open RFQs','overdue_rfqs'=>'RFQs awaiting quotation over 24 hours','accounts'=>'Pending account approvals','support'=>'Unread support tickets','support_delivery'=>'Support delivery issues'];
     public function counts(): array {
         $latest = DB::table('erp_rfq_sync_runs as runs')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as newer')->whereColumn('newer.sourcing_request_id','runs.sourcing_request_id')->whereColumn('newer.id','>','runs.id'));
         $unmapped = (clone $latest)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id','runs.sourcing_request_id'));
@@ -24,6 +24,8 @@ class AdminNotificationService
             'legacy'=>DB::table('sourcing_requests as rfq')->whereNotExists(fn ($q)=>$q->selectRaw('1')->from('erp_rfq_sync_runs as runs')->whereColumn('runs.sourcing_request_id','rfq.id'))->whereNotExists(fn ($q)=>$q->selectRaw('1')->from('erp_rfq_links as links')->whereColumn('links.sourcing_request_id','rfq.id'))->count(),
             'rfqs'=>(clone $open)->count(),
             'overdue_rfqs'=>(clone $open)->where('created_at','<',now()->subDay())->count(),
+            'support'=>DB::table('support_tickets')->whereNotNull('last_reply_at')->where(fn ($q)=>$q->whereNull('admin_read_at')->orWhereColumn('last_reply_at','>','admin_read_at'))->count(),
+            'support_delivery'=>DB::table('support_notification_deliveries')->whereIn('status',['failed','uncertain'])->count(),
             'accounts'=>DB::table('users')->where('is_admin',false)->where('account_status','pending')->count(),
         ];
     }

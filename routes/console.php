@@ -191,3 +191,8 @@ Artisan::command('chipaxia:notifications {--send : Enable opted-in email deliver
     $this->info('Notification scan complete.');
 })->purpose('Capture admin task changes and optionally deliver reminders');
 Schedule::command('chipaxia:notifications --send')->everyMinute()->withoutOverlapping(10);
+
+Artisan::command('chipaxia:support-notifications {--limit=25}', function (\App\Services\SupportNotificationProcessor $processor) {
+    $this->line(json_encode($processor->run((int)$this->option('limit')), JSON_THROW_ON_ERROR));
+})->purpose('Process durable support notification snapshots');
+Schedule::command('chipaxia:support-notifications')->everyMinute()->withoutOverlapping(60);
