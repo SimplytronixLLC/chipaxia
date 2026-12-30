@@ -118,6 +118,7 @@ const nav = [
     { label: 'Vendor Network', href: '/admin/vendor-network', icon: Network },
     { label: 'Vendor Orders', href: '/admin/vendor-orders', icon: ShoppingCart },
     { label: 'Vendor Finance', href: '/admin/vendor-finance', icon: Wallet },
+    { label: 'Support Tickets', href: '/admin/support', icon: Inbox },
 ];
 
 const isActive = (href: string) =>

@@ -32,3 +32,35 @@ Route::middleware(['auth', 'verified'])
             ->middleware('throttle:10,1')
             ->name('tickets.close');
     });
+
+Route::middleware(['auth', 'verified', 'admin'])
+    ->prefix('admin/support')
+    ->name('admin.support.')
+    ->group(function () {
+
+        Route::get('/', [\App\Http\Controllers\Admin\SupportTicketController::class, 'index'])
+            ->name('index');
+
+        Route::get('/{ticket}', [\App\Http\Controllers\Admin\SupportTicketController::class, 'show'])
+            ->name('show');
+
+        Route::post('/{ticket}/reply', [\App\Http\Controllers\Admin\SupportTicketController::class, 'reply'])
+            ->middleware('throttle:30,1')
+            ->name('reply');
+
+        Route::post('/{ticket}/note', [\App\Http\Controllers\Admin\SupportTicketController::class, 'note'])
+            ->middleware('throttle:30,1')
+            ->name('note');
+
+        Route::post('/{ticket}/status', [\App\Http\Controllers\Admin\SupportTicketController::class, 'status'])
+            ->middleware('throttle:30,1')
+            ->name('status');
+
+        Route::post('/{ticket}/priority', [\App\Http\Controllers\Admin\SupportTicketController::class, 'priority'])
+            ->middleware('throttle:30,1')
+            ->name('priority');
+
+        Route::post('/{ticket}/assign', [\App\Http\Controllers\Admin\SupportTicketController::class, 'assign'])
+            ->middleware('throttle:30,1')
+            ->name('assign');
+    });
