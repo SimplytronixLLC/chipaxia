@@ -135,4 +135,28 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::delete('/surplus/{stockOffer}', [StockOfferController::class, 'destroy'])->name('surplus.destroy');
     });
 
+Route::middleware(['auth','verified'])->group(function () {
+    Route::get('/vendor', [\App\Http\Controllers\VendorNetworkController::class,'index'])->name('vendor.index');
+    Route::post('/vendor/requirements/{invitation}/offer', [\App\Http\Controllers\VendorNetworkController::class,'respond'])->whereNumber('invitation')->middleware('throttle:20,1');
+});
+Route::middleware(['auth','verified','admin'])->group(function () {
+    Route::get('/admin/vendor-network', [\App\Http\Controllers\VendorNetworkController::class,'adminIndex'])->name('admin.vendor-network');
+    Route::get('/admin/vendor-network/recommend',[\App\Http\Controllers\VendorNetworkController::class,'recommend'])->middleware('throttle:20,1');
+    Route::post('/admin/vendor-network/link', [\App\Http\Controllers\VendorNetworkController::class,'linkSupplier'])->middleware('throttle:10,1');
+    Route::post('/admin/vendor-network/offers/{offer}/accept', [\App\Http\Controllers\VendorNetworkController::class,'accept'])->whereNumber('offer')->middleware('throttle:10,1');
+    Route::post('/admin/vendor-network/invite', [\App\Http\Controllers\VendorNetworkController::class,'invite'])->middleware('throttle:10,1');
+});
+Route::middleware(['auth','verified'])->group(function () {
+    Route::get('/vendor/orders',[\App\Http\Controllers\VendorOrderController::class,'index']);
+    Route::post('/vendor/orders/{order}/update',[\App\Http\Controllers\VendorOrderController::class,'update'])->whereNumber('order')->middleware('throttle:20,1');
+});
+Route::middleware(['auth','verified','admin'])->group(function () {
+    Route::get('/admin/vendor-orders',[\App\Http\Controllers\VendorOrderController::class,'adminIndex']);
+    Route::post('/admin/vendor-orders',[\App\Http\Controllers\VendorOrderController::class,'issue'])->middleware('throttle:10,1');
+});
+Route::middleware(['auth','verified'])->get('/vendor/finance',[\App\Http\Controllers\VendorFinanceController::class,'index']);
+Route::middleware(['auth','verified','admin'])->group(function () {
+    Route::get('/admin/vendor-finance',[\App\Http\Controllers\VendorFinanceController::class,'index']);
+    Route::post('/admin/vendor-finance',[\App\Http\Controllers\VendorFinanceController::class,'record'])->middleware('throttle:10,1');
+});
 require __DIR__.'/settings.php';
