@@ -54,5 +54,8 @@
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
+        <noscript>
+            @include('seo.fallback')
+        </noscript>
     </body>
 </html>
