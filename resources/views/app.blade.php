@@ -36,9 +36,17 @@
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
+        @php($seo = \App\Support\PageSeo::current())
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ $seo['title'] }}</title>
+            @if($seo['description'])
+                <meta name="description" content="{{ $seo['description'] }}">
+            @endif
         </x-inertia::head>
+        <meta name="robots" content="{{ $seo['robots'] }}">
+        @if($seo['canonical'])
+            <link rel="canonical" href="{{ $seo['canonical'] }}">
+        @endif
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
