@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingHelp from '@/components/support/FloatingHelp.vue';
 import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
@@ -23,5 +24,6 @@ withDefaults(defineProps<Props>(), {
             <slot />
         </AppContent>
         <Toaster />
+        <FloatingHelp />
     </AppShell>
 </template>

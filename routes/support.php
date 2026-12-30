@@ -74,3 +74,16 @@ Route::middleware(['auth', 'verified'])
     )
     ->middleware('throttle:60,1')
     ->name('support.attachments.download');
+
+Route::middleware(['auth','verified'])->group(function () {
+ Route::get('/help', [\App\Http\Controllers\Support\HelpController::class,'index']);
+ Route::get('/help/articles', [\App\Http\Controllers\Support\HelpController::class,'index']);
+ Route::get('/help/articles/{article}', [\App\Http\Controllers\Support\HelpController::class,'show'])->whereNumber('article');
+ Route::get('/help/assistant', [\App\Http\Controllers\Support\HelpController::class,'assistant']);
+ Route::post('/help/assistant', [\App\Http\Controllers\Support\HelpController::class,'ask'])->middleware('throttle:20,1');
+});
+Route::middleware(['auth','verified','admin'])->group(function () {
+ Route::get('/admin/knowledge-base', [\App\Http\Controllers\Support\HelpController::class,'admin']);
+ Route::post('/admin/knowledge-base', [\App\Http\Controllers\Support\HelpController::class,'save'])->middleware('throttle:30,1');
+ Route::put('/admin/knowledge-base/{article}', [\App\Http\Controllers\Support\HelpController::class,'save'])->whereNumber('article')->middleware('throttle:30,1');
+});

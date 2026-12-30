@@ -56,6 +56,8 @@ const unread = computed(() => Number(page.props.supportUnread ?? 0));
             </DropdownMenuLabel>
 
             <DropdownMenuSeparator />
+            <DropdownMenuItem as-child><Link href="/help">Help Centre</Link></DropdownMenuItem>
+            <DropdownMenuItem as-child><Link href="/help/assistant">Help Assistant</Link></DropdownMenuItem>
 
             <DropdownMenuItem as-child>
                 <Link
