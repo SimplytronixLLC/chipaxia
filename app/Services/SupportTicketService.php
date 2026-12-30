@@ -43,7 +43,7 @@ class SupportTicketService
             ]);
 
             $ticket->user_id = $user->id;
-            $ticket->reference = 'TEMP-'.Str::uuid();
+            $ticket->reference = 'TMP-'.Str::uuid();
             $ticket->status = 'open';
             $ticket->last_reply_at = now();
             $ticket->user_read_at = now();

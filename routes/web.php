@@ -159,4 +159,6 @@ Route::middleware(['auth','verified','admin'])->group(function () {
     Route::get('/admin/vendor-finance',[\App\Http\Controllers\VendorFinanceController::class,'index']);
     Route::post('/admin/vendor-finance',[\App\Http\Controllers\VendorFinanceController::class,'record'])->middleware('throttle:10,1');
 });
+require __DIR__.'/support.php';
+
 require __DIR__.'/settings.php';
