@@ -25,6 +25,10 @@ use App\Http\Controllers\WatchlistController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap.index');
+Route::get('/sitemap-static.xml', [\App\Http\Controllers\SitemapController::class, 'static'])->name('sitemap.static');
+Route::get('/sitemap-products-{page}.xml', [\App\Http\Controllers\SitemapController::class, 'products'])->whereNumber('page')->name('sitemap.products');
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // Homepage part number search
