@@ -7,12 +7,17 @@ use App\Models\Part;
 
 class PageSeo
 {
+    public static function canonicalRoute(string $name, array $parameters = []): string
+    {
+        return rtrim(config('app.url'), '/').route($name, $parameters, false);
+    }
+
     public static function product(Part $part): array
     {
         return [
             'title' => $part->part_number.' | '.$part->manufacturer.' | Chipaxia',
             'description' => Str::limit($part->part_number.' by '.$part->manufacturer.'. '.strip_tags($part->description ?? '').' Request current availability and pricing from Chipaxia.', 160),
-            'canonical' => route('catalog.show', ['part' => $part->id]),
+            'canonical' => self::canonicalRoute('catalog.show', ['part' => $part->id]),
             'robots' => SeoEligibility::allows($part) ? 'index,follow' : 'noindex,follow',
         ];
     }
@@ -21,7 +26,7 @@ class PageSeo
     {
         $part = request()->route('part');
         if (request()->route()?->getName() === 'catalog.show' && $part instanceof Part && SeoEligibility::allows($part)) {
-            $url = route('catalog.show', ['part' => $part->id]);
+            $url = self::canonicalRoute('catalog.show', ['part' => $part->id]);
             return [
                 '@context' => 'https://schema.org',
                 '@graph' => [
@@ -37,8 +42,8 @@ class PageSeo
                     [
                         '@type' => 'BreadcrumbList',
                         'itemListElement' => [
-                            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => route('home')],
-                            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Catalog', 'item' => route('catalog.index')],
+                            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => self::canonicalRoute('home')],
+                            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Catalog', 'item' => self::canonicalRoute('catalog.index')],
                             ['@type' => 'ListItem', 'position' => 3, 'name' => $part->part_number, 'item' => $url],
                         ],
                     ],
@@ -46,7 +51,7 @@ class PageSeo
             ];
         }
         if (request()->route()?->getName() === 'home') {
-            return ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Chipaxia', 'url' => route('home')];
+            return ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Chipaxia', 'url' => self::canonicalRoute('home')];
         }
         return [];
     }
@@ -72,7 +77,7 @@ class PageSeo
         return [
             'title' => $title,
             'description' => $description,
-            'canonical' => $public ? route($route) : null,
+            'canonical' => $public ? self::canonicalRoute($route) : null,
             'robots' => $public && !request()->query() ? 'index,follow' : 'noindex,follow',
         ];
     }
