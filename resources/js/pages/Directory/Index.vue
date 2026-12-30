@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 type Group = { name: string; total: number; url: string };
 type Part = { id: number; part_number: string; manufacturer: string; category: string | null; description: string | null };
 type Listing<T> = { data: T[]; total: number; current_page: number; last_page: number; prev_page_url: string | null; next_page_url: string | null };
-const props = defineProps<{ type: 'manufacturers' | 'categories'; name: string | null; groups: Listing<Group> | null; parts: Listing<Part> | null }>();
+const props = defineProps<{ type: 'manufacturers' | 'categories'; name: string | null; groups: Listing<Group> | null; parts: Listing<Part> | null; filters?: { q: string; sort: string } }>();
+const q = ref(props.filters?.q ?? '');
+const sort = ref(props.filters?.sort ?? 'az');
+watch(() => props.filters, (filters) => { q.value = filters?.q ?? ''; sort.value = filters?.sort ?? 'az'; });
+const apply = () => router.get('/directory/' + props.type, { q: q.value.trim() || undefined, sort: sort.value === 'az' ? undefined : sort.value }, { preserveScroll: true });
+const reset = () => { q.value = ''; sort.value = 'az'; apply(); };
 const heading = computed(() => props.name ?? (props.type === 'manufacturers' ? 'Manufacturers' : 'Categories'));
 const listing = computed(() => props.groups ?? props.parts);
 </script>
@@ -30,6 +35,20 @@ const listing = computed(() => props.groups ?? props.parts);
         </div>
     </section>
     <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <form v-if="groups" class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-sm" @submit.prevent="apply">
+            <label class="min-w-0 flex-1 basis-56 text-sm font-medium">Search {{ type }}
+                <input v-model="q" maxlength="150" type="search" :placeholder="'Search ' + type + '…'" class="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm" />
+            </label>
+            <label class="text-sm font-medium">Sort by
+                <select v-model="sort" class="mt-1 block rounded-md border border-input bg-background px-3 py-2.5 text-sm">
+                    <option value="az">Name A–Z</option><option value="za">Name Z–A</option>
+                    <option value="most">Most components</option><option value="least">Fewest components</option>
+                </select>
+            </label>
+            <button type="submit" class="rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-white">Apply filters</button>
+            <button type="button" class="rounded-md border border-border px-4 py-2.5 text-sm" @click="reset">Reset</button>
+        </form>
+        <p v-if="groups && !groups.data.length" class="mb-5 rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">No matching {{ type }}. Try another search or reset filters.</p>
         <p v-if="listing" class="mb-5 text-sm text-muted-foreground">{{ listing.total.toLocaleString('en-US') }} {{ groups ? type : 'components' }}</p>
         <div v-if="groups" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Link v-for="group in groups.data" :key="group.name" :href="group.url" class="rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-brand">
