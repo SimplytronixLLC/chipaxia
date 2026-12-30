@@ -33,6 +33,9 @@ class SitemapController extends Controller
         foreach (self::STATIC_ROUTES as $name) {
             $this->entry($xml, 'url', route($name));
         }
+        foreach (['manufacturers', 'categories'] as $type) {
+            $this->entry($xml, 'url', route('seo.directory.index', ['type' => $type]));
+        }
         $xml->endElement();
         return $this->response($xml);
     }
