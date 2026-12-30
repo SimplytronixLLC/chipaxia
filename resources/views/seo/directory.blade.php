@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($name) ? $name.' electronic components' : ucfirst($type).' directory' }} | Chipaxia</title>
     <meta name="description" content="{{ isset($name) ? 'Explore '.$name.' component specifications and request current sourcing availability.' : 'Browse Chipaxia electronic components by '.$type.'.' }}">
-    <link rel="canonical" href="{{ isset($name) ? route('seo.directory.show', ['type' => $type, 'name' => $name] + (request()->integer('page', 1) > 1 ? ['page' => request()->integer('page')] : [])) : route('seo.directory.index', ['type' => $type] + (request()->integer('page', 1) > 1 ? ['page' => request()->integer('page')] : [])) }}">
+    <link rel="canonical" href="{{ isset($name) ? \App\Support\PageSeo::canonicalRoute('seo.directory.show', ['type' => $type, 'name' => $name] + (request()->integer('page', 1) > 1 ? ['page' => request()->integer('page')] : [])) : \App\Support\PageSeo::canonicalRoute('seo.directory.index', ['type' => $type] + (request()->integer('page', 1) > 1 ? ['page' => request()->integer('page')] : [])) }}">
     <style>
         body{font:16px/1.6 system-ui,sans-serif;color:#17243b;background:#f6f8fb;margin:0}header,footer{background:#142238;color:white;padding:20px}header a,footer a{color:white}main{max-width:1100px;margin:auto;padding:24px}a{color:#174c85}li{margin:12px 0}nav a{margin-right:18px}article{background:white;border:1px solid #dce2eb;border-radius:8px;padding:16px;margin:12px 0}
     </style>
