@@ -133,7 +133,7 @@ const isActive = (href: string) =>
 <template>
     <div class="chipaxia-admin flex min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Sidebar -->
-        <aside class="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white">
+        <aside class="hidden md:flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-white">
             <div class="border-b border-slate-800 px-5 py-5">
                 <Link href="/admin" class="block">
                     <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-9 w-auto" />
@@ -174,7 +174,8 @@ const isActive = (href: string) =>
 
         <!-- Main content -->
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+            <a href="/mobile-admin" class="md:hidden block bg-slate-900 px-4 py-3 text-white">← Mobile command centre</a>
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-4 md:px-6">
                 <h1 class="text-lg font-semibold text-slate-950">
                     <slot name="title">Admin Console</slot>
                 </h1>

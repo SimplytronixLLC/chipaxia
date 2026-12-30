@@ -30,8 +30,12 @@
             }
         </style>
 
+        @if(request()->is('mobile-admin', 'mobile-admin/*'))
+        <link rel="manifest" href="/mobile-admin-assets/manifest.webmanifest">
+        <meta name="theme-color" content="#0b1220">
+        @endif
         <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="apple-touch-icon" href="{{ request()->is('mobile-admin', 'mobile-admin/*') ? '/mobile-admin-assets/icon-192.png' : '/apple-touch-icon.png' }}">
 
         @fonts
 
