@@ -1,0 +1,32 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Part;
+use App\Support\SeoEligibility;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SeoReleaseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_catalog_eligibility_and_sitemap_agree(): void
+    {
+        $this->withoutVite();
+        $good = Part::create(['part_number'=>'SEO-VALID', 'manufacturer'=>'SEO Test Manufacturer', 'category'=>'Gate Drivers', 'description'=>'High side gate driver for industrial switching applications']);
+        $bad = Part::create(['part_number'=>'SEO-THIN', 'manufacturer'=>'SEO Test Manufacturer', 'category'=>'Gate Drivers', 'description'=>'Unknown']);
+        $this->assertTrue(SeoEligibility::allows($good));
+        $this->assertFalse(SeoEligibility::allows($bad));
+        $this->get('/sitemap.xml')->assertOk()->assertSee('sitemap-products-1.xml');
+        $this->get('/sitemap-products-1.xml')->assertOk()->assertSee(route('catalog.show', $good))->assertDontSee(route('catalog.show', $bad));
+        $this->get('/sitemap-products-0.xml')->assertNotFound();
+        $this->get('/sitemap-static.xml')->assertOk()->assertSee('/directory/manufacturers');
+        $this->get('/directory/manufacturers')->assertOk()->assertSee('SEO Test Manufacturer');
+        $this->get('/directory/manufacturers/SEO%20Test%20Manufacturer')->assertOk()->assertSee('SEO-VALID')->assertDontSee('SEO-THIN');
+        $this->get('/directory/categories/Gate%20Drivers')->assertOk()->assertSee('SEO-VALID');
+        $this->get('/catalog/'.$good->id)->assertOk()->assertSee('application/ld+json')->assertSee('index,follow')->assertSee('SEO-VALID');
+        $this->get('/catalog/'.$bad->id)->assertOk()->assertSee('noindex,follow');
+        $this->artisan('seo:audit', ['--json'=>true])->assertSuccessful();
+    }
+}
