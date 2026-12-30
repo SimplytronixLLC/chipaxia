@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -36,6 +36,40 @@ void createInertiaApp({
     progress: {
         color: '#4B5563',
     },
+});
+
+// Keep server-owned metadata synchronized on Inertia visits and history navigation.
+type Seo = { title: string; description: string; canonical: string | null; robots: string; structuredData: Record<string, unknown> | unknown[] };
+router.on('navigate', (event) => {
+    const seo = event.detail.page.props.seo as Seo | undefined;
+    if (!seo) return;
+    const update = () => {
+        document.title = seo.title;
+        for (const [name, value] of [['description', seo.description], ['robots', seo.robots]]) {
+            document.head.querySelectorAll('meta[name="' + name + '"]').forEach(el => el.remove());
+            if (value) {
+                const el = document.createElement('meta');
+                el.name = name;
+                el.content = value;
+                document.head.append(el);
+            }
+        }
+        document.head.querySelectorAll('link[rel="canonical"], script[data-chipaxia-seo]').forEach(el => el.remove());
+        if (seo.canonical) {
+            const link = document.createElement('link');
+            link.rel = 'canonical';
+            link.href = seo.canonical;
+            document.head.append(link);
+        }
+        if (Object.keys(seo.structuredData || {}).length) {
+            const script = document.createElement('script');
+            script.type = 'application/ld+json';
+            script.setAttribute('data-chipaxia-seo', '');
+            script.textContent = JSON.stringify(seo.structuredData);
+            document.head.append(script);
+        }
+    };
+    requestAnimationFrame(update);
 });
 
 // This will set light / dark mode on page load...
