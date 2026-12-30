@@ -8,10 +8,10 @@ import { ShieldCheck } from '@lucide/vue';
         <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
             <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto" />
+                    <img src="/images/chipaxia-logo-dark-bg.png?v=241E173A74FD" alt="Chipaxia" class="h-10 w-auto object-contain" />
                     <p class="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
                         Network-based sourcing for EOL, obsolete, and hard-to-find
-                        semiconductors. Verified drop-in replacements and anonymous OEM excess —
+                        semiconductors. Verified drop-in replacements and anonymous OEM excess â€”
                         without the noise of a commodity catalog feed.
                     </p>
                     <div class="mt-5 inline-flex items-center gap-2 rounded border border-slate-700 bg-slate-800/50 px-3 py-1.5 text-xs text-slate-300">
@@ -55,7 +55,7 @@ import { ShieldCheck } from '@lucide/vue';
             </div>
 
             <div class="mt-12 flex flex-col gap-3 border-t border-slate-800 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <span>© {{ new Date().getFullYear() }} Chipaxia. Engineering-led component sourcing.</span>
+                <span>Â© {{ new Date().getFullYear() }} Chipaxia. Engineering-led component sourcing.</span>
                 <span>ITAR / EAR aware · Confidential B2B sourcing only</span>
             </div>
         </div>

@@ -25,6 +25,41 @@ const form = useForm({ part_number: '', manufacturer: '', quantity: '', unit_pri
 const upload = useForm<{ file: File | null }>({ file: null });
 const fileInput = ref<HTMLInputElement | null>(null);
 
+const dragging = ref(false);
+
+const selectFile = (file: File | null) => {
+    upload.clearErrors();
+    upload.file = null;
+
+    if (!file) return;
+
+    if (!/\.(xlsx|csv|txt)$/i.test(file.name)) {
+        upload.setError('file', 'Please select an Excel or CSV file.');
+        return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+        upload.setError('file', 'Maximum file size is 2 MB.');
+        return;
+    }
+
+    upload.file = file;
+};
+
+const removeFile = () => {
+    upload.reset();
+    upload.clearErrors();
+    if (fileInput.value) fileInput.value.value = '';
+};
+
+const dropFile = (event: DragEvent) => {
+    dragging.value = false;
+    if (upload.processing) return;
+    if (fileInput.value) fileInput.value.value = '';
+    selectFile(event.dataTransfer?.files?.[0] ?? null);
+};
+
+
 const submit = () => form.post('/my-stock', { preserveScroll: true, onSuccess: () => form.reset() });
 
 const submitFile = () =>
@@ -74,17 +109,95 @@ const fields = [
             </button>
         </form>
 
-        <form class="rounded-xl border border-border bg-card p-5" @submit.prevent="submitFile">
-            <p class="text-sm font-semibold text-foreground">Upload a CSV (up to 500 rows)</p>
-            <p class="mt-1 font-mono text-xs text-muted-foreground">part_number,manufacturer,quantity,unit_price,date_code</p>
-            <p class="text-xs text-muted-foreground">Price and date code columns are optional.</p>
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-                <input ref="fileInput" type="file" accept=".csv,.txt" required class="text-sm" @change="upload.file = ($event.target as HTMLInputElement).files?.[0] ?? null" />
-                <button type="submit" :disabled="upload.processing" class="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-60">
-                    Upload
+        <form class="rounded-xl border border-border bg-card p-4" @submit.prevent="submitFile">
+            <h2 class="text-lg font-semibold text-foreground">Bulk Inventory Upload</h2>
+
+            <p class="mt-1 text-sm text-muted-foreground">
+                Upload your existing inventory spreadsheet. Column names are detected automatically.
+            </p>
+
+            <div
+                class="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-dashed p-3 transition-colors"
+                :class="dragging ? 'border-brand bg-brand/10' : 'border-muted-foreground/40 bg-background'"
+                @dragover.prevent="dragging = true"
+                @dragleave.prevent="dragging = false"
+                @drop.prevent="dropFile"
+            >
+                <svg class="h-7 w-7 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <path d="m17 8-5-5-5 5"/>
+                    <path d="M12 3v12"/>
+                </svg>
+
+                <p class="font-semibold text-foreground">
+                    Drop your inventory file here
+                </p>
+
+                <p class="mt-1 text-sm text-muted-foreground">
+                    or
+                </p>
+
+                <input
+                    ref="fileInput"
+                    type="file"
+                    accept=".xlsx,.csv,.txt"
+                    class="hidden"
+                    @change="selectFile(($event.target as HTMLInputElement).files?.[0] ?? null)"
+                />
+
+                <button
+                    type="button"
+                    :disabled="upload.processing"
+                    class="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-50"
+                    @click="fileInput?.click()"
+                >
+                    Browse Files
+                </button>
+
+                <p class="w-full text-center text-xs text-muted-foreground">
+                    Excel (.xlsx), CSV or TXT | Max 2 MB | Up to 500 rows
+                </p>
+            </div>
+
+            <div v-if="upload.file" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4">
+                <div class="min-w-0">
+                    <p class="text-xs text-muted-foreground">Selected file</p>
+                    <p class="break-all text-sm font-semibold text-foreground">{{ upload.file.name }}</p>
+                    <p class="text-xs text-muted-foreground">{{ (upload.file.size / 1024).toFixed(1) }} KB</p>
+                </div>
+
+                <button type="button" :disabled="upload.processing" class="rounded-md border border-border px-3 py-2 text-sm text-destructive" @click="removeFile">
+                    Remove
                 </button>
             </div>
-            <p v-if="upload.errors.file" class="mt-2 text-xs text-destructive">{{ upload.errors.file }}</p>
+
+            <p v-if="upload.errors.file" role="alert" class="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                {{ upload.errors.file }}
+            </p>
+
+            <div v-if="upload.progress" class="mt-4">
+                <div class="mb-2 flex justify-between text-xs text-muted-foreground">
+                    <span>Uploading inventory...</span>
+                    <span>{{ upload.progress.percentage }}%</span>
+                </div>
+                <div class="h-2 overflow-hidden rounded-full bg-muted">
+                    <div class="h-full rounded-full bg-brand transition-all" :style="{ width: `${upload.progress.percentage}%` }"></div>
+                </div>
+            </div>
+
+            <div class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                <p><strong>Required:</strong> Part number, manufacturer and quantity.</p>
+                <p><strong>Optional:</strong> Unit price (USD) and date code.</p>
+                <p class="mt-1">All submitted inventory is subject to admin approval.</p>
+            </div>
+
+            <button
+                type="submit"
+                :disabled="!upload.file || upload.processing"
+                class="mt-3 rounded-md bg-brand px-5 py-2 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                {{ upload.processing ? 'Processing inventory...' : 'Upload Inventory' }}
+            </button>
         </form>
 
         <div class="overflow-x-auto rounded-xl border border-border bg-card">

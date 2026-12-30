@@ -44,8 +44,8 @@ const nav = [
 
         <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
             <Link href="/" class="flex items-center gap-2.5" @click="mobileOpen = false">
-                <img src="/images/chipaxia-logo.png" alt="Chipaxia" width="504" height="120" class="h-10 w-auto dark:hidden" />
-                <img src="/images/chipaxia-logo-dark-bg.png" alt="Chipaxia" width="504" height="120" class="hidden h-10 w-auto dark:block" />
+                <img src="/images/chipaxia-logo.png?v=93CC03183126" alt="Chipaxia" class="h-10 w-auto max-w-full object-contain dark:hidden" />
+<img src="/images/chipaxia-logo-dark-bg.png?v=241E173A74FD" alt="Chipaxia" class="hidden h-10 w-auto max-w-full object-contain dark:block" />
             </Link>
 
             <nav class="hidden items-center gap-1 xl:flex">

@@ -1,16 +1,6 @@
-<script setup lang="ts">
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
-</script>
-
 <template>
-    <div
-        class="flex aspect-square size-8 items-center justify-center"
-    >
-        <AppLogoIcon class="size-8" />
-    </div>
-    <div class="ml-1 grid flex-1 text-left text-sm">
-        <span class="mb-0.5 truncate leading-tight font-semibold tracking-tight"
-            >Chipaxia</span
-        >
+    <div class="flex min-w-0 flex-1 items-center">
+        <img src="/images/chipaxia-logo.png?v=93CC03183126" alt="Chipaxia" class="h-9 w-auto max-w-full object-contain dark:hidden" />
+<img src="/images/chipaxia-logo-dark-bg.png?v=241E173A74FD" alt="Chipaxia" class="hidden h-9 w-auto max-w-full object-contain dark:block" />
     </div>
 </template>

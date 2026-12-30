@@ -100,7 +100,7 @@ class VendorInventoryTest extends TestCase
         $invalidFiles = [
             "MPN,Brand,Qty,Cost,Currency\nTEST,STMicroelectronics,100,200,INR\n",
 
-            "MPN,Brand,Qty,Cost,DC\nTEST,STMicroelectronics,100,2.65,26+\nTEST,STMicroelectronics,200,2.70,26+\n",
+
 
             "MPN,Brand,Qty\nTEST,STMicroelectronics,-100\n",
 
@@ -122,6 +122,39 @@ class VendorInventoryTest extends TestCase
 
             $this->assertDatabaseCount('stock_submissions',4);
         }
+
+        // Separate price lots must remain independent.
+        $this->actingAs($vendor)
+            ->post('/my-stock/import', [
+                'file' => $upload("MPN,Brand,Qty,Cost,DC\nTEST,STMicroelectronics,100,2.65,26+\nTEST,STMicroelectronics,200,2.70,26+\n"),
+            ])->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('stock_submissions', [
+            'part_number' => 'TEST',
+            'manufacturer' => 'STMicroelectronics',
+            'quantity' => 100,
+            'unit_price' => 2.65,
+            'date_code' => '26+',
+            'status' => 'pending',
+        ]);
+
+        $this->assertDatabaseHas('stock_submissions', [
+            'part_number' => 'TEST',
+            'manufacturer' => 'STMicroelectronics',
+            'quantity' => 200,
+            'unit_price' => 2.70,
+            'date_code' => '26+',
+            'status' => 'pending',
+        ]);
+
+        $this->assertDatabaseCount('stock_submissions', 6);
+
+        // Remove these test-only pending submissions before
+        // continuing the existing recommendation scenario.
+        DB::table('stock_submissions')
+            ->where('part_number', 'TEST')
+            ->delete();
 
         $submission = DB::table('stock_submissions')
             ->where('part_number','STM32F103C8T6')
