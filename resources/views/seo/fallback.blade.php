@@ -49,6 +49,23 @@
             <a href="{{ $props['parts']['next_page_url'] }}">Next page</a>
         @endif
     </main>
+@elseif(in_array($routeName, ['seo.directory.index', 'seo.directory.show'], true))
+    <main id="directory-fallback">
+        <nav><a href="{{ route('catalog.index') }}">Catalog</a> · <a href="{{ route('seo.directory.index', ['type'=>'manufacturers']) }}">Manufacturers</a> · <a href="{{ route('seo.directory.index', ['type'=>'categories']) }}">Categories</a></nav>
+        <h1>{{ $props['name'] ?? ucfirst($props['type']) }}</h1>
+        <p>Explore electronic component specifications and sourcing options. Stock, pricing and lead times are subject to confirmation.</p>
+        <ul>
+            @foreach($props['groups']['data'] ?? [] as $group)
+                <li><a href="{{ $group['url'] }}">{{ $group['name'] }}</a> ({{ number_format($group['total']) }} parts)</li>
+            @endforeach
+            @foreach($props['parts']['data'] ?? [] as $item)
+                <li><a href="{{ route('catalog.show', ['part'=>$item['id']]) }}">{{ $item['part_number'] }}</a> — {{ $item['manufacturer'] }} · {{ $item['category'] }}<p>{{ $item['description'] }}</p></li>
+            @endforeach
+        </ul>
+        @php($listing = $props['groups'] ?? $props['parts'] ?? [])
+        @if(!empty($listing['prev_page_url'])) <a href="{{ $listing['prev_page_url'] }}">Previous</a> @endif
+        @if(!empty($listing['next_page_url'])) <a href="{{ $listing['next_page_url'] }}">Next</a> @endif
+    </main>
 @elseif($routeName === 'home')
     <main id="catalog-fallback">
         <h1>Chipaxia — Semiconductor sourcing</h1>
