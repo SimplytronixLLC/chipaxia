@@ -403,5 +403,27 @@ class SupportTicketService
         $record->actor_id = $actor->id;
 
         $ticket->events()->save($record);
+
+        if (in_array($event, [
+            'created',
+            'reply_added',
+            'assignment_changed',
+            'status_changed',
+        ], true)) {
+            $eventId = (int) $record->id;
+
+            DB::afterCommit(static function () use ($eventId): void {
+                try {
+                    app(SupportNotificationService::class)
+                        ->dispatch($eventId);
+                } catch (\Throwable $exception) {
+                    try {
+                        report($exception);
+                    } catch (\Throwable) {
+                        // Never interrupt a committed ticket operation.
+                    }
+                }
+            });
+        }
     }
 }

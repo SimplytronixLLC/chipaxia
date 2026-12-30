@@ -70,12 +70,26 @@ function supportNoticeEvent(
 function dispatchSupportNotice(
     SupportTicketEvent $event
 ): void {
-    app(SupportNotificationService::class)
-        ->dispatch($event->id);
+    (new SupportNotificationService())->dispatch($event->id);
 }
 
 beforeEach(function () {
     Mail::fake();
+
+    // Isolate manual delivery tests from automatic
+    // post-commit notification dispatch.
+    $automaticDispatcher = \Mockery::mock(
+        SupportNotificationService::class
+    );
+
+    $automaticDispatcher->shouldReceive('dispatch')
+        ->zeroOrMoreTimes()
+        ->andReturnNull();
+
+    $this->app->instance(
+        SupportNotificationService::class,
+        $automaticDispatcher
+    );
 });
 
 it('sends ticket confirmation to the verified owner', function () {
@@ -391,8 +405,7 @@ it('excludes confidential message content from email', function () {
 });
 
 it('ignores missing notification events safely', function () {
-    app(SupportNotificationService::class)
-        ->dispatch(999999999);
+    (new SupportNotificationService())->dispatch(999999999);
 
     Mail::assertNothingSent();
 
