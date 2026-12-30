@@ -8,6 +8,7 @@
         <nav><a href="{{ route('home') }}">Home</a> / <a href="{{ route('catalog.index') }}">Catalog</a></nav>
         <h1>{{ $product->part_number }}</h1>
         <p>{{ $product->manufacturer }}</p>
+        <p><a href="{{ route('seo.directory.index', ['type'=>'manufacturers']) }}">Browse manufacturers</a> · <a href="{{ route('seo.directory.index', ['type'=>'categories']) }}">Browse categories</a></p>
         <p>{{ $product->description }}</p>
         <dl>
             @foreach(['Category' => $product->category, 'Package' => $product->package_type, 'Lifecycle' => $product->lifecycle_status] as $label => $value)
@@ -54,6 +55,8 @@
         <p>Source obsolete, end-of-life and hard-to-find electronic components. Stock, pricing and lead times are subject to confirmation.</p>
         <nav>
             <a href="{{ route('catalog.index') }}">Browse catalog</a>
+            <a href="{{ route('seo.directory.index', ['type'=>'manufacturers']) }}">Browse manufacturers</a>
+            <a href="{{ route('seo.directory.index', ['type'=>'categories']) }}">Browse categories</a>
             <a href="{{ route('replacements.index') }}">Component cross references</a>
             <a href="{{ route('rfq.create') }}">Request a quote</a>
             <a href="{{ route('contact.create') }}">Contact Chipaxia</a>
