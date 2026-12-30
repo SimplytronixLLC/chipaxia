@@ -49,7 +49,7 @@
         @endif
         @php($structuredData = \App\Support\PageSeo::structuredData())
         @if($structuredData)
-            <script type="application/ld+json">{!! json_encode($structuredData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) !!}</script>
+            <script type="application/ld+json" data-chipaxia-seo>{!! json_encode($structuredData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) !!}</script>
         @endif
     </head>
     <body class="font-sans antialiased">
