@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\SupportTicketService;
+use App\Services\SupportAttachmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -179,15 +180,23 @@ class SupportTicketController extends Controller
         Gate::authorize('manage', $ticket);
         Gate::authorize('reply', $ticket);
 
-        $data = $request->validate([
-            'message' => ['required', 'string', 'max:10000'],
-        ]);
+        $data = $request->validate(array_merge(
+            [
+                'message' => [
+                    'required',
+                    'string',
+                    'max:10000',
+                ],
+            ],
+            SupportAttachmentService::rules()
+        ));
 
         $service->reply(
             $ticket,
             $request->user(),
             $data['message'],
-            false
+            false,
+            $request->file('attachments') ?? []
         );
 
         return redirect()
@@ -202,15 +211,23 @@ class SupportTicketController extends Controller
     ) {
         Gate::authorize('internalNote', $ticket);
 
-        $data = $request->validate([
-            'message' => ['required', 'string', 'max:10000'],
-        ]);
+        $data = $request->validate(array_merge(
+            [
+                'message' => [
+                    'required',
+                    'string',
+                    'max:10000',
+                ],
+            ],
+            SupportAttachmentService::rules()
+        ));
 
         $service->reply(
             $ticket,
             $request->user(),
             $data['message'],
-            true
+            true,
+            $request->file('attachments') ?? []
         );
 
         return redirect()

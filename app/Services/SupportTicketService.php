@@ -8,6 +8,8 @@ use App\Models\SupportTicketEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -15,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class SupportTicketService
 {
-    public function create(User $user, array $data): SupportTicket
+    public function create(User $user, array $data, array $files = []): SupportTicket
     {
         Gate::forUser($user)->authorize(
             'create',
@@ -35,7 +37,18 @@ class SupportTicketService
             'message' => ['required', 'string', 'max:10000'],
         ])->validate();
 
-        return DB::transaction(function () use ($user, $data) {
+        $attachmentService = app(SupportAttachmentService::class);
+        $attachmentService->validateFiles($files);
+        $storedAttachments = [];
+
+        try {
+            return DB::transaction(function () use (
+                $user,
+                $data,
+                $files,
+                $attachmentService,
+                &$storedAttachments
+            ) {
             $ticket = new SupportTicket([
                 'subject' => trim($data['subject']),
                 'category' => $data['category'],
@@ -57,11 +70,17 @@ class SupportTicketService
 
             $ticket->save();
 
-            $this->addMessage(
+            $message = $this->addMessage(
                 $ticket,
                 $user,
                 $data['message'],
                 false
+            );
+
+            $storedAttachments = $attachmentService->attach(
+                $message,
+                $user,
+                $files
             );
 
             $this->recordEvent(
@@ -71,27 +90,40 @@ class SupportTicketService
                 ['status' => 'open']
             );
 
-            return $ticket->refresh();
-        });
+                return $ticket->refresh();
+            });
+        } catch (Throwable $exception) {
+            $this->cleanupAttachments($storedAttachments);
+            throw $exception;
+        }
     }
 
     public function reply(
         SupportTicket $ticket,
         User $user,
         string $message,
-        bool $internal = false
+        bool $internal = false,
+        array $files = []
     ): SupportMessage {
         Validator::make(
             ['message' => $message],
             ['message' => ['required', 'string', 'max:10000']]
         )->validate();
 
-        return DB::transaction(function () use (
-            $ticket,
-            $user,
-            $message,
-            $internal
-        ) {
+        $attachmentService = app(SupportAttachmentService::class);
+        $attachmentService->validateFiles($files);
+        $storedAttachments = [];
+
+        try {
+            return DB::transaction(function () use (
+                $ticket,
+                $user,
+                $message,
+                $internal,
+                $files,
+                $attachmentService,
+                &$storedAttachments
+            ) {
             $ticket = SupportTicket::query()
                 ->lockForUpdate()
                 ->findOrFail($ticket->id);
@@ -106,6 +138,12 @@ class SupportTicketService
                 $user,
                 $message,
                 $internal
+            );
+
+            $storedAttachments = $attachmentService->attach(
+                $reply,
+                $user,
+                $files
             );
 
             if (!$internal) {
@@ -142,8 +180,12 @@ class SupportTicketService
                 ['message_id' => $reply->id]
             );
 
-            return $reply;
-        });
+                return $reply;
+            });
+        } catch (Throwable $exception) {
+            $this->cleanupAttachments($storedAttachments);
+            throw $exception;
+        }
     }
 
     public function changeStatus(
@@ -314,6 +356,19 @@ class SupportTicketService
 
             return $ticket->refresh();
         });
+    }
+
+    private function cleanupAttachments(array $attachments): void
+    {
+        foreach ($attachments as $attachment) {
+            try {
+                Storage::disk(
+                    SupportAttachmentService::DISK
+                )->delete($attachment->path);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 
     private function addMessage(

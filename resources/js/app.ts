@@ -14,6 +14,9 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('Admin/'):
                 return null; // Admin pages wrap themselves in AdminLayout.
+            case name.startsWith('Support/'):
+            case name.startsWith('Vendor/'):
+                return null; // Workspace pages provide their own AppLayout.
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):

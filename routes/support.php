@@ -64,3 +64,11 @@ Route::middleware(['auth', 'verified', 'admin'])
             ->middleware('throttle:30,1')
             ->name('assign');
     });
+
+Route::middleware(['auth', 'verified'])
+    ->get(
+        '/support/attachments/{attachment}/download',
+        [\App\Http\Controllers\Support\AttachmentController::class, 'download']
+    )
+    ->middleware('throttle:60,1')
+    ->name('support.attachments.download');

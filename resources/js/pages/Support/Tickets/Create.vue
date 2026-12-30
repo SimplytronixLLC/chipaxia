@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
+import AttachmentPicker from '@/components/support/AttachmentPicker.vue';
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Headset, ArrowLeft, Send } from '@lucide/vue';
 
@@ -18,7 +20,17 @@ const form = useForm({
     category: 'technical',
     priority: 'normal',
     message: '',
+    attachments: [] as File[],
 });
+
+const attachmentErrors = computed(() =>
+    Object.entries(form.errors)
+        .filter(([field]) =>
+            field === 'attachments' ||
+            field.startsWith('attachments.')
+        )
+        .map(([, error]) => String(error))
+);
 
 function formatLabel(value: string): string {
     return value
@@ -29,6 +41,7 @@ function formatLabel(value: string): string {
 function submit() {
     form.post('/support/tickets', {
         preserveScroll: true,
+        forceFormData: true,
     });
 }
 </script>
@@ -157,6 +170,13 @@ function submit() {
                         {{ form.errors.message }}
                     </p>
                 </div>
+
+                <AttachmentPicker
+                    v-model="form.attachments"
+                    :disabled="form.processing"
+                    :errors="attachmentErrors"
+                    :progress="form.progress?.percentage ?? null"
+                />
 
                 <div class="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
                     Do not include passwords, authentication codes,

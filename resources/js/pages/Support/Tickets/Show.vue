@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
+import AttachmentPicker from '@/components/support/AttachmentPicker.vue';
+import AttachmentDownload from '@/components/support/AttachmentDownload.vue';
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -59,7 +62,19 @@ const breadcrumbs = [
     { title: props.ticket.reference, href: baseUrl },
 ];
 
-const replyForm = useForm({ message: '' });
+const replyForm = useForm({
+    message: '',
+    attachments: [] as File[],
+});
+
+const attachmentErrors = computed(() =>
+    Object.entries(replyForm.errors)
+        .filter(([field]) =>
+            field === 'attachments' ||
+            field.startsWith('attachments.')
+        )
+        .map(([, error]) => String(error))
+);
 const actionForm = useForm({});
 
 function formatLabel(value: string): string {
@@ -75,7 +90,11 @@ function formatDate(value: string | null): string {
 function submitReply() {
     replyForm.post(`${baseUrl}/reply`, {
         preserveScroll: true,
-        onSuccess: () => replyForm.reset(),
+        forceFormData: true,
+        onSuccess: () => {
+            replyForm.reset();
+            replyForm.clearErrors();
+        },
     });
 }
 
@@ -157,13 +176,11 @@ function changeStatus(action: 'close' | 'reopen') {
                                     v-if="message.attachments.length"
                                     class="mt-3 space-y-1 border-t pt-2"
                                 >
-                                    <div
+                                    <AttachmentDownload
                                         v-for="attachment in message.attachments"
                                         :key="attachment.id"
-                                        class="break-all text-xs text-muted-foreground"
-                                    >
-                                        {{ attachment.original_name }}
-                                    </div>
+                                        :attachment="attachment"
+                                    />
                                 </div>
 
                                 <p class="mt-3 text-xs text-muted-foreground">
@@ -221,6 +238,13 @@ function changeStatus(action: 'close' | 'reopen') {
                         <p v-if="replyForm.errors.message" class="text-sm text-red-600">
                             {{ replyForm.errors.message }}
                         </p>
+
+                        <AttachmentPicker
+                            v-model="replyForm.attachments"
+                            :disabled="replyForm.processing"
+                            :errors="attachmentErrors"
+                            :progress="replyForm.progress?.percentage ?? null"
+                        />
 
                         <div class="flex justify-end">
                             <button

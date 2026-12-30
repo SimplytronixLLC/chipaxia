@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import AttachmentPicker from '@/components/support/AttachmentPicker.vue';
+import AttachmentDownload from '@/components/support/AttachmentDownload.vue';
 import {
     ArrowLeft,
     Headset,
@@ -9,7 +11,6 @@ import {
     Send,
     Lock,
     Clock,
-    Paperclip,
 } from '@lucide/vue';
 
 interface Administrator {
@@ -91,9 +92,35 @@ const replyMode = ref<'public' | 'internal'>(
     props.permissions.reply ? 'public' : 'internal'
 );
 
-const replyForm = useForm({
+const publicReplyForm = useForm({
     message: '',
+    attachments: [] as File[],
 });
+
+const internalNoteForm = useForm({
+    message: '',
+    attachments: [] as File[],
+});
+
+const replyForm = computed(() =>
+    replyMode.value === 'internal'
+        ? internalNoteForm
+        : publicReplyForm
+);
+
+const submitting = computed(() =>
+    publicReplyForm.processing ||
+    internalNoteForm.processing
+);
+
+const attachmentErrors = computed(() =>
+    Object.entries(replyForm.value.errors)
+        .filter(([field]) =>
+            field === 'attachments' ||
+            field.startsWith('attachments.')
+        )
+        .map(([, error]) => String(error))
+);
 
 const statusForm = useForm({
     status: props.ticket.status,
@@ -149,17 +176,46 @@ function paginationLabel(value: string) {
 }
 
 function submitReply() {
-    if (!canSubmit.value || !replyForm.message.trim()) {
+    if (!canSubmit.value || submitting.value) {
         return;
     }
 
-    const endpoint = replyMode.value === 'internal'
-        ? 'note'
-        : 'reply';
+    const isInternal = replyMode.value === 'internal';
 
-    replyForm.post(`${baseUrl.value}/${endpoint}`, {
+    const form = isInternal
+        ? internalNoteForm
+        : publicReplyForm;
+
+    if (!form.message.trim()) {
+        return;
+    }
+
+    if (!isInternal && !props.permissions.reply) {
+        return;
+    }
+
+    if (isInternal && !props.permissions.internal_note) {
+        return;
+    }
+
+    if (
+        !isInternal &&
+        !window.confirm(
+            'Send this public reply and its attachments to the customer?'
+        )
+    ) {
+        return;
+    }
+
+    const endpoint = isInternal ? 'note' : 'reply';
+
+    form.post(`${baseUrl.value}/${endpoint}`, {
         preserveScroll: true,
-        onSuccess: () => replyForm.reset('message'),
+        forceFormData: true,
+        onSuccess: () => {
+            form.reset();
+            form.clearErrors();
+        },
     });
 }
 
@@ -334,17 +390,11 @@ function statusClass(status: string) {
                                         v-if="message.attachments.length"
                                         class="mt-3 space-y-2"
                                     >
-                                        <div
+                                        <AttachmentDownload
                                             v-for="attachment in message.attachments"
                                             :key="attachment.id"
-                                            class="flex items-center gap-2 rounded border bg-white p-2 text-xs"
-                                        >
-                                            <Paperclip class="size-4 shrink-0" />
-
-                                            <span class="break-all">
-                                                {{ attachment.original_name }}
-                                            </span>
-                                        </div>
+                                            :attachment="attachment"
+                                        />
                                     </div>
 
                                     <p class="mt-3 text-xs text-slate-500">
@@ -389,7 +439,7 @@ function statusClass(status: string) {
                                     :class="replyMode === 'public'
                                         ? 'border-blue-600 bg-blue-600 text-white'
                                         : 'bg-white'"
-                                    @click="replyMode = 'public'"
+                                    :disabled="submitting" @click="replyMode = 'public'"
                                 >
                                     Public Reply
                                 </button>
@@ -401,7 +451,7 @@ function statusClass(status: string) {
                                     :class="replyMode === 'internal'
                                         ? 'border-amber-400 bg-amber-100 text-amber-900'
                                         : 'bg-white'"
-                                    @click="replyMode = 'internal'"
+                                    :disabled="submitting" @click="replyMode = 'internal'"
                                 >
                                     <Lock class="size-4" />
                                     Internal Note
@@ -425,7 +475,7 @@ function statusClass(status: string) {
                                 </div>
 
                                 <textarea
-                                    v-model="replyForm.message"
+                                    v-model="replyForm.message" :disabled="submitting"
                                     rows="6"
                                     maxlength="10000"
                                     required
@@ -443,6 +493,14 @@ function statusClass(status: string) {
                                     {{ replyForm.errors.message }}
                                 </p>
 
+                                <AttachmentPicker
+                                    :key="replyMode"
+                                    v-model="replyForm.attachments"
+                                    :disabled="submitting"
+                                    :errors="attachmentErrors"
+                                    :progress="replyForm.progress?.percentage ?? null"
+                                />
+
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="text-xs text-slate-500">
                                         {{ replyForm.message.length }}/10000
@@ -450,7 +508,7 @@ function statusClass(status: string) {
 
                                     <button
                                         type="submit"
-                                        :disabled="replyForm.processing || !replyForm.message.trim()"
+                                        :disabled="submitting || !replyForm.message.trim()"
                                         class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                                         :class="replyMode === 'internal'
                                             ? 'bg-amber-700'
