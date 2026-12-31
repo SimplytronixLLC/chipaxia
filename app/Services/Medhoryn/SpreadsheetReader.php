@@ -9,7 +9,7 @@ final class SpreadsheetReader
 {
     public function read(string $path, int $start = 1, int $count = 50): array
     {
-        if ($start < 1 || $count < 1 || $count > 50) {
+        if ($start < 1 || $count < 1 || $count > 500) {
             throw new InvalidArgumentException('Invalid row window.');
         }
         $type = IOFactory::identify($path, ['Csv', 'Xlsx', 'Xls']);
