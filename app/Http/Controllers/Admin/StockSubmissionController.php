@@ -16,13 +16,17 @@ use Inertia\Response;
 
 class StockSubmissionController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $vendor = $request->validate(['vendor' => ['nullable', 'integer', 'min:1']])['vendor'] ?? null;
+        $pending = StockSubmission::query()->where('status', 'pending');
+        $query = (clone $pending)->when($vendor, fn ($q) => $q->where('user_id', $vendor));
+
         return Inertia::render('Admin/Submissions/Index', [
-            'submissions' => StockSubmission::with('user:id,name,company,email')
-                ->where('status', 'pending')
-                ->oldest('id')
-                ->paginate(30),
+            'submissions' => (clone $query)->with('user:id,name,company,email')->oldest('id')->paginate(30)->withQueryString(),
+            'selectionIds' => (clone $query)->oldest('id')->limit(500)->pluck('id'),
+            'vendors' => \App\Models\User::query()->whereIn('id', $pending->select('user_id'))->orderBy('company')->get(['id', 'name', 'company']),
+            'vendor' => $vendor,
         ]);
     }
 
@@ -30,22 +34,59 @@ class StockSubmissionController extends Controller
     {
         $decision = $request->validate(['status' => ['required', Rule::in(['approved', 'rejected'])]])['status'];
 
-        DB::transaction(function () use ($submission, $decision) {
-            $submission = StockSubmission::lockForUpdate()->findOrFail($submission->id);
-
-            // A second click must not publish the same lot twice.
-            abort_unless($submission->status === 'pending', 409);
-
-            if ($decision === 'approved' && $submission->unit_price !== null) {
-                $this->publish($submission);
-            }
-
-            $submission->forceFill(['status' => $decision])->save();
-        });
+        abort_unless($this->decide($submission->id, $decision), 409);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$submission->part_number} {$decision}."]);
 
         return back();
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['approved', 'rejected'])],
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+
+        $done = $skipped = $failed = 0;
+        foreach ($data['ids'] as $id) {
+            try {
+                if ($this->decide((int) $id, $data['status'])) {
+                    $done++;
+                } else {
+                    $skipped++;
+                }
+            } catch (\Exception $exception) {
+                report($exception);
+                $failed++;
+            }
+        }
+
+        \Illuminate\Support\Facades\Log::info('Admin stock submission bulk decision', [
+            'admin_id' => $request->user()->id, 'status' => $data['status'],
+            'ids' => $data['ids'], 'processed' => $done, 'skipped' => $skipped, 'failed' => $failed,
+        ]);
+        Inertia::flash('toast', ['type' => $failed ? 'error' : 'success',
+            'message' => "{$done} {$data['status']}; {$skipped} skipped; {$failed} failed."]);
+
+        return back();
+    }
+
+    private function decide(int $id, string $decision): bool
+    {
+        return DB::transaction(function () use ($id, $decision) {
+            $submission = StockSubmission::lockForUpdate()->find($id);
+            if (! $submission || $submission->status !== 'pending') {
+                return false;
+            }
+            if ($decision === 'approved' && $submission->unit_price !== null) {
+                $this->publish($submission);
+            }
+            $submission->forceFill(['status' => $decision])->save();
+
+            return true;
+        }, 3);
     }
 
     private function publish(StockSubmission $submission): void

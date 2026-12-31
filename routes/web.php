@@ -108,6 +108,7 @@ Route::middleware(['auth', 'verified', 'admin'])
         Route::post('quotations', [\App\Http\Controllers\Admin\SalesQuotationController::class,'store'])->middleware('throttle:10,1,quotation-draft')->name('quotations.store');
 
         Route::resource('users', AdminUserController::class)->only(['index', 'update']);
+        Route::post('submissions/bulk', [AdminStockSubmissionController::class, 'bulk'])->middleware('throttle:10,1,stock-bulk')->name('submissions.bulk');
         Route::resource('submissions', AdminStockSubmissionController::class)->only(['index', 'update']);
 
         Route::get('candidates', [PartCandidateController::class, 'index'])->name('candidates.index');
