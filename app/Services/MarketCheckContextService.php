@@ -11,8 +11,8 @@ class MarketCheckContextService
     /**
      * @param  Collection<int, int|string>  $partIds
      * @return array{
-     *     recentLogsByPart: array<int, list<array<string, mixed>>>,
-     *     alternatesByPart: array<int, list<array<string, mixed>>>
+     *     recentLogsByPart: array<int, array<int, SourcingLog>>,
+     *     alternatesByPart: array<int, array<int, array<string, mixed>>>
      * }
      */
     public function forPartIds(Collection $partIds): array
@@ -55,8 +55,8 @@ class MarketCheckContextService
             ->get()
             ->groupBy('original_part_id')
             ->map(fn (Collection $rows) => $rows->map(fn (Replacement $r) => [
-                'id' => $r->replacementPart?->id ?? $r->replacement_part_id,
-                'part_number' => $r->replacementPart?->part_number ?? '',
+                'id' => $r->replacementPart->id ?? $r->replacement_part_id,
+                'part_number' => $r->replacementPart->part_number ?? '',
                 'manufacturer' => $r->replacementPart?->manufacturer,
                 'compatibility' => $r->compatibility ?? null,
                 'confidence' => $r->confidence ?? null,
