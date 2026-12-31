@@ -13,6 +13,7 @@ use Throwable;
 
 class SupportNotificationProcessor
 {
+    /** @return array<string, int> */
     public function run(int $limit = 25): array
     {
         if (DB::transactionLevel() !== 0) {
@@ -50,17 +51,17 @@ class SupportNotificationProcessor
         return $outbox->summary();
     }
 
-    private function send(object $row): void
+    private function send(\stdClass $row): void
     {
         $query = DB::table('support_notification_deliveries')->where('id', $row->id);
         $p = json_decode($row->payload, true, 512, JSON_THROW_ON_ERROR);
-        $user = User::find($row->user_id);
-        $ticket = SupportTicket::find($p['ticket_id']);
+        $user = User::find((int) $row->user_id);
+        $ticket = SupportTicket::find((int) $p['ticket_id']);
         $admin = $p['recipient_role'] === 'admin';
-        $eligible = $user && $ticket && $user->hasVerifiedEmail()
+        $eligible = $user !== null && $ticket !== null && $user->hasVerifiedEmail()
             && Gate::forUser($user)->allows('view', $ticket)
             && ($admin ? ($user->is_admin && app(AdminNotificationService::class)->preferences($user->id)['support_email']) : (int) $ticket->user_id === (int) $user->id);
-        if (! $eligible) {
+        if ($user === null || $ticket === null || ! $eligible) {
             $query->where('status', 'pending')->update(['status' => 'cancelled', 'cancelled_at' => now(), 'error_code' => 'recipient_ineligible', 'updated_at' => now()]);
 
             return;
@@ -73,7 +74,7 @@ class SupportNotificationProcessor
                 heading: $p['heading'], recipientName: $user->name, reference: $p['reference'],
                 ticketSubject: 'Support request', ticketStatus: Str::headline($p['ticket_status']),
                 notificationText: $p['notification_text'],
-                ticketUrl: rtrim(config('app.url'), '/').($admin ? '/admin/support/' : '/support/tickets/').$ticket->id,
+                ticketUrl: rtrim((string) config('app.url'), '/').($admin ? '/admin/support/' : '/support/tickets/').$ticket->id,
             ));
         } catch (Throwable $e) {
             (clone $query)->where('status', 'sending')->update(['status' => 'uncertain', 'uncertain_at' => now(), 'error_code' => 'mail_transport_uncertain', 'updated_at' => now()]);
