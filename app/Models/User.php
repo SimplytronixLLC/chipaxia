@@ -53,6 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             && in_array($this->account_type, ['stockist', 'distributor'], true);
     }
 
+    /** @return HasMany<StockSubmission, $this> */
     public function stockSubmissions(): HasMany
     {
         return $this->hasMany(StockSubmission::class);
@@ -61,11 +62,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
+    /** @return HasMany<SourcingRequest, $this> */
     public function sourcingRequests(): HasMany
     {
         return $this->hasMany(SourcingRequest::class);
     }
 
+    /** @return BelongsToMany<Part, $this> */
     public function savedParts(): BelongsToMany
     {
         return $this->belongsToMany(Part::class, 'saved_parts')->withTimestamps();
