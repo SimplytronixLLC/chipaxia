@@ -4,6 +4,7 @@ namespace App\Services\Medhoryn;
 
 final class ContactNormalizer
 {
+    /** @return array{email: string, domain: string}|null */
     public function normalize(string $value): ?array
     {
         $email = strtolower(trim($value));
@@ -11,9 +12,18 @@ final class ContactNormalizer
             return null;
         }
 
-        return ['email' => $email, 'domain' => substr(strrchr($email, '@'), 1)];
+        $separator = strrpos($email, '@');
+        if ($separator === false) {
+            return null;
+        }
+
+        return ['email' => $email, 'domain' => substr($email, $separator + 1)];
     }
 
+    /**
+     * @param  array<int, mixed>  $headers
+     * @return array<string, int>
+     */
     public function mapHeaders(array $headers): array
     {
         $aliases = [
