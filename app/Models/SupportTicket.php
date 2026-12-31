@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property \Illuminate\Support\Carbon|null $last_reply_at
- * @property \Illuminate\Support\Carbon|null $user_read_at
- * @property \Illuminate\Support\Carbon|null $admin_read_at
- * @property \Illuminate\Support\Carbon|null $resolved_at
- * @property \Illuminate\Support\Carbon|null $closed_at
+ * @property \Carbon\CarbonInterface|null $last_reply_at
+ * @property \Carbon\CarbonInterface|null $user_read_at
+ * @property \Carbon\CarbonInterface|null $admin_read_at
+ * @property \Carbon\CarbonInterface|null $resolved_at
+ * @property \Carbon\CarbonInterface|null $closed_at
  */
 class SupportTicket extends Model
 {
