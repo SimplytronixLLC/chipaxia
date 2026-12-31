@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/medhoryn-intelligence
   pull_request:
 
 permissions:
