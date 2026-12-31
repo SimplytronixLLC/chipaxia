@@ -55,10 +55,12 @@ class DigiKeyClient
         $maker = PartHarvester::makerKey($candidate->manufacturer);
 
         // A near match may be a different chip, so only the exact part counts.
+        $products = is_array($products) ? $products : [];
         $product = collect($products)->first(fn (array $p) => strcasecmp((string) ($p['ManufacturerProductNumber'] ?? ''), $candidate->part_number) === 0
             && PartHarvester::makerKey((string) ($p['Manufacturer']['Name'] ?? '')) === $maker);
 
-        $specs = collect($product['Parameters'] ?? [])
+        $parameters = $product['Parameters'] ?? [];
+        $specs = collect(is_array($parameters) ? $parameters : [])
             ->filter(fn (array $p) => ! in_array(trim((string) ($p['ValueText'] ?? '')), ['', '-'], true)
                 && ! preg_match('/packaging/i', (string) ($p['ParameterText'] ?? '')))
             ->mapWithKeys(fn (array $p) => [(string) $p['ParameterText'] => (string) $p['ValueText']])
