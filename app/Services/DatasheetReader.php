@@ -41,7 +41,7 @@ class DatasheetReader
         foreach (self::PATTERNS as $name => $pattern) {
             $found = [];
 
-            foreach (preg_split('/\R/u', $text) as $line) {
+            foreach (preg_split('/\R/u', $text) ?: [] as $line) {
                 preg_match_all($pattern, $line, $matches);
 
                 foreach ($matches[1] as $value) {
