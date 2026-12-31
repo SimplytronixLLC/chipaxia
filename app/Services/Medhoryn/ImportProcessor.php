@@ -26,7 +26,7 @@ final class ImportProcessor
             throw new RuntimeException('Import file missing or changed.');
         }
         $mapping = json_decode($snapshot->mapping,true,512,JSON_THROW_ON_ERROR);
-        $size = max(1,min(50,(int)config('medhoryn.batch_size',50)));
+        $size = max(1,min(500,(int)config('medhoryn.batch_size',250)));
         $result = $this->reader->read($path,(int)$snapshot->next_row,$size);
         return DB::transaction(function () use ($id,$snapshot,$mapping,$result) {
             $run = DB::table('medhoryn_imports')->where('id',$id)->lockForUpdate()->first();
