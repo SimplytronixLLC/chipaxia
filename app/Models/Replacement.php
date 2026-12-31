@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** @property \Carbon\CarbonInterface|null $verified_at */
 class Replacement extends Model
 {
     protected $fillable = [
