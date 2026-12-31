@@ -2,10 +2,10 @@
 
 namespace App\Services\Quotations;
 
-use App\Models\SourcingRequest;
 use App\Jobs\SyncSupplierOffer;
-use Illuminate\Support\Facades\Queue;
+use App\Models\SourcingRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -47,7 +47,7 @@ class SupplierOfferService
 
         return DB::transaction(function () use ($data) {
             $rfq = SourcingRequest::query()->lockForUpdate()->findOrFail($data['sourcing_request_id']);
-            if (!in_array($rfq->status, ['open','sourcing','quoted'], true)) {
+            if (! in_array($rfq->status, ['open', 'sourcing', 'quoted'], true)) {
                 throw ValidationException::withMessages(['sourcing_request_id' => 'Select an active RFQ.']);
             }
             $existing = DB::table('supplier_offer_records')->where('external_key', $data['external_key'])->first();
@@ -57,6 +57,7 @@ class SupplierOfferService
                         throw ValidationException::withMessages(['external_key' => 'Offer key already used with different data.']);
                     }
                 }
+
                 return $existing;
             }
             $id = DB::table('supplier_offer_records')->insertGetId($data + [
@@ -74,6 +75,7 @@ class SupplierOfferService
                     (new SyncSupplierOffer($id))->beforeCommit(), '', 'erp'
                 );
             }
+
             return DB::table('supplier_offer_records')->where('id', $id)->first();
         });
     }

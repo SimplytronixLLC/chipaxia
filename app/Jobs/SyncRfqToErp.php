@@ -14,7 +14,9 @@ class SyncRfqToErp implements ShouldQueue
     use Queueable;
 
     public int $tries = 1;
+
     public int $timeout = 180;
+
     public bool $failOnTimeout = true;
 
     public function __construct(public int $rfqId, public ?int $runId = null)
@@ -45,8 +47,9 @@ class SyncRfqToErp implements ShouldQueue
         }
 
         try {
-            if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+            if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
                 $this->finish('skipped', 'writes_disabled');
+
                 return;
             }
 

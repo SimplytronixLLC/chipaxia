@@ -27,6 +27,7 @@ class SupportAttachment extends Model
         ];
     }
 
+    /** @return BelongsTo<SupportMessage, $this> */
     public function message(): BelongsTo
     {
         return $this->belongsTo(

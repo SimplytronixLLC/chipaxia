@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\User;
-use App\Services\SupportTicketService;
 use App\Services\SupportNotificationOutboxService;
+use App\Services\SupportTicketService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 

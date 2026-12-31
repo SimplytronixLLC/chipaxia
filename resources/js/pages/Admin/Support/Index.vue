@@ -72,29 +72,28 @@ const filters = reactive({
 });
 
 const total = computed(() =>
-    Object.values(props.summary).reduce(
-        (sum, count) => sum + Number(count), 0
-    )
+    Object.values(props.summary).reduce((sum, count) => sum + Number(count), 0),
 );
 
-const open = computed(() =>
-    Number(props.summary.open ?? 0) +
-    Number(props.summary.reopened ?? 0)
+const open = computed(
+    () => Number(props.summary.open ?? 0) + Number(props.summary.reopened ?? 0),
 );
 
-const active = computed(() =>
-    Number(props.summary.in_progress ?? 0) +
-    Number(props.summary.awaiting_user ?? 0)
+const active = computed(
+    () =>
+        Number(props.summary.in_progress ?? 0) +
+        Number(props.summary.awaiting_user ?? 0),
 );
 
-const resolved = computed(() =>
-    Number(props.summary.resolved ?? 0) +
-    Number(props.summary.closed ?? 0)
+const resolved = computed(
+    () =>
+        Number(props.summary.resolved ?? 0) + Number(props.summary.closed ?? 0),
 );
 
 function label(value: string) {
-    return value.replaceAll('_', ' ')
-        .replace(/\b\w/g, char => char.toUpperCase());
+    return value
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatDate(value: string | null) {
@@ -103,9 +102,7 @@ function formatDate(value: string | null) {
 
 function applyFilters() {
     const query = Object.fromEntries(
-        Object.entries(filters).filter(
-            ([, value]) => value !== ''
-        )
+        Object.entries(filters).filter(([, value]) => value !== ''),
     );
 
     router.get('/admin/support', query, {
@@ -152,9 +149,7 @@ function statusClass(status: string) {
 }
 
 function paginationLabel(value: string) {
-    return value
-        .replace('&laquo;', '<')
-        .replace('&raquo;', '>');
+    return value.replace('&laquo;', '<').replace('&raquo;', '>');
 }
 </script>
 
@@ -162,9 +157,7 @@ function paginationLabel(value: string) {
     <Head title="Support Tickets" />
 
     <AdminLayout>
-        <template #title>
-            Support Management
-        </template>
+        <template #title> Support Management </template>
 
         <div class="space-y-6">
             <div class="flex items-start gap-3">
@@ -233,7 +226,7 @@ function paginationLabel(value: string) {
             >
                 <div class="relative">
                     <Search
-                        class="absolute left-3 top-3 size-4 text-slate-400"
+                        class="absolute top-3 left-3 size-4 text-slate-400"
                     />
 
                     <input
@@ -242,7 +235,7 @@ function paginationLabel(value: string) {
                         maxlength="200"
                         aria-label="Search support tickets"
                         placeholder="Search reference, subject, name or email..."
-                        class="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm"
+                        class="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3 pl-10 text-sm"
                     />
                 </div>
 
@@ -395,13 +388,18 @@ function paginationLabel(value: string) {
                                     </p>
 
                                     <p class="mt-1 text-xs text-slate-500">
-                                        {{ label(ticket.user?.account_type ?? 'unknown') }}
+                                        {{
+                                            label(
+                                                ticket.user?.account_type ??
+                                                    'unknown',
+                                            )
+                                        }}
                                     </p>
                                 </td>
 
                                 <td class="px-4 py-4">
                                     <span
-                                        class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium"
+                                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap"
                                         :class="priorityClass(ticket.priority)"
                                     >
                                         {{ label(ticket.priority) }}
@@ -410,7 +408,7 @@ function paginationLabel(value: string) {
 
                                 <td class="px-4 py-4">
                                     <span
-                                        class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium"
+                                        class="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap"
                                         :class="statusClass(ticket.status)"
                                     >
                                         {{ label(ticket.status) }}
@@ -421,14 +419,16 @@ function paginationLabel(value: string) {
                                     {{ ticket.assignee?.name ?? 'Unassigned' }}
                                 </td>
 
-                                <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-500">
+                                <td
+                                    class="px-4 py-4 text-xs whitespace-nowrap text-slate-500"
+                                >
                                     {{ formatDate(ticket.last_reply_at) }}
                                 </td>
 
                                 <td class="px-4 py-4">
                                     <Link
                                         :href="`/admin/support/${ticket.id}`"
-                                        class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium hover:bg-slate-100"
+                                        class="rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap hover:bg-slate-100"
                                     >
                                         Open Ticket
                                     </Link>
@@ -437,7 +437,9 @@ function paginationLabel(value: string) {
 
                             <tr v-if="!tickets.data.length">
                                 <td colspan="7" class="py-16 text-center">
-                                    <Inbox class="mx-auto size-10 text-slate-300" />
+                                    <Inbox
+                                        class="mx-auto size-10 text-slate-300"
+                                    />
 
                                     <p class="mt-3 font-medium">
                                         No support tickets found
@@ -452,7 +454,9 @@ function paginationLabel(value: string) {
                     </table>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t p-4">
+                <div
+                    class="flex flex-wrap items-center justify-between gap-3 border-t p-4"
+                >
                     <p class="text-xs text-slate-500">
                         Showing {{ tickets.from ?? 0 }} -
                         {{ tickets.to ?? 0 }} of {{ tickets.total }}
@@ -468,9 +472,11 @@ function paginationLabel(value: string) {
                                 :href="link.url"
                                 preserve-scroll
                                 class="rounded border px-3 py-1.5 text-xs"
-                                :class="link.active
-                                    ? 'border-slate-900 bg-slate-900 text-white'
-                                    : 'hover:bg-slate-100'"
+                                :class="
+                                    link.active
+                                        ? 'border-slate-900 bg-slate-900 text-white'
+                                        : 'hover:bg-slate-100'
+                                "
                             >
                                 {{ paginationLabel(link.label) }}
                             </Link>

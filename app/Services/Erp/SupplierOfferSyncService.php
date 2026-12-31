@@ -12,14 +12,14 @@ class SupplierOfferSyncService
     public function sync(int $id): object
     {
         $offer = DB::table('supplier_offer_records')->where('id', $id)->first();
-        if (!$offer) {
+        if (! $offer) {
             throw new RuntimeException('Supplier offer not found.');
         }
         $mapping = DB::table('erp_supplier_mappings')
             ->where('supplier_reference', $offer->supplier_reference)
             ->where('active', true)->first();
         $rfq = DB::table('sourcing_requests')->where('id', $offer->sourcing_request_id)->first();
-        if (!$mapping || !$rfq || $offer->currency !== 'USD') {
+        if (! $mapping || ! $rfq || $offer->currency !== 'USD') {
             throw new RuntimeException('Missing active supplier mapping or invalid RFQ/currency.');
         }
 
@@ -50,7 +50,7 @@ class SupplierOfferSyncService
             if ($offer->sync_status !== 'pending' || $offer->erp_proposal_id !== null) {
                 throw new RuntimeException('Missing remote offer requires manual reconciliation.');
             }
-            if (!config('erp.writes_enabled', false)) {
+            if (! config('erp.writes_enabled', false)) {
                 return $offer;
             }
             $claimed = DB::table('supplier_offer_records')->where('id', $id)
@@ -71,7 +71,7 @@ class SupplierOfferSyncService
             if (in_array($key, ['supplier_code', 'unit_cost'], true)) {
                 continue;
             }
-            if (!array_key_exists($key, $remote) || $remote[$key] !== $value) {
+            if (! array_key_exists($key, $remote) || $remote[$key] !== $value) {
                 throw new RuntimeException('Remote offer mismatch: '.$key);
             }
         }
@@ -79,9 +79,9 @@ class SupplierOfferSyncService
             || $this->decimalScaled($remote['total_cost'] ?? null, 2)
                 !== intdiv($scaled * $payload['quantity'] + 50, 100)
             || ($remote['proposal_status'] ?? null) !== 0
-            || !is_int($remote['proposal_id'] ?? null) || $remote['proposal_id'] < 1
-            || !is_int($remote['line_id'] ?? null) || $remote['line_id'] < 1
-            || !is_string($remote['proposal_reference'] ?? null) || trim($remote['proposal_reference']) === '') {
+            || ! is_int($remote['proposal_id'] ?? null) || $remote['proposal_id'] < 1
+            || ! is_int($remote['line_id'] ?? null) || $remote['line_id'] < 1
+            || ! is_string($remote['proposal_reference'] ?? null) || trim($remote['proposal_reference']) === '') {
             throw new RuntimeException('Remote offer pricing, status or identity mismatch.');
         }
 
@@ -103,19 +103,21 @@ class SupplierOfferSyncService
                 'synced_at' => now(),
                 'updated_at' => now(),
             ]);
+
             return DB::table('supplier_offer_records')->where('id', $id)->first();
         });
     }
 
     private function decimalScaled(mixed $value, int $places): int
     {
-        if (!is_string($value) || !preg_match('/^(\d{1,12})(?:\.(\d{1,8}))?$/D', $value, $matches)) {
+        if (! is_string($value) || ! preg_match('/^(\d{1,12})(?:\.(\d{1,8}))?$/D', $value, $matches)) {
             throw new RuntimeException('Invalid remote decimal.');
         }
         $fraction = $matches[2] ?? '';
         if (trim(substr($fraction, $places), '0') !== '') {
             throw new RuntimeException('Unexpected remote decimal precision.');
         }
+
         return (int) ($matches[1].str_pad(substr($fraction, 0, $places), $places, '0'));
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 class SeoAudit extends Command
 {
     protected $signature = 'seo:audit {--json : Output JSON}';
+
     protected $description = 'Report catalog SEO eligibility and data quality without modifying records';
 
     public function handle(): int
@@ -39,6 +40,7 @@ class SeoAudit extends Command
         } else {
             $this->table(['Metric', 'Value'], collect($metrics)->map(fn ($value, $key) => [$key, $value])->values()->all());
         }
+
         return self::SUCCESS;
     }
 }

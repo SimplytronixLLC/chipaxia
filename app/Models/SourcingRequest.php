@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 class SourcingRequest extends Model
 {
@@ -37,16 +36,19 @@ class SourcingRequest extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);
     }
 
+    /** @return HasMany<RequestQuote, $this> */
     public function quotes(): HasMany
     {
         return $this->hasMany(RequestQuote::class)->orderBy('unit_price');

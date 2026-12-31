@@ -13,21 +13,23 @@ trait CustomerQuotationEndpoints
     private function quotationUser(bool $write = false)
     {
         $user = DolibarrApiAccess::$user;
-        if (!isModEnabled('chipaxia') || !isModEnabled('propal')
-            || !$user || !empty($user->socid)
-            || !$user->hasRight('chipaxia', 'customerquotation', 'read')
-            || !$user->hasRight('propal', 'lire')
-            || !$user->hasRight('societe', 'lire')
-            || ($write && (!$user->hasRight('chipaxia', 'customerquotation', 'write')
-                || !$user->hasRight('propal', 'creer')))) {
+        if (! isModEnabled('chipaxia') || ! isModEnabled('propal')
+            || ! $user || ! empty($user->socid)
+            || ! $user->hasRight('chipaxia', 'customerquotation', 'read')
+            || ! $user->hasRight('propal', 'lire')
+            || ! $user->hasRight('societe', 'lire')
+            || ($write && (! $user->hasRight('chipaxia', 'customerquotation', 'write')
+                || ! $user->hasRight('propal', 'creer')))) {
             throw new RestException(403, 'Access denied');
         }
+
         return $user;
     }
 
     private function quotationRead(string $uuid): ?array
     {
         global $conf;
+
         return CustomerQuotationReader::read($this->db, (int) $conf->entity, $uuid,
             function ($id, $customer) {
                 return DolibarrApi::_checkAccessToResource('propal', $id)
@@ -37,8 +39,10 @@ trait CustomerQuotationEndpoints
 
     /**
      * Retrieve a customer quotation by UUID.
-     * @param string $uuid
+     *
+     * @param  string  $uuid
      * @return array
+     *
      * @url GET /customerquotations/{uuid}
      */
     public function getCustomerQuotation($uuid)
@@ -54,20 +58,23 @@ trait CustomerQuotationEndpoints
         if ($saved === null) {
             throw new RestException(404, 'Customer quotation not found');
         }
+
         return $saved;
     }
 
     /**
      * Create an atomic draft customer quotation.
-     * @param array $request_data
+     *
+     * @param  array  $request_data
      * @return array
+     *
      * @url POST /customerquotations
      */
     public function createCustomerQuotation($request_data = null)
     {
         global $conf;
         $user = $this->quotationUser(true);
-        if (!is_array($request_data)) {
+        if (! is_array($request_data)) {
             throw new RestException(400, 'Invalid request body');
         }
         try {
@@ -81,13 +88,13 @@ trait CustomerQuotationEndpoints
         $contact = new Contact($this->db);
         if ($company->fetch($d['customer_id']) <= 0
             || (int) $company->entity !== (int) $conf->entity
-            || !in_array((int) $company->client, [1,2,3], true)
+            || ! in_array((int) $company->client, [1, 2, 3], true)
             || (int) $company->status !== 1
             || $contact->fetch($d['contact_id']) <= 0
             || (int) $contact->socid !== $d['customer_id']
             || (int) $contact->statut !== 1
-            || !DolibarrApi::_checkAccessToResource('societe', $d['customer_id'])
-            || !DolibarrApi::_checkAccessToResource('contact', $d['contact_id'], 'socpeople&societe')) {
+            || ! DolibarrApi::_checkAccessToResource('societe', $d['customer_id'])
+            || ! DolibarrApi::_checkAccessToResource('contact', $d['contact_id'], 'socpeople&societe')) {
             throw new RestException(403, 'Customer or contact access denied');
         }
         try {
@@ -105,6 +112,7 @@ trait CustomerQuotationEndpoints
                     if ($saved === null) {
                         throw new RuntimeException('Quotation readback missing');
                     }
+
                     return CustomerQuotationVerifier::verify($expected, $saved, $id);
                 });
         } catch (Throwable $e) {
@@ -115,42 +123,45 @@ trait CustomerQuotationEndpoints
 
     /**
      * Validate an explicitly approved quotation.
-     * @param string $uuid
-     * @param array $request_data
+     *
+     * @param  string  $uuid
+     * @param  array  $request_data
      * @return array
+     *
      * @url POST /customerquotations/{uuid}/validate
      */
     public function validateCustomerQuotation($uuid, $request_data = null)
     {
         $user = $this->quotationUser(true);
-        if (!$user->hasRight('chipaxia', 'customerquotation', 'approve')
-            || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && !$user->hasRight('propal', 'propal_advance', 'validate'))) {
+        if (! $user->hasRight('chipaxia', 'customerquotation', 'approve')
+            || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && ! $user->hasRight('propal', 'propal_advance', 'validate'))) {
             throw new RestException(403, 'Quotation approval denied');
         }
-        if (!is_array($request_data) || ($request_data['quote_uuid'] ?? null) !== $uuid) {
+        if (! is_array($request_data) || ($request_data['quote_uuid'] ?? null) !== $uuid) {
             throw new RestException(400, 'Quotation identity mismatch');
         }
         require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
         try {
             $saved = $this->quotationRead($uuid);
-            if (!$saved || $saved['proposal_status'] !== 0) {
+            if (! $saved || $saved['proposal_status'] !== 0) {
                 throw new RuntimeException('Quotation is not a draft');
             }
             CustomerQuotationVerifier::verify($request_data, $saved, $saved['proposal_id']);
             $proposal = new Propal($this->db);
-            if ($proposal->fetch($saved['proposal_id']) <= 0 || (int)$proposal->status !== 0) {
+            if ($proposal->fetch($saved['proposal_id']) <= 0 || (int) $proposal->status !== 0) {
                 throw new RuntimeException('Draft unavailable');
             }
             if ($proposal->valid($user, 1) <= 0) {
                 throw new RuntimeException('Native validation failed');
             }
             $validated = $this->quotationRead($uuid);
-            if (!$validated || $validated['proposal_id'] !== $saved['proposal_id']
+            if (! $validated || $validated['proposal_id'] !== $saved['proposal_id']
                 || $validated['proposal_status'] !== 1
                 || empty($validated['proposal_reference'])
                 || str_starts_with($validated['proposal_reference'], '(PROV')) {
                 throw new RuntimeException('Validation result uncertain');
             }
+
             return $validated;
         } catch (Throwable $e) {
             dol_syslog('Chipaxia quotation validation failed: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine(), LOG_ERR);
@@ -160,27 +171,29 @@ trait CustomerQuotationEndpoints
 
     /**
      * Generate and return the official validated quotation PDF.
-     * @param string $uuid
-     * @param array $request_data
+     *
+     * @param  string  $uuid
+     * @param  array  $request_data
      * @return array
+     *
      * @url POST /customerquotations/{uuid}/pdf
      */
     public function generateCustomerQuotationPdf($uuid, $request_data = null)
     {
         global $conf, $langs;
         $user = $this->quotationUser(true);
-        if (!$user->hasRight('chipaxia','customerquotation','approve')) {
-            throw new RestException(403,'PDF generation denied');
+        if (! $user->hasRight('chipaxia', 'customerquotation', 'approve')) {
+            throw new RestException(403, 'PDF generation denied');
         }
         require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
         try {
             $saved = $this->quotationRead($uuid);
-            if (!$saved || $saved['proposal_status'] !== 1 || !is_array($request_data)) {
+            if (! $saved || $saved['proposal_status'] !== 1 || ! is_array($request_data)) {
                 throw new RuntimeException('Validated quotation required');
             }
             $draft = $saved;
             $draft['proposal_status'] = 0;
-            CustomerQuotationVerifier::verify($request_data,$draft,$saved['proposal_id']);
+            CustomerQuotationVerifier::verify($request_data, $draft, $saved['proposal_id']);
             $proposal = new Propal($this->db);
             if ($proposal->fetch($saved['proposal_id']) <= 0 || $proposal->fetch_thirdparty() <= 0) {
                 throw new RuntimeException('Quotation unavailable');
@@ -188,19 +201,22 @@ trait CustomerQuotationEndpoints
             require_once __DIR__.'/CustomerQuotationPdf.php';
             require_once DOL_DOCUMENT_ROOT.'/contact/class/contact.class.php';
             $contact = new Contact($this->db);
-            if (!DolibarrApi::_checkAccessToResource('contact', $saved['contact_id'], 'socpeople&societe')
+            if (! DolibarrApi::_checkAccessToResource('contact', $saved['contact_id'], 'socpeople&societe')
                 || $contact->fetch($saved['contact_id']) <= 0
-                || (int)$contact->socid !== (int)$saved['customer_id']) {
+                || (int) $contact->socid !== (int) $saved['customer_id']) {
                 throw new RuntimeException('Quotation contact unavailable');
             }
             $bytes = CustomerQuotationPdf::render($saved, $proposal, $contact);
             $after = $this->quotationRead($uuid);
-            if (!$after || $after !== $saved) throw new RuntimeException('Quotation changed during PDF generation');
-            return ['quote_uuid'=>$uuid,'proposal_id'=>$saved['proposal_id'],'proposal_reference'=>$saved['proposal_reference'],
-                'pdf_base64'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes)];
+            if (! $after || $after !== $saved) {
+                throw new RuntimeException('Quotation changed during PDF generation');
+            }
+
+            return ['quote_uuid' => $uuid, 'proposal_id' => $saved['proposal_id'], 'proposal_reference' => $saved['proposal_reference'],
+                'pdf_base64' => base64_encode($bytes), 'sha256' => hash('sha256', $bytes)];
         } catch (Throwable $e) {
             dol_syslog('Chipaxia PDF generation failed: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine(), LOG_ERR);
-            throw new RestException(409,'Quotation PDF could not be verified');
+            throw new RestException(409, 'Quotation PDF could not be verified');
         }
     }
 }

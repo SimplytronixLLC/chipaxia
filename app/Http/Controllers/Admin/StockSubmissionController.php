@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Models\StockOffer;
 use App\Models\StockSubmission;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -25,7 +27,7 @@ class StockSubmissionController extends Controller
         return Inertia::render('Admin/Submissions/Index', [
             'submissions' => (clone $query)->with('user:id,name,company,email')->oldest('id')->paginate(30)->withQueryString(),
             'selectionIds' => (clone $query)->oldest('id')->limit(500)->pluck('id'),
-            'vendors' => \App\Models\User::query()->whereIn('id', $pending->select('user_id'))->orderBy('company')->get(['id', 'name', 'company']),
+            'vendors' => User::query()->whereIn('id', $pending->select('user_id'))->orderBy('company')->get(['id', 'name', 'company']),
             'vendor' => $vendor,
         ]);
     }
@@ -63,7 +65,7 @@ class StockSubmissionController extends Controller
             }
         }
 
-        \Illuminate\Support\Facades\Log::info('Admin stock submission bulk decision', [
+        Log::info('Admin stock submission bulk decision', [
             'admin_id' => $request->user()->id, 'status' => $data['status'],
             'ids' => $data['ids'], 'processed' => $done, 'skipped' => $skipped, 'failed' => $failed,
         ]);

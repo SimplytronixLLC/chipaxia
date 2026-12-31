@@ -5,8 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Part;
 use App\Services\AlternateDiscoveryService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class DiscoverIcAlternates extends Command
 {
@@ -17,8 +17,9 @@ class DiscoverIcAlternates extends Command
     public function handle(AlternateDiscoveryService $discovery): int
     {
         $lock = Cache::lock('chipaxia:ic-discovery-batch', 3600);
-        if (!$lock->get()) {
+        if (! $lock->get()) {
             $this->warn('Another discovery batch is running.');
+
             return self::FAILURE;
         }
         try {
@@ -30,16 +31,18 @@ class DiscoverIcAlternates extends Command
 
     private function runBatch(AlternateDiscoveryService $discovery): int
     {
-        if ($this->option('ordering') && !$this->option('external-import')) {
+        if ($this->option('ordering') && ! $this->option('external-import')) {
             $this->error('Ordering batch requires --external-import.');
+
             return self::FAILURE;
         }
         if ($this->option('external-import')) {
             $source = $this->option('source');
-            if (!in_array($source, ['both', 'mouser', 'digikey'], true)
-                || ($source !== 'digikey' && !config('harvest.mouser_show_on_site'))
-                || ($source !== 'mouser' && !config('harvest.digikey.show_on_site'))) {
+            if (! in_array($source, ['both', 'mouser', 'digikey'], true)
+                || ($source !== 'digikey' && ! config('harvest.mouser_show_on_site'))
+                || ($source !== 'mouser' && ! config('harvest.digikey.show_on_site'))) {
                 $this->error('External import requires a valid source and provider permissions.');
+
                 return self::FAILURE;
             }
         }
@@ -53,7 +56,7 @@ class DiscoverIcAlternates extends Command
             $parts->where('part_number', $mpn);
         }
 
-        if ($this->option('pending') && !$this->option('part')) {
+        if ($this->option('pending') && ! $this->option('part')) {
             $parts->whereNotExists(function ($query) {
                 $query->selectRaw('1')->from('ic_discovery_progress as p')
                     ->whereColumn('p.part_id', 'parts.id')
@@ -72,53 +75,62 @@ class DiscoverIcAlternates extends Command
         $bar = $this->output->createProgressBar($batch->count());
         $bar->start();
         foreach ($batch as $part) {
-                $found = true;
-                try {
-                    if ($this->option('ordering')) {
-                        $numbers = $discovery->eligible($part) ? $discovery->orderingNumbers($part) : [];
-                        $numbers = array_filter($numbers, fn ($number) => strcasecmp($number, $part->part_number) !== 0);
-                        if ($numbers) {
-                            $exit = $this->call('chipaxia:discover-external-alternates', [
-                                'part'=>$part->part_number, '--part-id'=>$part->id,
-                                '--source'=>$this->option('source'), '--import'=>true, '--ordering'=>true,
-                            ]);
-                            if ($exit !== self::SUCCESS) throw new \RuntimeException('Ordering discovery incomplete');
+            $found = true;
+            try {
+                if ($this->option('ordering')) {
+                    $numbers = $discovery->eligible($part) ? $discovery->orderingNumbers($part) : [];
+                    $numbers = array_filter($numbers, fn ($number) => strcasecmp($number, $part->part_number) !== 0);
+                    if ($numbers) {
+                        $exit = $this->call('chipaxia:discover-external-alternates', [
+                            'part' => $part->part_number, '--part-id' => $part->id,
+                            '--source' => $this->option('source'), '--import' => true, '--ordering' => true,
+                        ]);
+                        if ($exit !== self::SUCCESS) {
+                            throw new \RuntimeException('Ordering discovery incomplete');
                         }
-                        $this->recordProgress($part, $numbers ? 'processed' : 'unsupported', 30);
-                        $lastId = $part->id;
-                        $bar->advance();
-                        continue;
                     }
-                    $result = DB::transaction(function () use ($discovery, $part) {
-                        $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
-                        $outcome = ($result['created'] + $result['updated']) > 0 ? 'matched' : 'no_candidate';
-                        if (!$this->option('external-import')) $this->recordProgress($part, $outcome, 30);
-                        return $result;
-                    });
-                    if ($this->option('external-import')) {
-                        if ($discovery->hasDiscoveryEvidence($part) && ($result['created'] + $result['updated']) < 2) {
-                            $this->newLine();
-                            $exit = $this->call('chipaxia:discover-external-alternates', [
-                                'part' => $part->part_number, '--part-id' => $part->id,
-                                '--source' => $this->option('source'), '--import' => true,
-                            ]);
-                            if ($exit !== self::SUCCESS) throw new \RuntimeException('External discovery incomplete');
+                    $this->recordProgress($part, $numbers ? 'processed' : 'unsupported', 30);
+                    $lastId = $part->id;
+                    $bar->advance();
+
+                    continue;
+                }
+                $result = DB::transaction(function () use ($discovery, $part) {
+                    $result = $discovery->discoverFor($part, (int) $this->option('candidate-limit'));
+                    $outcome = ($result['created'] + $result['updated']) > 0 ? 'matched' : 'no_candidate';
+                    if (! $this->option('external-import')) {
+                        $this->recordProgress($part, $outcome, 30);
+                    }
+
+                    return $result;
+                });
+                if ($this->option('external-import')) {
+                    if ($discovery->hasDiscoveryEvidence($part) && ($result['created'] + $result['updated']) < 2) {
+                        $this->newLine();
+                        $exit = $this->call('chipaxia:discover-external-alternates', [
+                            'part' => $part->part_number, '--part-id' => $part->id,
+                            '--source' => $this->option('source'), '--import' => true,
+                        ]);
+                        if ($exit !== self::SUCCESS) {
+                            throw new \RuntimeException('External discovery incomplete');
                         }
-                        $this->recordProgress($part, $discovery->hasDiscoveryEvidence($part) ? 'processed' : 'missing_evidence', 30);
                     }
-                } catch (\Throwable $e) {
-                    report($e);
-                    $this->recordProgress($part, 'failed', 1);
-                    $this->newLine();
-                    $this->error('Discovery failed for part ID '.$part->id.'; retry after 24 hours.');
-                    return self::FAILURE;
+                    $this->recordProgress($part, $discovery->hasDiscoveryEvidence($part) ? 'processed' : 'missing_evidence', 30);
                 }
-                $scanned += $result['scanned'];
-                $created += $result['created'];
-                $updated += $result['updated'];
-                foreach ($result['rejected'] ?? [] as $reason => $count) {
-                    $rejected[$reason] = ($rejected[$reason] ?? 0) + $count;
-                }
+            } catch (\Throwable $e) {
+                report($e);
+                $this->recordProgress($part, 'failed', 1);
+                $this->newLine();
+                $this->error('Discovery failed for part ID '.$part->id.'; retry after 24 hours.');
+
+                return self::FAILURE;
+            }
+            $scanned += $result['scanned'];
+            $created += $result['created'];
+            $updated += $result['updated'];
+            foreach ($result['rejected'] ?? [] as $reason => $count) {
+                $rejected[$reason] = ($rejected[$reason] ?? 0) + $count;
+            }
             $lastId = $part->id;
             $bar->advance();
         }
@@ -143,7 +155,10 @@ class DiscoverIcAlternates extends Command
 
     private function progressVersion(): string
     {
-        if ($this->option('ordering')) return 'v78-ordering-'.$this->option('source');
+        if ($this->option('ordering')) {
+            return 'v78-ordering-'.$this->option('source');
+        }
+
         return $this->option('external-import') ? 'v541-external-'.$this->option('source') : 'v4';
     }
 

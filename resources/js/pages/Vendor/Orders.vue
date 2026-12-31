@@ -58,15 +58,15 @@ const summary = computed(() => [
     },
     {
         label: 'Awaiting acknowledgement',
-        count: props.orders.filter(o => o.status === 'issued').length,
+        count: props.orders.filter((o) => o.status === 'issued').length,
     },
     {
         label: 'Acknowledged',
-        count: props.orders.filter(o => o.status === 'acknowledged').length,
+        count: props.orders.filter((o) => o.status === 'acknowledged').length,
     },
     {
         label: 'Shipped',
-        count: props.orders.filter(o => o.status === 'shipped').length,
+        count: props.orders.filter((o) => o.status === 'shipped').length,
     },
 ]);
 
@@ -107,7 +107,6 @@ function statusClass(status: string) {
     >
         <template v-if="admin" #title>Purchase Orders</template>
         <div class="flex flex-col gap-6 p-4 md:p-6">
-
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold tracking-tight">
@@ -144,18 +143,18 @@ function statusClass(status: string) {
             <form
                 v-if="admin"
                 class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
-                @submit.prevent="issue.post('/admin/vendor-orders', {
-                    preserveScroll: true,
-                    onSuccess: () => issue.reset()
-                })"
+                @submit.prevent="
+                    issue.post('/admin/vendor-orders', {
+                        preserveScroll: true,
+                        onSuccess: () => issue.reset(),
+                    })
+                "
             >
                 <div>
-                    <h2 class="text-lg font-semibold">
-                        Record Purchase Order
-                    </h2>
+                    <h2 class="text-lg font-semibold">Record Purchase Order</h2>
                     <p class="text-sm text-muted-foreground">
-                        Create and approve the actual PO in Dolibarr first.
-                        This form does not create an ERP order.
+                        Create and approve the actual PO in Dolibarr first. This
+                        form does not create an ERP order.
                     </p>
                 </div>
 
@@ -195,8 +194,8 @@ function statusClass(status: string) {
                         required
                         class="mt-1"
                     />
-                    I verified the approved PO, supplier,
-                    quantity and price in ERP.
+                    I verified the approved PO, supplier, quantity and price in
+                    ERP.
                 </label>
 
                 <p
@@ -216,7 +215,9 @@ function statusClass(status: string) {
                 </button>
             </form>
 
-            <section class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
+            <section
+                class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
+            >
                 <div>
                     <h2 class="text-lg font-semibold">
                         Purchase Order Register
@@ -230,9 +231,7 @@ function statusClass(status: string) {
                     v-if="!orders.length"
                     class="rounded-lg border border-dashed px-4 py-12 text-center"
                 >
-                    <h3 class="font-medium">
-                        No purchase orders available
-                    </h3>
+                    <h3 class="font-medium">No purchase orders available</h3>
                     <p class="mt-2 text-sm text-muted-foreground">
                         Purchase orders will appear here once recorded.
                     </p>
@@ -243,7 +242,9 @@ function statusClass(status: string) {
                     :key="o.id"
                     class="space-y-4 rounded-xl border p-4"
                 >
-                    <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-3"
+                    >
                         <div>
                             <p class="text-xs text-muted-foreground">
                                 {{ o.erp_order_reference }}
@@ -267,23 +268,21 @@ function statusClass(status: string) {
                         </span>
                     </div>
 
-                    <div class="grid gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div
+                        class="grid gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-2 lg:grid-cols-3"
+                    >
                         <div>
                             <p class="text-xs text-muted-foreground">
                                 Quantity
                             </p>
-                            <p class="mt-1 font-medium">
-                                {{ o.quantity }} Pcs
-                            </p>
+                            <p class="mt-1 font-medium">{{ o.quantity }} Pcs</p>
                         </div>
 
                         <div>
                             <p class="text-xs text-muted-foreground">
                                 Unit Price
                             </p>
-                            <p class="mt-1 font-medium">
-                                USD {{ o.cost }}
-                            </p>
+                            <p class="mt-1 font-medium">USD {{ o.cost }}</p>
                         </div>
 
                         <div>
@@ -326,9 +325,7 @@ function statusClass(status: string) {
                         class="space-y-3 border-t pt-4"
                         @submit.prevent="update(o.id, 'ship')"
                     >
-                        <h4 class="text-sm font-semibold">
-                            Update Shipment
-                        </h4>
+                        <h4 class="text-sm font-semibold">Update Shipment</h4>
 
                         <div class="grid gap-3 sm:grid-cols-2">
                             <input
@@ -366,7 +363,11 @@ function statusClass(status: string) {
                     </button>
 
                     <div
-                        v-if="admin && o.status === 'received' && o.inspection_status === 'pending'"
+                        v-if="
+                            admin &&
+                            o.status === 'received' &&
+                            o.inspection_status === 'pending'
+                        "
                         class="flex flex-wrap gap-3"
                     >
                         <button

@@ -24,11 +24,13 @@ class SourcingLog extends Model
         'unit_price' => 'decimal:4',
     ];
 
+    /** @return BelongsTo<Part, $this> */
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);
     }
 
+    /** @return BelongsTo<SourcingRequest, $this> */
     public function sourcingRequest(): BelongsTo
     {
         return $this->belongsTo(SourcingRequest::class);

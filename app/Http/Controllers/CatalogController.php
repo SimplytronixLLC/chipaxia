@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Part;
 use App\Models\AlternateCandidate;
+use App\Models\Part;
 use App\Models\Replacement;
 use App\Models\StockOffer;
+use App\Services\AlternateDiscoveryService;
 use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -109,16 +110,17 @@ class CatalogController extends Controller
                 'part_number' => $a->candidatePart->part_number,
                 'manufacturer' => $a->candidatePart->manufacturer,
                 'package_type' => $a->candidatePart->package_type,
-                'spec_comparison' => app(\App\Services\AlternateDiscoveryService::class)->publicSpecComparison($part, $a->candidatePart),
+                'spec_comparison' => app(AlternateDiscoveryService::class)->publicSpecComparison($part, $a->candidatePart),
                 'stock' => $a->candidatePart->activeStockOffers->sum('quantity'),
                 'price' => $a->candidatePart->activeStockOffers->min('unit_price'),
             ])->values();
 
         $quantity = max(1, min(100000000, (int) $request->query('qty', 100)));
+
         return Inertia::render('Catalog/Show', [
             'required_quantity' => $quantity,
             'discovered_alternates' => $alternates,
-            'ordering_variants' => app(\App\Services\AlternateDiscoveryService::class)->orderingVariants($part, $quantity),
+            'ordering_variants' => app(AlternateDiscoveryService::class)->orderingVariants($part, $quantity),
             'part' => ChipaxiaPresenter::part($part, $request->user()?->id) + ['planning_quantity' => $this->planningQuantities([$part->id])[$part->id] ?? null],
             'offers' => $part->activeStockOffers->map(fn ($offer) => ChipaxiaPresenter::offer($offer))->all(),
             'replacements' => $part->originalReplacements
@@ -130,6 +132,7 @@ class CatalogController extends Controller
             'related_parts' => $related,
         ]);
     }
+
     private function planningQuantities(array $ids): array
     {
         return DB::table('network_inventory_staging')

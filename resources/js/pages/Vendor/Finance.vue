@@ -55,20 +55,14 @@ const money = (cents: number) =>
     }).format(cents / 100);
 
 const totalInvoiced = computed(() =>
-    props.records.data.reduce(
-        (sum, r) => sum + Number(r.amount_cents), 0
-    )
+    props.records.data.reduce((sum, r) => sum + Number(r.amount_cents), 0),
 );
 
 const totalPaid = computed(() =>
-    props.records.data.reduce(
-        (sum, r) => sum + Number(r.paid_cents), 0
-    )
+    props.records.data.reduce((sum, r) => sum + Number(r.paid_cents), 0),
 );
 
-const outstanding = computed(() =>
-    totalInvoiced.value - totalPaid.value
-);
+const outstanding = computed(() => totalInvoiced.value - totalPaid.value);
 
 function paymentStatus(record: FinanceRecord) {
     const amount = Number(record.amount_cents);
@@ -103,14 +97,14 @@ function paymentClass(record: FinanceRecord) {
     >
         <template v-if="admin" #title>Finance & Payments</template>
         <div class="flex flex-col gap-6 p-4 md:p-6">
-
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold tracking-tight">
                         Finance & Payments
                     </h1>
                     <p class="mt-1 text-sm text-muted-foreground">
-                        Track verified invoices, payments and outstanding balances.
+                        Track verified invoices, payments and outstanding
+                        balances.
                     </p>
                 </div>
 
@@ -123,12 +117,10 @@ function paymentClass(record: FinanceRecord) {
             </div>
 
             <div class="rounded-xl border bg-muted/40 p-4 text-sm">
-                <p class="font-medium">
-                    Currency: USD
-                </p>
+                <p class="font-medium">Currency: USD</p>
                 <p class="mt-1 text-muted-foreground">
-                    Financial records reflect the last manually verified
-                    ERP balances. This workspace does not initiate payments.
+                    Financial records reflect the last manually verified ERP
+                    balances. This workspace does not initiate payments.
                 </p>
             </div>
 
@@ -138,8 +130,9 @@ function paymentClass(record: FinanceRecord) {
                 </h2>
 
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
                         <p class="text-sm text-muted-foreground">
                             Invoices displayed
                         </p>
@@ -148,55 +141,64 @@ function paymentClass(record: FinanceRecord) {
                         </p>
                     </div>
 
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
                         <p class="text-sm text-muted-foreground">
                             Total Invoiced
                         </p>
-                        <p class="mt-2 break-words text-2xl font-semibold">
+                        <p class="mt-2 text-2xl font-semibold break-words">
                             {{ money(totalInvoiced) }}
                         </p>
                     </div>
 
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
-                        <p class="text-sm text-muted-foreground">
-                            Total Paid
-                        </p>
-                        <p class="mt-2 break-words text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
+                        <p class="text-sm text-muted-foreground">Total Paid</p>
+                        <p
+                            class="mt-2 text-2xl font-semibold break-words text-emerald-600 dark:text-emerald-400"
+                        >
                             {{ money(totalPaid) }}
                         </p>
                     </div>
 
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
                         <p class="text-sm text-muted-foreground">
                             Outstanding Balance
                         </p>
-                        <p class="mt-2 break-words text-2xl font-semibold text-amber-600 dark:text-amber-400">
+                        <p
+                            class="mt-2 text-2xl font-semibold break-words text-amber-600 dark:text-amber-400"
+                        >
                             {{ money(outstanding) }}
                         </p>
                     </div>
-
                 </div>
             </div>
 
             <form
                 v-if="admin"
                 class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
-                @submit.prevent="form.post('/admin/vendor-finance', {
-                    preserveScroll: true,
-                    onSuccess: () => form.reset()
-                })"
+                @submit.prevent="
+                    form.post('/admin/vendor-finance', {
+                        preserveScroll: true,
+                        onSuccess: () => form.reset(),
+                    })
+                "
             >
                 <div>
                     <h2 class="text-lg font-semibold">
                         Record Verified ERP Invoice
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        Record an invoice or update its cumulative payment balance.
+                        Record an invoice or update its cumulative payment
+                        balance.
                     </p>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
-
                     <label class="space-y-2 text-sm">
                         Purchase Order
                         <select
@@ -260,10 +262,11 @@ function paymentClass(record: FinanceRecord) {
                             class="block w-full rounded-lg border bg-background p-2"
                         />
                     </label>
-
                 </div>
 
-                <div class="grid gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-3">
+                <div
+                    class="grid gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-3"
+                >
                     <div>
                         <p class="text-xs text-muted-foreground">
                             Invoice Amount
@@ -274,18 +277,14 @@ function paymentClass(record: FinanceRecord) {
                     </div>
 
                     <div>
-                        <p class="text-xs text-muted-foreground">
-                            Total Paid
-                        </p>
+                        <p class="text-xs text-muted-foreground">Total Paid</p>
                         <p class="mt-1 font-semibold">
                             {{ money(form.paid_cents) }}
                         </p>
                     </div>
 
                     <div>
-                        <p class="text-xs text-muted-foreground">
-                            Outstanding
-                        </p>
+                        <p class="text-xs text-muted-foreground">Outstanding</p>
                         <p class="mt-1 font-semibold">
                             {{ money(form.amount_cents - form.paid_cents) }}
                         </p>
@@ -315,16 +314,17 @@ function paymentClass(record: FinanceRecord) {
                     :disabled="form.processing || !form.confirmed"
                     class="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
                 >
-                    {{ form.processing ? 'Saving...' : 'Save Verified Balance' }}
+                    {{
+                        form.processing ? 'Saving...' : 'Save Verified Balance'
+                    }}
                 </button>
             </form>
 
-            <section class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
-
+            <section
+                class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
+            >
                 <div>
-                    <h2 class="text-lg font-semibold">
-                        Invoice Register
-                    </h2>
+                    <h2 class="text-lg font-semibold">Invoice Register</h2>
                     <p class="text-sm text-muted-foreground">
                         View verified invoice and payment records.
                     </p>
@@ -334,16 +334,14 @@ function paymentClass(record: FinanceRecord) {
                     v-if="!records.data.length"
                     class="rounded-lg border border-dashed px-4 py-12 text-center"
                 >
-                    <h3 class="font-medium">
-                        No invoice records available
-                    </h3>
+                    <h3 class="font-medium">No invoice records available</h3>
                     <p class="mt-2 text-sm text-muted-foreground">
                         Verified invoices and payments will appear here.
                     </p>
                 </div>
 
                 <div v-else class="overflow-x-auto">
-                    <table class="w-full whitespace-nowrap text-left text-sm">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
                         <thead class="bg-muted text-muted-foreground">
                             <tr>
                                 <th class="p-3">Invoice</th>
@@ -375,7 +373,9 @@ function paymentClass(record: FinanceRecord) {
                                 <td class="p-3 text-right tabular-nums">
                                     {{ money(r.paid_cents) }}
                                 </td>
-                                <td class="p-3 text-right font-medium tabular-nums">
+                                <td
+                                    class="p-3 text-right font-medium tabular-nums"
+                                >
                                     {{ money(r.amount_cents - r.paid_cents) }}
                                 </td>
                                 <td class="p-3">
@@ -414,7 +414,6 @@ function paymentClass(record: FinanceRecord) {
                         Next
                     </Link>
                 </div>
-
             </section>
         </div>
     </component>

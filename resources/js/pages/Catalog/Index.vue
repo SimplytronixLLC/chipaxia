@@ -310,7 +310,12 @@ const watch = (part: PartItem) => {
                             <th class="px-4 py-3.5 text-right">
                                 Verified Lots
                             </th>
-                            <th class="px-4 py-3.5 text-right">Network Availability<span class="block text-xs font-normal normal-case text-muted-foreground">Subject to confirmation</span></th>
+                            <th class="px-4 py-3.5 text-right">
+                                Network Availability<span
+                                    class="block text-xs font-normal text-muted-foreground normal-case"
+                                    >Subject to confirmation</span
+                                >
+                            </th>
                             <th class="px-4 py-3.5 text-right">From</th>
                             <th class="px-4 py-3.5">Drop-In</th>
                             <th class="px-5 py-3.5 text-right">Inspect</th>
@@ -375,8 +380,12 @@ const watch = (part: PartItem) => {
                                 class="px-4 py-4 text-right font-medium tabular-nums"
                             >
                                 {{
-                                    (part.total_stock || part.planning_quantity)
-                                        ? String(part.total_stock || part.planning_quantity || 0) + ' Pcs'
+                                    part.total_stock || part.planning_quantity
+                                        ? String(
+                                              part.total_stock ||
+                                                  part.planning_quantity ||
+                                                  0,
+                                          ) + ' Pcs'
                                         : 'Quantity on request'
                                 }}
                             </td>

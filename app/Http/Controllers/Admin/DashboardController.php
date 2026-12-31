@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\HarvestLog;
 use App\Models\Part;
 use App\Models\Replacement;
 use App\Models\SourcingRequest;
 use App\Models\StockOffer;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
-use App\Models\HarvestLog;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -20,6 +20,7 @@ class DashboardController extends Controller
         $discovery = Cache::remember('admin:ic-discovery-summary:v1', 60, function () {
             $candidates = DB::table('alternate_candidates')->where('status', 'candidate')
                 ->where('discovery_method', 'catalog_similarity_v4')->where('score', '>=', 85);
+
             return [
                 'candidate_pairs' => (clone $candidates)->count(),
                 'matched_originals' => (clone $candidates)->distinct()->count('original_part_id'),
@@ -35,6 +36,7 @@ class DashboardController extends Controller
         $discovery['mouser_limit'] = (int) config('harvest.daily_calls');
         $discovery['digikey_calls'] = (int) Cache::get('digikey:calls:'.now()->toDateString(), 0);
         $discovery['digikey_limit'] = (int) config('harvest.digikey.daily_calls');
+
         return Inertia::render('Admin/Dashboard', [
             'discovery' => $discovery,
             'stats' => [

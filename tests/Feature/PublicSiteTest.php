@@ -4,6 +4,7 @@
 use App\Mail\InquiryMail;
 use App\Models\Part;
 use App\Models\StockOffer;
+use App\Support\ChipaxiaPresenter;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -67,7 +68,7 @@ test('a new rfq sends an alert', function () {
 });
 
 test('distributor service rows are not shown in specs', function () {
-    $part = App\Models\Part::create([
+    $part = Part::create([
         'part_number' => 'SPEC1',
         'manufacturer' => 'Acme',
         'category' => 'X',
@@ -79,6 +80,6 @@ test('distributor service rows are not shown in specs', function () {
         ],
     ]);
 
-    expect(App\Support\ChipaxiaPresenter::part($part)['specifications'])
+    expect(ChipaxiaPresenter::part($part)['specifications'])
         ->toBe(['RAM Size' => '1K x 8']);
 });

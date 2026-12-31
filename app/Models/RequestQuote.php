@@ -28,11 +28,13 @@ class RequestQuote extends Model
         ];
     }
 
+    /** @return BelongsTo<SourcingRequest, $this> */
     public function sourcingRequest(): BelongsTo
     {
         return $this->belongsTo(SourcingRequest::class);
     }
 
+    /** @return BelongsTo<StockOffer, $this> */
     public function stockOffer(): BelongsTo
     {
         return $this->belongsTo(StockOffer::class);

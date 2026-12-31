@@ -21,6 +21,7 @@ class AdminStockBulkTest extends TestCase
             $row = new StockSubmission(['part_number' => 'BULK-TEST', 'manufacturer' => 'TI', 'quantity' => $qty, 'unit_price' => $price, 'date_code' => '26+']);
             $row->user()->associate($vendor);
             $row->save();
+
             return $row;
         };
         $a = $make(2.65, 100);

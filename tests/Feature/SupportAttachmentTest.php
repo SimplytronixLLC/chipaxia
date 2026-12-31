@@ -1,8 +1,10 @@
 <?php
 
-use App\Models\User;
 use App\Models\SupportAttachment;
+use App\Models\SupportMessage;
 use App\Models\SupportTicket;
+use App\Models\SupportTicketEvent;
+use App\Models\User;
 use App\Services\SupportTicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -474,7 +476,7 @@ it('rejects attachments referencing another message directory', function () {
 
     $attachment->forceFill([
         'path' => 'tickets/999999/messages/999999/'
-            . basename($other->path),
+            .basename($other->path),
     ])->save();
 
     Storage::disk('support_private')->put(
@@ -514,7 +516,6 @@ it('prevents attachments on resolved customer tickets', function () {
         Storage::disk('support_private')->allFiles()
     )->toBeEmpty();
 });
-
 
 it('rejects mixed valid and invalid attachments', function () {
     $user = attachmentTestUser();
@@ -579,7 +580,7 @@ it('preserves existing conversation when reply upload fails', function () {
 it('rolls back ticket creation and files when attachment persistence fails', function () {
     $user = attachmentTestUser();
 
-    $attachmentModel = new SupportAttachment();
+    $attachmentModel = new SupportAttachment;
 
     $dispatcher = $attachmentModel->getEventDispatcher();
 
@@ -604,15 +605,14 @@ it('rolls back ticket creation and files when attachment persistence fails', fun
     );
 
     try {
-        expect(fn () =>
-            app(SupportTicketService::class)->create(
-                $user,
-                attachmentTestPayload(),
-                [
-                    attachmentTestFile('first.txt'),
-                    attachmentTestFile('second.txt'),
-                ]
-            )
+        expect(fn () => app(SupportTicketService::class)->create(
+            $user,
+            attachmentTestPayload(),
+            [
+                attachmentTestFile('first.txt'),
+                attachmentTestFile('second.txt'),
+            ]
+        )
         )->toThrow(
             RuntimeException::class,
             'Simulated attachment persistence failure'
@@ -630,11 +630,11 @@ it('rolls back ticket creation and files when attachment persistence fails', fun
     expect(SupportAttachment::count())->toBe(0);
 
     expect(
-        \App\Models\SupportMessage::count()
+        SupportMessage::count()
     )->toBe(0);
 
     expect(
-        \App\Models\SupportTicketEvent::count()
+        SupportTicketEvent::count()
     )->toBe(0);
 
     expect(
@@ -645,15 +645,15 @@ it('rolls back ticket creation and files when attachment persistence fails', fun
 it('cleans uploaded files when ticket event persistence fails', function () {
     $user = attachmentTestUser();
 
-    $model = new \App\Models\SupportTicketEvent();
+    $model = new SupportTicketEvent;
 
     $dispatcher = $model->getEventDispatcher();
 
-    \App\Models\SupportTicketEvent::setEventDispatcher(
+    SupportTicketEvent::setEventDispatcher(
         clone $dispatcher
     );
 
-    \App\Models\SupportTicketEvent::creating(
+    SupportTicketEvent::creating(
         function () {
             throw new RuntimeException(
                 'Simulated ticket event failure'
@@ -662,18 +662,17 @@ it('cleans uploaded files when ticket event persistence fails', function () {
     );
 
     try {
-        expect(fn () =>
-            app(SupportTicketService::class)->create(
-                $user,
-                attachmentTestPayload(),
-                [attachmentTestFile()]
-            )
+        expect(fn () => app(SupportTicketService::class)->create(
+            $user,
+            attachmentTestPayload(),
+            [attachmentTestFile()]
+        )
         )->toThrow(
             RuntimeException::class,
             'Simulated ticket event failure'
         );
     } finally {
-        \App\Models\SupportTicketEvent::setEventDispatcher(
+        SupportTicketEvent::setEventDispatcher(
             $dispatcher
         );
     }
@@ -683,7 +682,7 @@ it('cleans uploaded files when ticket event persistence fails', function () {
     expect(SupportAttachment::count())->toBe(0);
 
     expect(
-        \App\Models\SupportMessage::count()
+        SupportMessage::count()
     )->toBe(0);
 
     expect(

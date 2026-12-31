@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -45,17 +46,26 @@ class StockOffer extends Model
         ];
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);
     }
 
-    public function scopeActive($query)
+    /**
+     * @param  Builder<StockOffer>  $query
+     * @return Builder<StockOffer>
+     */
+    public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
 
-    public function scopeVerified($query)
+    /**
+     * @param  Builder<StockOffer>  $query
+     * @return Builder<StockOffer>
+     */
+    public function scopeVerified(Builder $query): Builder
     {
         return $query->where('is_verified', true);
     }

@@ -78,13 +78,27 @@ defineOptions({
 
             <div class="grid gap-2">
                 <Label for="company">Company</Label>
-                <Input id="company" type="text" required autocomplete="organization" name="company" placeholder="Company name" />
+                <Input
+                    id="company"
+                    type="text"
+                    required
+                    autocomplete="organization"
+                    name="company"
+                    placeholder="Company name"
+                />
                 <InputError :message="errors.company" />
             </div>
 
             <div class="grid gap-2">
                 <Label for="phone">Phone</Label>
-                <Input id="phone" type="tel" required autocomplete="tel" name="phone" placeholder="+91 98765 43210" />
+                <Input
+                    id="phone"
+                    type="tel"
+                    required
+                    autocomplete="tel"
+                    name="phone"
+                    placeholder="+91 98765 43210"
+                />
                 <InputError :message="errors.phone" />
             </div>
 
@@ -127,9 +141,7 @@ defineOptions({
 
         <div class="text-center text-sm text-muted-foreground">
             Already have an account?
-            <TextLink
-                :href="login()"
-                class="underline underline-offset-4"
+            <TextLink :href="login()" class="underline underline-offset-4"
                 >Log in</TextLink
             >
         </div>

@@ -19,6 +19,7 @@ class SupportMessage extends Model
         ];
     }
 
+    /** @return BelongsTo<SupportTicket, $this> */
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(
@@ -27,11 +28,13 @@ class SupportMessage extends Model
         );
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<SupportAttachment, $this> */
     public function attachments(): HasMany
     {
         return $this->hasMany(SupportAttachment::class);

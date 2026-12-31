@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Models\User;
-use App\Services\SupportTicketService;
 use App\Services\SupportAttachmentService;
+use App\Services\SupportTicketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -32,7 +32,7 @@ class SupportTicketController extends Controller
                 'assignee:id,name',
             ]);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
 
             $query->where(function ($query) use ($search) {
@@ -46,7 +46,7 @@ class SupportTicketController extends Controller
         }
 
         foreach (['status', 'priority', 'category'] as $field) {
-            if (!empty($filters[$field])) {
+            if (! empty($filters[$field])) {
                 $query->where($field, $filters[$field]);
             }
         }
@@ -78,7 +78,7 @@ class SupportTicketController extends Controller
                 'created_at' => $ticket->created_at?->toIso8601String(),
                 'last_reply_at' => $ticket->last_reply_at?->toIso8601String(),
                 'unread' => $ticket->last_reply_at
-                    && (!$ticket->admin_read_at
+                    && (! $ticket->admin_read_at
                         || $ticket->last_reply_at->gt($ticket->admin_read_at)),
             ]);
 

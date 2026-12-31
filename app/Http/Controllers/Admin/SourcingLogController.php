@@ -7,9 +7,9 @@ use App\Models\SourcingLog;
 use App\Models\StockOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class SourcingLogController extends Controller
 {

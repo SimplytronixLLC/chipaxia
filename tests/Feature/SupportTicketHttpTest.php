@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\User;
 use App\Models\SupportTicket;
+use App\Models\User;
 use App\Services\SupportTicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;

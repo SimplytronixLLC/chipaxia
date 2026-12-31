@@ -11,14 +11,14 @@ class SupportAttachmentPolicy
         User $user,
         SupportAttachment $attachment
     ): bool {
-        if (!$user->hasVerifiedEmail()) {
+        if (! $user->hasVerifiedEmail()) {
             return false;
         }
 
         $message = $attachment->message;
         $ticket = $message?->ticket;
 
-        if (!$ticket) {
+        if (! $ticket) {
             return false;
         }
 
@@ -26,7 +26,7 @@ class SupportAttachmentPolicy
             return true;
         }
 
-        return !$message->is_internal
+        return ! $message->is_internal
             && (int) $ticket->user_id === (int) $user->id;
     }
 }

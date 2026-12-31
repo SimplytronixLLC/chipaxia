@@ -36,10 +36,16 @@ const props = defineProps<{
 usePoll(5000, { only: ['logs', 'usage', 'pending', 'searches'] });
 
 const page = usePage();
-const error = computed(() => (page.props.errors as Record<string, string>).harvest);
+const error = computed(
+    () => (page.props.errors as Record<string, string>).harvest,
+);
 
 const form = useForm({ keyword: '', manufacturer: '', category: '' });
-const add = () => form.post('/admin/harvest', { preserveScroll: true, onSuccess: () => form.reset() });
+const add = () =>
+    form.post('/admin/harvest', {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+    });
 
 const calls = ref(10);
 const running = ref(false);
@@ -58,10 +64,15 @@ const step = (searchId: number | null, total: number) => {
         onSuccess: () => {
             done.value++;
             // Once this search has no pages left, carry on with the next keyword.
-            const finished = searchId && props.searches.find((s) => s.id === searchId)?.next_page === 1;
+            const finished =
+                searchId &&
+                props.searches.find((s) => s.id === searchId)?.next_page === 1;
 
             if (running.value && done.value < total) {
-                timer = setTimeout(() => step(finished ? null : searchId, total), 300);
+                timer = setTimeout(
+                    () => step(finished ? null : searchId, total),
+                    300,
+                );
             } else {
                 stop();
             }
@@ -80,7 +91,11 @@ const start = (searchId: number | null = null) => {
 onUnmounted(stop);
 
 const toggle = (search: Search) =>
-    router.patch(`/admin/harvest/${search.id}`, { is_active: !search.is_active }, { preserveScroll: true });
+    router.patch(
+        `/admin/harvest/${search.id}`,
+        { is_active: !search.is_active },
+        { preserveScroll: true },
+    );
 
 const remove = (search: Search) => {
     if (window.confirm(`Delete the search "${search.keyword}"?`)) {
@@ -95,34 +110,107 @@ const remove = (search: Search) => {
         <template #title>Data Collection</template>
 
         <div class="space-y-6">
-            <p v-if="!has_key" class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <p
+                v-if="!has_key"
+                class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+            >
                 No API key yet. Add MOUSER_API_KEY to .env to start collecting.
             </p>
 
-            <div class="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-sm">
-                <p>Calls today: <strong>{{ usage.used }} / {{ usage.limit }}</strong></p>
-                <p>Waiting for review: <Link href="/admin/candidates" class="font-bold underline">{{ pending }}</Link></p>
+            <div
+                class="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-sm"
+            >
+                <p>
+                    Calls today:
+                    <strong>{{ usage.used }} / {{ usage.limit }}</strong>
+                </p>
+                <p>
+                    Waiting for review:
+                    <Link
+                        href="/admin/candidates"
+                        class="font-bold underline"
+                        >{{ pending }}</Link
+                    >
+                </p>
                 <p class="text-slate-500">Daily run at {{ run_at }}</p>
                 <div class="ml-auto flex items-center gap-2">
-                    <span v-if="running" class="text-xs text-emerald-700">Running… {{ done }} of {{ calls }} calls</span>
-                    <label class="text-xs text-slate-600">Calls <input v-model.number="calls" type="number" min="1" :max="usage.limit" class="ml-1 w-20 rounded-md border border-slate-300 px-2 py-1.5" :disabled="running" /></label>
-                    <button v-if="!running" type="button" class="rounded-md bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-amber-400 disabled:opacity-40" :disabled="!has_key" @click="start()">Run now</button>
-                    <button v-else type="button" class="rounded-md bg-red-600 px-3.5 py-2 text-xs font-semibold text-white" @click="stop">Stop</button>
+                    <span v-if="running" class="text-xs text-emerald-700"
+                        >Running… {{ done }} of {{ calls }} calls</span
+                    >
+                    <label class="text-xs text-slate-600"
+                        >Calls
+                        <input
+                            v-model.number="calls"
+                            type="number"
+                            min="1"
+                            :max="usage.limit"
+                            class="ml-1 w-20 rounded-md border border-slate-300 px-2 py-1.5"
+                            :disabled="running"
+                    /></label>
+                    <button
+                        v-if="!running"
+                        type="button"
+                        class="rounded-md bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-amber-400 disabled:opacity-40"
+                        :disabled="!has_key"
+                        @click="start()"
+                    >
+                        Run now
+                    </button>
+                    <button
+                        v-else
+                        type="button"
+                        class="rounded-md bg-red-600 px-3.5 py-2 text-xs font-semibold text-white"
+                        @click="stop"
+                    >
+                        Stop
+                    </button>
                 </div>
-                <p v-if="error" class="w-full text-xs text-red-600">{{ error }}</p>
+                <p v-if="error" class="w-full text-xs text-red-600">
+                    {{ error }}
+                </p>
             </div>
 
-            <form class="flex flex-wrap items-start gap-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" @submit.prevent="add">
-                <input v-model="form.keyword" placeholder="Part number or description" class="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                <input v-model="form.manufacturer" placeholder="Only this maker (optional)" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                <input v-model="form.category" placeholder="Category (optional)" class="rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                <button type="submit" class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950" :disabled="form.processing">Add search</button>
-                <p v-if="form.errors.keyword" class="w-full text-xs text-red-600">{{ form.errors.keyword }}</p>
+            <form
+                class="flex flex-wrap items-start gap-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                @submit.prevent="add"
+            >
+                <input
+                    v-model="form.keyword"
+                    placeholder="Part number or description"
+                    class="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                    v-model="form.manufacturer"
+                    placeholder="Only this maker (optional)"
+                    class="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                    v-model="form.category"
+                    placeholder="Category (optional)"
+                    class="rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button
+                    type="submit"
+                    class="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950"
+                    :disabled="form.processing"
+                >
+                    Add search
+                </button>
+                <p
+                    v-if="form.errors.keyword"
+                    class="w-full text-xs text-red-600"
+                >
+                    {{ form.errors.keyword }}
+                </p>
             </form>
 
-            <div class="max-h-96 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div
+                class="max-h-96 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+            >
                 <table class="w-full text-left text-sm">
-                    <thead class="sticky top-0 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase">
+                    <thead
+                        class="sticky top-0 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase"
+                    >
                         <tr>
                             <th class="px-5 py-3">Search</th>
                             <th class="px-5 py-3">Manufacturer</th>
@@ -133,35 +221,93 @@ const remove = (search: Search) => {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200">
-                        <tr v-for="search in searches" :key="search.id" :class="search.is_active ? '' : 'opacity-50'">
-                            <td class="px-5 py-2.5 font-mono font-semibold">{{ search.keyword }}</td>
-                            <td class="px-5 py-2.5">{{ search.manufacturer ?? 'Any' }}</td>
-                            <td class="px-5 py-2.5">{{ search.category ?? 'Any' }}</td>
-                            <td class="px-5 py-2.5 text-right tabular-nums">{{ search.next_page }}</td>
-                            <td class="px-5 py-2.5 text-right tabular-nums">{{ search.queued_total }}</td>
-                            <td class="px-5 py-2.5 text-right text-xs font-semibold whitespace-nowrap">
-                                <button type="button" class="mr-3 text-emerald-700 hover:underline disabled:opacity-40" :disabled="running || !has_key" @click="start(search.id)">Run</button>
-                                <button type="button" class="mr-3 hover:underline" @click="toggle(search)">{{ search.is_active ? 'Pause' : 'Resume' }}</button>
-                                <button type="button" class="text-red-600 hover:underline" @click="remove(search)">Delete</button>
+                        <tr
+                            v-for="search in searches"
+                            :key="search.id"
+                            :class="search.is_active ? '' : 'opacity-50'"
+                        >
+                            <td class="px-5 py-2.5 font-mono font-semibold">
+                                {{ search.keyword }}
+                            </td>
+                            <td class="px-5 py-2.5">
+                                {{ search.manufacturer ?? 'Any' }}
+                            </td>
+                            <td class="px-5 py-2.5">
+                                {{ search.category ?? 'Any' }}
+                            </td>
+                            <td class="px-5 py-2.5 text-right tabular-nums">
+                                {{ search.next_page }}
+                            </td>
+                            <td class="px-5 py-2.5 text-right tabular-nums">
+                                {{ search.queued_total }}
+                            </td>
+                            <td
+                                class="px-5 py-2.5 text-right text-xs font-semibold whitespace-nowrap"
+                            >
+                                <button
+                                    type="button"
+                                    class="mr-3 text-emerald-700 hover:underline disabled:opacity-40"
+                                    :disabled="running || !has_key"
+                                    @click="start(search.id)"
+                                >
+                                    Run
+                                </button>
+                                <button
+                                    type="button"
+                                    class="mr-3 hover:underline"
+                                    @click="toggle(search)"
+                                >
+                                    {{ search.is_active ? 'Pause' : 'Resume' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="text-red-600 hover:underline"
+                                    @click="remove(search)"
+                                >
+                                    Delete
+                                </button>
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div
+                class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
                 <h2 class="text-sm font-semibold">Live activity</h2>
                 <ul class="mt-3 divide-y divide-slate-100 text-xs">
                     <li v-for="log in logs" :key="log.id" class="py-2">
                         <p>
-                            <span class="text-slate-500">{{ new Date(log.created_at).toLocaleString() }} · {{ log.trigger }}</span>
-                            <strong class="ml-2">{{ log.label }}</strong> page {{ log.page }}:
-                            <span v-if="log.error" class="text-red-600">{{ log.error }}</span>
-                            <span v-else>{{ log.found }} found, {{ log.queued }} new</span>
+                            <span class="text-slate-500"
+                                >{{
+                                    new Date(log.created_at).toLocaleString()
+                                }}
+                                · {{ log.trigger }}</span
+                            >
+                            <strong class="ml-2">{{ log.label }}</strong> page
+                            {{ log.page }}:
+                            <span v-if="log.error" class="text-red-600">{{
+                                log.error
+                            }}</span>
+                            <span v-else
+                                >{{ log.found }} found,
+                                {{ log.queued }} new</span
+                            >
                         </p>
-                        <p v-if="log.part_numbers?.length" class="mt-0.5 font-mono break-all text-slate-600">{{ log.part_numbers.join(', ') }}</p>
+                        <p
+                            v-if="log.part_numbers?.length"
+                            class="mt-0.5 font-mono break-all text-slate-600"
+                        >
+                            {{ log.part_numbers.join(', ') }}
+                        </p>
                     </li>
-                    <li v-if="!logs.length" class="py-4 text-center text-slate-500">No activity yet.</li>
+                    <li
+                        v-if="!logs.length"
+                        class="py-4 text-center text-slate-500"
+                    >
+                        No activity yet.
+                    </li>
                 </ul>
             </div>
         </div>

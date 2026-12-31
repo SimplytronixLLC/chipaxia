@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\VendorStockFile;
 use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class StockSubmissionController extends Controller
 
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'extensions:csv,txt,xlsx', 'max:2048']]);
         try {
-            $input = (new \App\Services\VendorStockFile())->read(
+            $input = (new VendorStockFile)->read(
                 $request->file('file')->getRealPath(),
                 strtolower($request->file('file')->getClientOriginalExtension())
             );
@@ -123,6 +124,7 @@ class StockSubmissionController extends Controller
 
             if (isset($fingerprints[$fingerprint])) {
                 $identical++;
+
                 continue;
             }
 

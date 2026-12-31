@@ -7,8 +7,8 @@ use App\Models\PartCandidate;
 use App\Models\User;
 use App\Services\CatalogImportService;
 use App\Services\DatasheetReader;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 
 function fakeMouser(): void

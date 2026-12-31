@@ -34,10 +34,10 @@ const page = usePage();
 const canAccessVendor = computed(() => {
     const user = page.props.auth.user;
 
-    return user?.account_status === 'approved' &&
-        ['stockist', 'distributor'].includes(
-            String(user.account_type)
-        );
+    return (
+        user?.account_status === 'approved' &&
+        ['stockist', 'distributor'].includes(String(user.account_type))
+    );
 });
 
 const buyerNavItems: NavItem[] = [
@@ -120,10 +120,7 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain
-                :items="buyerNavItems"
-                label="Buyer Workspace"
-            />
+            <NavMain :items="buyerNavItems" label="Buyer Workspace" />
 
             <NavMain
                 v-if="canAccessVendor"

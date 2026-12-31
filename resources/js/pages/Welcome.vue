@@ -124,8 +124,10 @@ const steps = [
 
     <div class="min-h-screen bg-[#f8f9fb] text-slate-950">
         <!-- Hero -->
-        <section class="relative overflow-hidden border-b border-slate-800 bg-[#0b1220] text-white">
-            <div class="circuit-grid absolute inset-0 opacity-25" />
+        <section
+            class="relative overflow-hidden border-b border-slate-800 bg-[#0b1220] text-white"
+        >
+            <div class="absolute inset-0 circuit-grid opacity-25" />
             <div
                 class="pointer-events-none absolute -top-32 right-0 size-[36rem] rounded-full bg-amber-500/15 blur-3xl"
             />
@@ -139,12 +141,21 @@ const steps = [
                             Network-driven semiconductor sourcing
                         </div>
 
-                        <h1 class="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
-                            Network-Driven <span class="text-amber-400">Semiconductor</span> Sourcing
+                        <h1
+                            class="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl"
+                        >
+                            Network-Driven
+                            <span class="text-amber-400">Semiconductor</span>
+                            Sourcing
                         </h1>
 
-                        <p class="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                            A confidential sourcing network for obsolete, EOL and hard-to-find components. Access verified supply opportunities, engineering-led alternatives and confidential OEM excess.
+                        <p
+                            class="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg"
+                        >
+                            A confidential sourcing network for obsolete, EOL
+                            and hard-to-find components. Access verified supply
+                            opportunities, engineering-led alternatives and
+                            confidential OEM excess.
                         </p>
 
                         <div class="mt-8 flex flex-wrap gap-3">
@@ -187,15 +198,23 @@ const steps = [
                                     class="inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-white disabled:opacity-60"
                                 >
                                     <Sparkles class="size-4" />
-                                    {{ lookup.processing ? 'Looking up…' : 'Lookup MPN' }}
+                                    {{
+                                        lookup.processing
+                                            ? 'Looking up…'
+                                            : 'Lookup MPN'
+                                    }}
                                 </button>
                             </div>
                         </form>
-                        <p v-if="lookup.errors.mpn" class="mt-2 text-sm text-amber-300">
+                        <p
+                            v-if="lookup.errors.mpn"
+                            class="mt-2 text-sm text-amber-300"
+                        >
                             {{ lookup.errors.mpn }}
                         </p>
                         <p class="mt-2.5 text-xs text-slate-400">
-                            On-demand PCN / EOL intelligence and pin-to-pin cross-references. Try
+                            On-demand PCN / EOL intelligence and pin-to-pin
+                            cross-references. Try
                             <button
                                 type="button"
                                 class="font-mono text-amber-400 underline-offset-2 hover:underline"
@@ -216,53 +235,121 @@ const steps = [
 
                     <!-- Live supply signal panel -->
                     <div class="lg:col-span-5">
-                        <div class="rounded-xl border border-slate-700/80 bg-slate-900/95 p-6 shadow-2xl">
-                            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+                        <div
+                            class="rounded-xl border border-slate-700/80 bg-slate-900/95 p-6 shadow-2xl"
+                        >
+                            <div
+                                class="flex items-center justify-between border-b border-slate-800 pb-4"
+                            >
                                 <div>
-                                    <p class="text-[10px] font-semibold tracking-[0.2em] text-amber-400 uppercase">
+                                    <p
+                                        class="text-[10px] font-semibold tracking-[0.2em] text-amber-400 uppercase"
+                                    >
                                         Global Supply Network
                                     </p>
-                                    <p class="mt-1 text-sm font-medium text-white">Network sourcing snapshot</p>
+                                    <p
+                                        class="mt-1 text-sm font-medium text-white"
+                                    >
+                                        Network sourcing snapshot
+                                    </p>
                                 </div>
-                                <span class="inline-flex items-center gap-1.5 rounded border border-emerald-500/35 bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
-                                    <span class="size-1.5 rounded-full bg-emerald-400" />
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded border border-emerald-500/35 bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold tracking-wider text-emerald-300 uppercase"
+                                >
+                                    <span
+                                        class="size-1.5 rounded-full bg-emerald-400"
+                                    />
                                     On demand
                                 </span>
                             </div>
 
                             <div class="grid grid-cols-2 gap-3 py-5">
-                                <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Catalog parts</p>
-                                    <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
-                                        {{ formatNumber(props.stats.tracked_parts) }}
+                                <div
+                                    class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5"
+                                >
+                                    <p
+                                        class="text-[10px] tracking-[0.14em] text-slate-400 uppercase"
+                                    >
+                                        Catalog parts
+                                    </p>
+                                    <p
+                                        class="mt-1 text-2xl font-semibold text-white tabular-nums"
+                                    >
+                                        {{
+                                            formatNumber(
+                                                props.stats.tracked_parts,
+                                            )
+                                        }}
                                     </p>
                                 </div>
-                                <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Network-matched parts</p>
-                                    <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
-                                        {{ formatNumber(props.stats.network_matched_parts) }}
+                                <div
+                                    class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5"
+                                >
+                                    <p
+                                        class="text-[10px] tracking-[0.14em] text-slate-400 uppercase"
+                                    >
+                                        Network-matched parts
+                                    </p>
+                                    <p
+                                        class="mt-1 text-2xl font-semibold text-white tabular-nums"
+                                    >
+                                        {{
+                                            formatNumber(
+                                                props.stats
+                                                    .network_matched_parts,
+                                            )
+                                        }}
                                     </p>
                                 </div>
-                                <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Reported inventory records</p>
-                                    <p class="mt-1 text-2xl font-semibold tabular-nums text-amber-400">
-                                        {{ formatNumber(props.stats.network_inventory_records) }}
+                                <div
+                                    class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5"
+                                >
+                                    <p
+                                        class="text-[10px] tracking-[0.14em] text-slate-400 uppercase"
+                                    >
+                                        Reported inventory records
+                                    </p>
+                                    <p
+                                        class="mt-1 text-2xl font-semibold text-amber-400 tabular-nums"
+                                    >
+                                        {{
+                                            formatNumber(
+                                                props.stats
+                                                    .network_inventory_records,
+                                            )
+                                        }}
                                     </p>
                                 </div>
-                                <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5">
-                                    <p class="text-[10px] tracking-[0.14em] text-slate-400 uppercase">Sourcing model</p>
-                                    <p class="mt-1 text-2xl font-semibold tabular-nums text-white">
+                                <div
+                                    class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5"
+                                >
+                                    <p
+                                        class="text-[10px] tracking-[0.14em] text-slate-400 uppercase"
+                                    >
+                                        Sourcing model
+                                    </p>
+                                    <p
+                                        class="mt-1 text-2xl font-semibold text-white tabular-nums"
+                                    >
                                         On demand
                                     </p>
                                 </div>
                             </div>
 
                             <div class="border-t border-slate-800 pt-4">
-                                <p class="text-xs leading-relaxed text-slate-400">
-                                    Network-reported availability. Stock, pricing and lead times are subject to confirmation.
+                                <p
+                                    class="text-xs leading-relaxed text-slate-400"
+                                >
+                                    Network-reported availability. Stock,
+                                    pricing and lead times are subject to
+                                    confirmation.
                                 </p>
-                                <Link href="/rfq" class="mt-4 flex items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400">
-                                    Request a Quote <ArrowRight class="size-4" />
+                                <Link
+                                    href="/rfq"
+                                    class="mt-4 flex items-center justify-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400"
+                                >
+                                    Request a Quote
+                                    <ArrowRight class="size-4" />
                                 </Link>
                             </div>
                         </div>
@@ -273,33 +360,51 @@ const steps = [
 
         <!-- Trust strip -->
         <section class="border-b border-slate-200 bg-white text-slate-900">
-            <div class="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+            <div
+                class="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4"
+            >
                 <div class="flex items-center gap-3">
                     <Zap class="size-5 shrink-0 text-amber-600" />
                     <div>
-                        <p class="text-xs font-semibold text-slate-950">Network Sourced</p>
-                        <p class="text-[11px] text-slate-600">Supplier network sourcing</p>
+                        <p class="text-xs font-semibold text-slate-950">
+                            Network Sourced
+                        </p>
+                        <p class="text-[11px] text-slate-600">
+                            Supplier network sourcing
+                        </p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
                     <BadgeCheck class="size-5 shrink-0 text-amber-600" />
                     <div>
-                        <p class="text-xs font-semibold text-slate-950">Drop-in verification</p>
-                        <p class="text-[11px] text-slate-600">Electrical deltas documented</p>
+                        <p class="text-xs font-semibold text-slate-950">
+                            Drop-in verification
+                        </p>
+                        <p class="text-[11px] text-slate-600">
+                            Electrical deltas documented
+                        </p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
                     <LockKeyhole class="size-5 shrink-0 text-amber-600" />
                     <div>
-                        <p class="text-xs font-semibold text-slate-950">Anonymous surplus</p>
-                        <p class="text-[11px] text-slate-600">Supplier identity NDA-gated</p>
+                        <p class="text-xs font-semibold text-slate-950">
+                            Anonymous surplus
+                        </p>
+                        <p class="text-[11px] text-slate-600">
+                            Supplier identity NDA-gated
+                        </p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
                     <ShieldCheck class="size-5 shrink-0 text-amber-600" />
                     <div>
-                        <p class="text-xs font-semibold text-slate-950">Counterfeit screened</p>
-                        <p class="text-[11px] text-slate-600">COC · Date code · X-Ray · Decap</p>
+                        <p class="text-xs font-semibold text-slate-950">
+                            Counterfeit screened
+                        </p>
+                        <p class="text-[11px] text-slate-600">
+                            COC · Date code · X-Ray · Decap
+                        </p>
                     </div>
                 </div>
             </div>
@@ -308,16 +413,24 @@ const steps = [
         <!-- Value props -->
         <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
             <div class="max-w-2xl">
-                <p class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase">
+                <p
+                    class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase"
+                >
                     Why Chipaxia
                 </p>
-                <h2 class="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                    Purpose-built for the parts standard distribution has abandoned.
+                <h2
+                    class="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl"
+                >
+                    Purpose-built for the parts standard distribution has
+                    abandoned.
                 </h2>
-                <p class="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-                    Legacy electronics do not stop running when a semiconductor manufacturer issues a
-                    PCN. We combine engineering cross-references with a discreet, verified supply
-                    network so production and field service stay on schedule.
+                <p
+                    class="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base"
+                >
+                    Legacy electronics do not stop running when a semiconductor
+                    manufacturer issues a PCN. We combine engineering
+                    cross-references with a discreet, verified supply network so
+                    production and field service stay on schedule.
                 </p>
             </div>
 
@@ -327,14 +440,22 @@ const steps = [
                     :key="item.title"
                     class="group rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm transition hover:border-amber-400 hover:shadow-md"
                 >
-                    <div class="flex size-11 items-center justify-center rounded-lg bg-[#0b1220] text-amber-400">
+                    <div
+                        class="flex size-11 items-center justify-center rounded-lg bg-[#0b1220] text-amber-400"
+                    >
                         <component :is="item.icon" class="size-5" />
                     </div>
-                    <p class="mt-5 text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase">
+                    <p
+                        class="mt-5 text-[11px] font-semibold tracking-[0.16em] text-slate-500 uppercase"
+                    >
                         {{ item.eyebrow }}
                     </p>
-                    <h3 class="mt-2 text-lg font-semibold text-slate-950">{{ item.title }}</h3>
-                    <p class="mt-3 text-sm leading-relaxed text-slate-600">{{ item.body }}</p>
+                    <h3 class="mt-2 text-lg font-semibold text-slate-950">
+                        {{ item.title }}
+                    </h3>
+                    <p class="mt-3 text-sm leading-relaxed text-slate-600">
+                        {{ item.body }}
+                    </p>
                 </div>
             </div>
         </section>
@@ -344,14 +465,19 @@ const steps = [
             <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
                 <div class="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase">
+                        <p
+                            class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase"
+                        >
                             Network Sourcing Board
                         </p>
-                        <h2 class="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
+                        <h2
+                            class="mt-3 text-3xl font-semibold tracking-tight text-slate-950"
+                        >
                             Featured EOL &amp; hard-to-find parts
                         </h2>
                         <p class="mt-2 text-sm text-slate-600">
-                            Explore catalog parts and request current network availability.
+                            Explore catalog parts and request current network
+                            availability.
                         </p>
                     </div>
                     <Link
@@ -363,18 +489,30 @@ const steps = [
                     </Link>
                 </div>
 
-                <div class="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div
+                    class="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                >
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[820px] text-left text-sm text-slate-900">
-                            <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-[0.12em] text-slate-600 uppercase">
+                        <table
+                            class="w-full min-w-[820px] text-left text-sm text-slate-900"
+                        >
+                            <thead
+                                class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-[0.12em] text-slate-600 uppercase"
+                            >
                                 <tr>
                                     <th class="px-5 py-3.5">Part Number</th>
                                     <th class="px-5 py-3.5">Manufacturer</th>
                                     <th class="px-5 py-3.5">Lifecycle</th>
-                                    <th class="px-5 py-3.5 text-right">Listed Stock</th>
-                                    <th class="px-5 py-3.5 text-right">Indicative Price</th>
+                                    <th class="px-5 py-3.5 text-right">
+                                        Listed Stock
+                                    </th>
+                                    <th class="px-5 py-3.5 text-right">
+                                        Indicative Price
+                                    </th>
                                     <th class="px-5 py-3.5">Drop-In</th>
-                                    <th class="px-5 py-3.5 text-right">Action</th>
+                                    <th class="px-5 py-3.5 text-right">
+                                        Action
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200">
@@ -390,21 +528,34 @@ const steps = [
                                         >
                                             {{ part.part_number }}
                                         </Link>
-                                        <p class="mt-0.5 max-w-xs truncate text-xs text-slate-600">
+                                        <p
+                                            class="mt-0.5 max-w-xs truncate text-xs text-slate-600"
+                                        >
                                             {{ part.description }}
                                         </p>
                                     </td>
-                                    <td class="px-5 py-4 text-xs text-slate-600">
+                                    <td
+                                        class="px-5 py-4 text-xs text-slate-600"
+                                    >
                                         {{ part.manufacturer }}
                                     </td>
                                     <td class="px-5 py-4">
-                                        <StatusPill kind="lifecycle" :value="part.lifecycle_status" />
+                                        <StatusPill
+                                            kind="lifecycle"
+                                            :value="part.lifecycle_status"
+                                        />
                                     </td>
-                                    <td class="px-5 py-4 text-right font-medium tabular-nums text-slate-950">
+                                    <td
+                                        class="px-5 py-4 text-right font-medium text-slate-950 tabular-nums"
+                                    >
                                         {{ formatNumber(part.total_stock) }}
-                                        <span class="text-xs text-slate-500">pcs</span>
+                                        <span class="text-xs text-slate-500"
+                                            >pcs</span
+                                        >
                                     </td>
-                                    <td class="px-5 py-4 text-right font-semibold tabular-nums text-slate-950">
+                                    <td
+                                        class="px-5 py-4 text-right font-semibold text-slate-950 tabular-nums"
+                                    >
                                         {{ formatMoney(part.best_price) }}
                                     </td>
                                     <td class="px-5 py-4">
@@ -412,10 +563,16 @@ const steps = [
                                             v-if="part.top_replacement"
                                             class="inline-flex items-center gap-1 font-mono text-xs font-medium text-emerald-800"
                                         >
-                                            <GitCompareArrows class="size-3.5" />
+                                            <GitCompareArrows
+                                                class="size-3.5"
+                                            />
                                             {{ part.top_replacement }}
                                         </span>
-                                        <span v-else class="text-xs text-slate-400">—</span>
+                                        <span
+                                            v-else
+                                            class="text-xs text-slate-400"
+                                            >—</span
+                                        >
                                     </td>
                                     <td class="px-5 py-4 text-right">
                                         <Link
@@ -437,10 +594,14 @@ const steps = [
         <!-- Process -->
         <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
             <div class="max-w-2xl">
-                <p class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase">
+                <p
+                    class="text-xs font-semibold tracking-[0.18em] text-amber-600 uppercase"
+                >
                     The Sourcing Workflow
                 </p>
-                <h2 class="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
+                <h2
+                    class="mt-3 text-3xl font-semibold tracking-tight text-slate-950"
+                >
                     From obsolete MPN to verified delivery in four steps.
                 </h2>
             </div>
@@ -451,29 +612,46 @@ const steps = [
                     :key="item.step"
                     class="relative rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm"
                 >
-                    <span class="font-mono text-3xl font-semibold text-amber-600">{{ item.step }}</span>
-                    <h3 class="mt-4 text-base font-semibold text-slate-950">{{ item.title }}</h3>
-                    <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ item.body }}</p>
+                    <span
+                        class="font-mono text-3xl font-semibold text-amber-600"
+                        >{{ item.step }}</span
+                    >
+                    <h3 class="mt-4 text-base font-semibold text-slate-950">
+                        {{ item.title }}
+                    </h3>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-600">
+                        {{ item.body }}
+                    </p>
                 </div>
             </div>
         </section>
 
         <!-- Anonymous surplus CTA band -->
         <section class="border-t border-slate-800 bg-[#0b1220] text-white">
-            <div class="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12">
+            <div
+                class="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12"
+            >
                 <div class="lg:col-span-7">
-                    <div class="inline-flex items-center gap-2 rounded border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] text-amber-300 uppercase">
+                    <div
+                        class="inline-flex items-center gap-2 rounded border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] text-amber-300 uppercase"
+                    >
                         <Boxes class="size-3.5" />
                         OEM Excess Recovery
                     </div>
-                    <h2 class="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                        Turn stranded factory inventory into confidential, traceable supply.
+                    <h2
+                        class="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl"
+                    >
+                        Turn stranded factory inventory into confidential,
+                        traceable supply.
                     </h2>
-                    <p class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                        Chipaxia works directly with OEMs and contract manufacturers holding excess,
-                        cancelled, or last-time-buy semiconductor stock. Lots are listed under
-                        anonymized supplier codes so buyers evaluate the silicon — not the source —
-                        until an NDA is in place.
+                    <p
+                        class="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base"
+                    >
+                        Chipaxia works directly with OEMs and contract
+                        manufacturers holding excess, cancelled, or
+                        last-time-buy semiconductor stock. Lots are listed under
+                        anonymized supplier codes so buyers evaluate the silicon
+                        — not the source — until an NDA is in place.
                     </p>
                     <div class="mt-7 flex flex-wrap gap-3">
                         <Link
@@ -493,26 +671,63 @@ const steps = [
                     </div>
                 </div>
                 <div class="lg:col-span-5">
-                    <div class="rounded-xl border border-slate-700 bg-slate-900/90 p-6">
-                        <p class="text-[11px] font-semibold tracking-[0.16em] text-amber-400 uppercase">
+                    <div
+                        class="rounded-xl border border-slate-700 bg-slate-900/90 p-6"
+                    >
+                        <p
+                            class="text-[11px] font-semibold tracking-[0.16em] text-amber-400 uppercase"
+                        >
                             Network coverage
                         </p>
                         <div class="mt-5 space-y-4">
-                            <div class="flex items-baseline justify-between border-b border-slate-800 pb-3">
-                                <span class="text-sm text-slate-300">Tracked part numbers</span>
-                                <span class="text-xl font-semibold tabular-nums text-white">{{ props.stats.tracked_parts }}</span>
+                            <div
+                                class="flex items-baseline justify-between border-b border-slate-800 pb-3"
+                            >
+                                <span class="text-sm text-slate-300"
+                                    >Tracked part numbers</span
+                                >
+                                <span
+                                    class="text-xl font-semibold text-white tabular-nums"
+                                    >{{ props.stats.tracked_parts }}</span
+                                >
                             </div>
-                            <div class="flex items-baseline justify-between border-b border-slate-800 pb-3">
-                                <span class="text-sm text-slate-300">Network-matched parts</span>
-                                <span class="text-xl font-semibold tabular-nums text-white">{{ props.stats.anonymous_suppliers }}</span>
+                            <div
+                                class="flex items-baseline justify-between border-b border-slate-800 pb-3"
+                            >
+                                <span class="text-sm text-slate-300"
+                                    >Network-matched parts</span
+                                >
+                                <span
+                                    class="text-xl font-semibold text-white tabular-nums"
+                                    >{{ props.stats.anonymous_suppliers }}</span
+                                >
                             </div>
-                            <div class="flex items-baseline justify-between border-b border-slate-800 pb-3">
-                                <span class="text-sm text-slate-300">Reported inventory records</span>
-                                <span class="text-xl font-semibold tabular-nums text-white">{{ formatNumber(props.stats.network_inventory_records) }}</span>
+                            <div
+                                class="flex items-baseline justify-between border-b border-slate-800 pb-3"
+                            >
+                                <span class="text-sm text-slate-300"
+                                    >Reported inventory records</span
+                                >
+                                <span
+                                    class="text-xl font-semibold text-white tabular-nums"
+                                    >{{
+                                        formatNumber(
+                                            props.stats
+                                                .network_inventory_records,
+                                        )
+                                    }}</span
+                                >
                             </div>
                             <div class="flex items-baseline justify-between">
-                                <span class="text-sm text-slate-300">Sourcing model</span>
-                                <span class="text-xl font-semibold tabular-nums text-amber-400">{{ props.stats.verified_replacements }}</span>
+                                <span class="text-sm text-slate-300"
+                                    >Sourcing model</span
+                                >
+                                <span
+                                    class="text-xl font-semibold text-amber-400 tabular-nums"
+                                    >{{
+                                        props.stats.verified_replacements
+                                    }}</span
+                                >
                             </div>
                         </div>
                     </div>

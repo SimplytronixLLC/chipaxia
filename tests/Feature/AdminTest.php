@@ -3,6 +3,7 @@
 use App\Models\Part;
 use App\Models\StockOffer;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 
 function admin(): User
 {
@@ -64,7 +65,7 @@ test('csv import creates parts and unverified lots', function () {
 
     $upload = fn (string $type, string $csv) => $this->post('/admin/imports', [
         'type' => $type,
-        'file' => Illuminate\Http\UploadedFile::fake()->createWithContent('data.csv', $csv),
+        'file' => UploadedFile::fake()->createWithContent('data.csv', $csv),
     ])->assertRedirect();
 
     $upload('parts', "part_number,manufacturer\nABC123,Acme\n");

@@ -67,26 +67,30 @@ const cards = computed(() => [
     {
         label: 'Total tickets',
         value: Object.values(props.summary).reduce(
-            (total, value) => total + Number(value), 0
+            (total, value) => total + Number(value),
+            0,
         ),
         icon: Ticket,
     },
     {
         label: 'Open',
-        value: Number(props.summary.open ?? 0)
-            + Number(props.summary.reopened ?? 0),
+        value:
+            Number(props.summary.open ?? 0) +
+            Number(props.summary.reopened ?? 0),
         icon: MessageSquare,
     },
     {
         label: 'In progress',
-        value: Number(props.summary.in_progress ?? 0)
-            + Number(props.summary.awaiting_user ?? 0),
+        value:
+            Number(props.summary.in_progress ?? 0) +
+            Number(props.summary.awaiting_user ?? 0),
         icon: Clock,
     },
     {
         label: 'Resolved / Closed',
-        value: Number(props.summary.resolved ?? 0)
-            + Number(props.summary.closed ?? 0),
+        value:
+            Number(props.summary.resolved ?? 0) +
+            Number(props.summary.closed ?? 0),
         icon: CheckCircle2,
     },
 ]);
@@ -94,7 +98,7 @@ const cards = computed(() => [
 function formatLabel(value: string): string {
     return value
         .replaceAll('_', ' ')
-        .replace(/\b\w/g, char => char.toUpperCase());
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatDate(value: string | null): string {
@@ -104,11 +108,15 @@ function formatDate(value: string | null): string {
 }
 
 function applyFilters() {
-    router.get('/support/tickets', { ...filters }, {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-    });
+    router.get(
+        '/support/tickets',
+        { ...filters },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
 }
 
 function resetFilters() {
@@ -148,16 +156,14 @@ function statusClass(status: string): string {
                     </h1>
 
                     <p class="mt-1 text-sm text-muted-foreground">
-                        Manage your support requests and communicate
-                        with the Chipaxia support team.
+                        Manage your support requests and communicate with the
+                        Chipaxia support team.
                     </p>
                 </div>
 
                 <Link
                     href="/support/tickets/create"
-                    class="inline-flex items-center gap-2 rounded-md
-                           bg-primary px-4 py-2 text-sm font-medium
-                           text-primary-foreground hover:opacity-90"
+                    class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
                 >
                     <Plus class="size-4" />
                     New Support Ticket
@@ -199,8 +205,7 @@ function statusClass(status: string): string {
 
                         <div class="relative">
                             <Search
-                                class="absolute left-3 top-3 size-4
-                                       text-muted-foreground"
+                                class="absolute top-3 left-3 size-4 text-muted-foreground"
                             />
 
                             <input
@@ -208,8 +213,7 @@ function statusClass(status: string): string {
                                 type="search"
                                 maxlength="200"
                                 placeholder="Reference or subject"
-                                class="w-full rounded-md border
-                                       bg-background py-2 pl-9 pr-3 text-sm"
+                                class="w-full rounded-md border bg-background py-2 pr-3 pl-9 text-sm"
                             />
                         </div>
                     </div>
@@ -256,8 +260,7 @@ function statusClass(status: string): string {
 
                     <button
                         type="submit"
-                        class="rounded-md bg-primary px-4 py-2
-                               text-sm text-primary-foreground"
+                        class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
                     >
                         Search
                     </button>
@@ -282,14 +285,13 @@ function statusClass(status: string): string {
                     </h2>
 
                     <p class="text-sm text-muted-foreground">
-                        Create a ticket if you need assistance,
-                        or adjust your search filters.
+                        Create a ticket if you need assistance, or adjust your
+                        search filters.
                     </p>
 
                     <Link
                         href="/support/tickets/create"
-                        class="rounded-md bg-primary px-4 py-2
-                               text-sm text-primary-foreground"
+                        class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
                     >
                         Create Support Ticket
                     </Link>
@@ -314,7 +316,7 @@ function statusClass(status: string): string {
                                 :key="ticket.id"
                                 class="border-b last:border-0 hover:bg-muted/30"
                             >
-                                <td class="whitespace-nowrap p-4">
+                                <td class="p-4 whitespace-nowrap">
                                     <Link
                                         :href="`/support/tickets/${ticket.id}`"
                                         class="font-medium text-primary hover:underline"
@@ -356,7 +358,7 @@ function statusClass(status: string): string {
                                     </span>
                                 </td>
 
-                                <td class="whitespace-nowrap p-4">
+                                <td class="p-4 whitespace-nowrap">
                                     <span
                                         class="rounded-full px-2.5 py-1 text-xs font-medium"
                                         :class="statusClass(ticket.status)"
@@ -365,7 +367,9 @@ function statusClass(status: string): string {
                                     </span>
                                 </td>
 
-                                <td class="whitespace-nowrap p-4 text-muted-foreground">
+                                <td
+                                    class="p-4 whitespace-nowrap text-muted-foreground"
+                                >
                                     {{ formatDate(ticket.last_reply_at) }}
                                 </td>
                             </tr>
@@ -386,18 +390,28 @@ function statusClass(status: string): string {
                             :href="link.url"
                             preserve-scroll
                             class="rounded-md border px-3 py-1.5 text-sm"
-                            :class="link.active
-                                ? 'bg-primary text-primary-foreground'
-                                : 'hover:bg-muted'"
+                            :class="
+                                link.active
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'hover:bg-muted'
+                            "
                         >
-                            {{ link.label.replace('&laquo;', '').replace('&raquo;', '') }}
+                            {{
+                                link.label
+                                    .replace('&laquo;', '')
+                                    .replace('&raquo;', '')
+                            }}
                         </Link>
 
                         <span
                             v-else
                             class="px-3 py-1.5 text-sm text-muted-foreground"
                         >
-                            {{ link.label.replace('&laquo;', '').replace('&raquo;', '') }}
+                            {{
+                                link.label
+                                    .replace('&laquo;', '')
+                                    .replace('&raquo;', '')
+                            }}
                         </span>
                     </template>
                 </div>
