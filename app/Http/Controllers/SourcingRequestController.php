@@ -33,8 +33,8 @@ class SourcingRequestController extends Controller
 
         return Inertia::render('Rfq/Create', [
             'prefill' => [
-                'part_number' => $part?->part_number ?? $partNumber,
-                'manufacturer' => $part?->manufacturer ?? '',
+                'part_number' => $part->part_number ?? $partNumber,
+                'manufacturer' => $part->manufacturer ?? '',
                 'quantity' => $request->query('qty'),
                 'notes' => $lot ? "Regarding lot {$lot->lot_code}." : '',
             ],
@@ -45,6 +45,7 @@ class SourcingRequestController extends Controller
         ]);
     }
 
+    /** @return array<string, string> */
     private function countries(): array
     {
         $countries = [];
