@@ -10,7 +10,7 @@ final class ContactBatchWriter
 
     public function write(int $importId, array $rows, array $mapping): array
     {
-        if (!isset($mapping['email']) || count($rows) > min(50, (int) config('medhoryn.batch_size', 50))) {
+        if (!isset($mapping['email']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250)))) {
             throw new InvalidArgumentException('Invalid mapping or batch size.');
         }
         return DB::transaction(function () use ($importId, $rows, $mapping) {
