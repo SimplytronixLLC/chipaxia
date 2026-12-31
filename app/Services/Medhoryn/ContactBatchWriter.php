@@ -9,6 +9,11 @@ final class ContactBatchWriter
 {
     public function __construct(private ContactNormalizer $normalizer) {}
 
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     * @param  array<string, int>  $mapping
+     * @return array{inserted: int, rejected: int, duplicates: int}
+     */
     public function write(int $importId, array $rows, array $mapping): array
     {
         if (! isset($mapping['email']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250)))) {
