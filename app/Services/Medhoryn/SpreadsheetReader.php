@@ -8,6 +8,7 @@ use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 
 final class SpreadsheetReader
 {
+    /** @return array{rows: list<array<int, mixed>>, total_rows: int} */
     public function read(string $path, int $start = 1, int $count = 50): array
     {
         if ($start < 1 || $count < 1 || $count > 500) {
