@@ -4,6 +4,10 @@ namespace App\Services\Medhoryn;
 
 final class RequirementHeaderMapper
 {
+    /**
+     * @param  array<int, mixed>  $headers
+     * @return array<string, int>
+     */
     public function map(array $headers): array
     {
         $aliases = [
