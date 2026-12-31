@@ -17,6 +17,9 @@ class DistributorInventory
         return $number === false ? null : $number;
     }
 
+    /**
+     * @param array<string, mixed> $row
+     */
     public function capture(Part $part, array $row): void
     {
         $mouser = ($row['_source'] ?? '') === 'Mouser';
