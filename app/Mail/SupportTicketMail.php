@@ -36,6 +36,9 @@ class SupportTicketMail extends Mailable
         );
     }
 
+    /**
+     * @return array<\Illuminate\Mail\Mailables\Attachment>
+     */
     public function attachments(): array
     {
         return [];
