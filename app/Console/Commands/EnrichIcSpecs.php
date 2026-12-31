@@ -70,6 +70,9 @@ class EnrichIcSpecs extends Command
         return $failed ? self::FAILURE : self::SUCCESS;
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function digikey(Part $part): array
     {
         $id = (string) config('harvest.digikey.client_id');
