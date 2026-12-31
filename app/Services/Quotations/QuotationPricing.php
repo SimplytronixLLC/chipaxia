@@ -43,6 +43,9 @@ final class QuotationPricing
         return $price;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function line(int $cost, int $price, int $quantity): array
     {
         self::validateUnit($cost);
