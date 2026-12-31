@@ -11,7 +11,7 @@ import { ShieldCheck } from '@lucide/vue';
                     <img src="/images/chipaxia-logo-dark-bg.png?v=241E173A74FD" alt="Chipaxia" class="h-10 w-auto object-contain" />
                     <p class="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
                         Network-based sourcing for EOL, obsolete, and hard-to-find
-                        semiconductors. Verified drop-in replacements and anonymous OEM excess â€”
+                        semiconductors. Verified drop-in replacements and anonymous OEM excess —
                         without the noise of a commodity catalog feed.
                     </p>
                     <div class="mt-5 inline-flex items-center gap-2 rounded border border-slate-700 bg-slate-800/50 px-3 py-1.5 text-xs text-slate-300">
