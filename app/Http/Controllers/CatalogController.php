@@ -103,7 +103,7 @@ class CatalogController extends Controller
             ->whereNotIn('candidate_part_id', $part->originalReplacements->pluck('replacement_part_id'))
             ->with('candidatePart.activeStockOffers')
             ->orderByDesc('score')->orderBy('id')->get()
-            ->filter(fn ($a) => count($a->matched_specs ?? []) >= 3 && empty($a->different_specs) && empty($a->unknown_specs))
+            ->filter(fn ($a) => count(is_array($a->matched_specs) ? $a->matched_specs : []) >= 3 && empty($a->different_specs) && empty($a->unknown_specs))
             ->take(2)->map(fn ($a) => [
                 'id' => $a->id,
                 'part_id' => $a->candidatePart->id,
@@ -133,6 +133,10 @@ class CatalogController extends Controller
         ]);
     }
 
+    /**
+     * @param array<int> $ids
+     * @return array<int, int>
+     */
     private function planningQuantities(array $ids): array
     {
         return DB::table('network_inventory_staging')
