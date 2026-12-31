@@ -13,6 +13,9 @@ class AdminNotificationService
 
     public const LABELS = ['uncertain' => 'Unresolved ERP writes', 'failed' => 'Failed synchronization', 'delayed' => 'Delayed jobs', 'approvals' => 'Contact approvals', 'reviews' => 'Identity reviews', 'skipped' => 'Skipped RFQs', 'legacy' => 'RFQs without history', 'rfqs' => 'Open RFQs', 'overdue_rfqs' => 'RFQs awaiting quotation over 24 hours', 'accounts' => 'Pending account approvals', 'support' => 'Unread support tickets', 'support_delivery' => 'Support delivery issues'];
 
+    /**
+     * @return array<string, mixed>
+     */
     public function counts(): array
     {
         $latest = DB::table('erp_rfq_sync_runs as runs')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('erp_rfq_sync_runs as newer')->whereColumn('newer.sourcing_request_id', 'runs.sourcing_request_id')->whereColumn('newer.id', '>', 'runs.id'));
@@ -35,6 +38,9 @@ class AdminNotificationService
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function preferences(int $id): array
     {
         $row = DB::table('admin_notification_preferences')->where('user_id', $id)->first();
@@ -42,6 +48,9 @@ class AdminNotificationService
         return array_map(fn ($key) => $row ? (bool) $row->$key : self::DEFAULTS[$key], array_combine(array_keys(self::DEFAULTS), array_keys(self::DEFAULTS)));
     }
 
+    /**
+     * @param array<string, mixed> $counts
+     */
     public function capture(int $id, array $counts): void
     {
         Cache::lock('admin-notices:'.$id, 30)->block(3, function () use ($id, $counts) {
@@ -57,6 +66,9 @@ class AdminNotificationService
         });
     }
 
+    /**
+     * @param array<string, mixed> $counts
+     */
     public function deliver(User $user, array $counts, string $kind): void
     {
         $slot = $kind.':'.($kind === 'digest' ? now()->toDateString() : now()->format('Y-m-d-H'));
