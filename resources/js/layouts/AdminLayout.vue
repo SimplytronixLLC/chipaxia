@@ -107,6 +107,7 @@ onUnmounted(() => { stopped = true; clearInterval(timer); });
 
 const nav = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
+    { label: 'MEDHORYN', href: '/admin/medhoryn', icon: Cpu },
     { label: 'ERP Integration', href: '/admin/erp', icon: Server },
     { label: 'Parts Catalog', href: '/admin/parts', icon: Cpu },
     { label: 'Data Collection', href: '/admin/harvest', icon: RefreshCw },
