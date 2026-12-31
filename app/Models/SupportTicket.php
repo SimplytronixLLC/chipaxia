@@ -6,6 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property \Illuminate\Support\Carbon|null $last_reply_at
+ * @property \Illuminate\Support\Carbon|null $user_read_at
+ * @property \Illuminate\Support\Carbon|null $admin_read_at
+ * @property \Illuminate\Support\Carbon|null $resolved_at
+ * @property \Illuminate\Support\Carbon|null $closed_at
+ */
 class SupportTicket extends Model
 {
     public const STATUSES = [
