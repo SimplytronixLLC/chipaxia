@@ -25,11 +25,13 @@ class Replacement extends Model
         ];
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function originalPart(): BelongsTo
     {
         return $this->belongsTo(Part::class, 'original_part_id');
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function replacementPart(): BelongsTo
     {
         return $this->belongsTo(Part::class, 'replacement_part_id');
