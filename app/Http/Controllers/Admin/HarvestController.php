@@ -50,7 +50,7 @@ class HarvestController extends Controller
     {
         $data = $request->validate(['search_id' => ['nullable', 'integer', 'exists:harvest_searches,id']]);
 
-        $search = isset($data['search_id']) ? HarvestSearch::find($data['search_id']) : null;
+        $search = isset($data['search_id']) ? HarvestSearch::find((int) $data['search_id']) : null;
 
         try {
             $log = $harvester->step('manual', $search);
