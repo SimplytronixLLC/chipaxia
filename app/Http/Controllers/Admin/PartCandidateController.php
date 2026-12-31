@@ -266,7 +266,10 @@ class PartCandidateController extends Controller
         return back();
     }
 
-    /** The review queue, optionally narrowed by part number or maker. */
+    /**
+     * The review queue, optionally narrowed by part number or maker.
+     * @return Builder<PartCandidate>
+     */
     private function pending(string $search): Builder
     {
         return PartCandidate::where('status', 'pending')
@@ -278,14 +281,19 @@ class PartCandidateController extends Controller
             ->oldest('id');
     }
 
-    /** Values from sibling parts, the datasheet and the description, not yet in the specs. */
+    /**
+     * Values from sibling parts, the datasheet and the description, not yet in the specs.
+     * @return Collection<int, array<string, string>>
+     */
     private function suggestions(PartCandidate $candidate, CatalogImportService $importer, DatasheetReader $reader): Collection
     {
         $raw = json_decode($candidate->raw_data, true) ?: [];
         $have = $importer->candidateSpecs($candidate);
 
+        $suggestions = $raw['DatasheetSuggestions'] ?? [];
+
         return collect($importer->siblingSpecs($candidate))
-            ->concat($raw['DatasheetSuggestions'] ?? [])
+            ->concat(is_array($suggestions) ? $suggestions : [])
             ->concat($reader->suggest((string) $candidate->description))
             ->unique('name')
             ->reject(fn (array $s) => array_key_exists($s['name'], $have))
