@@ -7,11 +7,13 @@ use Illuminate\Support\Str;
 
 class PageSeo
 {
+    /** @param array<string, mixed> $parameters */
     public static function canonicalRoute(string $name, array $parameters = []): string
     {
         return rtrim(config('app.url'), '/').route($name, $parameters, false);
     }
 
+    /** @return array<string, mixed> */
     public static function product(Part $part): array
     {
         return [
@@ -22,6 +24,7 @@ class PageSeo
         ];
     }
 
+    /** @return array<string, mixed> */
     public static function structuredData(): array
     {
         $part = request()->route('part');
@@ -58,6 +61,7 @@ class PageSeo
         return [];
     }
 
+    /** @return array<string, mixed> */
     public static function current(): array
     {
         $route = request()->route()?->getName();
@@ -66,8 +70,9 @@ class PageSeo
             return self::product($part);
         }
         if (in_array($route, ['seo.directory.index', 'seo.directory.show'], true)) {
-            $type = request()->route('type');
+            $type = (string) request()->route('type');
             $name = request()->route('name');
+            $name = $name === null ? null : (string) $name;
             $parameters = ['type' => $type];
             if ($name !== null) {
                 $parameters['name'] = $name;
