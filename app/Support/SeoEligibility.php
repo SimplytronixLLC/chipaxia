@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SeoEligibility
 {
+    /** @return Builder<Part> */
     public static function query(): Builder
     {
         return Part::query()
