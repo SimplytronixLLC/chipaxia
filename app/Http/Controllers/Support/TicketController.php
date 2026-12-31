@@ -6,14 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\SupportAttachmentService;
 use App\Services\SupportTicketService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class TicketController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', SupportTicket::class);
 
@@ -85,7 +87,7 @@ class TicketController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         Gate::authorize('create', SupportTicket::class);
 
@@ -98,7 +100,7 @@ class TicketController extends Controller
     public function store(
         Request $request,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('create', SupportTicket::class);
 
         $request->validate(
@@ -124,7 +126,7 @@ class TicketController extends Controller
     public function show(
         Request $request,
         SupportTicket $ticket
-    ) {
+    ): Response {
         Gate::authorize('view', $ticket);
 
         abort_unless(
@@ -184,7 +186,7 @@ class TicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         abort_unless(
             (int) $ticket->user_id === (int) $request->user()->id,
             403
@@ -218,7 +220,7 @@ class TicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         abort_unless(
             (int) $ticket->user_id === (int) $request->user()->id,
             403
@@ -239,7 +241,7 @@ class TicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         abort_unless(
             (int) $ticket->user_id === (int) $request->user()->id,
             403
