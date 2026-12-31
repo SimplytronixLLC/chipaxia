@@ -24,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        \Illuminate\Support\Facades\Event::subscribe(app(\App\Services\WorkerLifecycleSubscriber::class));
     }
 
     /**
