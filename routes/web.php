@@ -164,3 +164,5 @@ require __DIR__.'/support.php';
 require __DIR__.'/settings.php';
 
 require __DIR__.'/mobile-admin.php';
+
+Route::middleware(['auth', 'verified', 'admin'])->get('/admin/medhoryn', [\App\Http\Controllers\Admin\MedhorynController::class, 'index'])->name('admin.medhoryn');
