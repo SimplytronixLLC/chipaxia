@@ -7,14 +7,16 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\SupportAttachmentService;
 use App\Services\SupportTicketService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class SupportTicketController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         abort_unless($request->user()->is_admin, 403);
 
@@ -98,7 +100,7 @@ class SupportTicketController extends Controller
         ]);
     }
 
-    public function show(Request $request, SupportTicket $ticket)
+    public function show(Request $request, SupportTicket $ticket): Response
     {
         Gate::authorize('manage', $ticket);
 
@@ -176,7 +178,7 @@ class SupportTicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('manage', $ticket);
         Gate::authorize('reply', $ticket);
 
@@ -208,7 +210,7 @@ class SupportTicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('internalNote', $ticket);
 
         $data = $request->validate(array_merge(
@@ -239,7 +241,7 @@ class SupportTicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('manage', $ticket);
 
         $data = $request->validate([
@@ -259,7 +261,7 @@ class SupportTicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('manage', $ticket);
 
         $data = $request->validate([
@@ -279,7 +281,7 @@ class SupportTicketController extends Controller
         Request $request,
         SupportTicket $ticket,
         SupportTicketService $service
-    ) {
+    ): RedirectResponse {
         Gate::authorize('manage', $ticket);
 
         $data = $request->validate([
@@ -306,7 +308,8 @@ class SupportTicketController extends Controller
         return back()->with('success', 'Ticket assignment updated.');
     }
 
-    private function administrators()
+    /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
+    private function administrators(): \Illuminate\Database\Eloquent\Collection
     {
         return User::query()
             ->where('is_admin', true)
