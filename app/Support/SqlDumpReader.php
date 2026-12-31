@@ -30,7 +30,7 @@ class SqlDumpReader
                 if (! preg_match($insert, $line, $match)) {
                     continue;
                 }
-                $columns = array_map(fn ($c) => trim($c, " `"), explode(',', $match[1]));
+                $columns = array_map(fn ($c) => trim($c, ' `'), explode(',', $match[1]));
                 $line = substr($line, strlen($match[0]));
             }
 

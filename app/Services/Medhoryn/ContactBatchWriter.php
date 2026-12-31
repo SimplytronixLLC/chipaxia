@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services\Medhoryn;
 
 use Illuminate\Support\Facades\DB;
@@ -10,12 +11,13 @@ final class ContactBatchWriter
 
     public function write(int $importId, array $rows, array $mapping): array
     {
-        if (!isset($mapping['email']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250)))) {
+        if (! isset($mapping['email']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250)))) {
             throw new InvalidArgumentException('Invalid mapping or batch size.');
         }
+
         return DB::transaction(function () use ($importId, $rows, $mapping) {
             $import = DB::table('medhoryn_imports')->where('id', $importId)->lockForUpdate()->first();
-            if (!$import || !in_array($import->status, ['pending', 'processing'], true)) {
+            if (! $import || ! in_array($import->status, ['pending', 'processing'], true)) {
                 throw new InvalidArgumentException('Import is not open.');
             }
             if ($import->processed + count($rows) > (int) config('medhoryn.max_import_rows', 10000)) {
@@ -26,8 +28,9 @@ final class ContactBatchWriter
             $duplicates = 0;
             foreach ($rows as $row) {
                 $contact = $this->normalizer->normalize((string) ($row[$mapping['email']] ?? ''));
-                if (!$contact) {
+                if (! $contact) {
                     $rejected++;
+
                     continue;
                 }
                 foreach (['name', 'company'] as $field) {
@@ -50,6 +53,7 @@ final class ContactBatchWriter
                 'rejected' => $import->rejected + $rejected,
                 'updated_at' => now(),
             ]);
+
             return compact('inserted', 'rejected', 'duplicates');
         });
     }

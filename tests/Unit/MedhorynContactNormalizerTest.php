@@ -1,4 +1,5 @@
 <?php
+
 use App\Services\Medhoryn\ContactNormalizer;
 
 it('normalizes valid contacts and rejects invalid addresses', function () {

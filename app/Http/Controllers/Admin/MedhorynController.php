@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
@@ -17,7 +18,7 @@ final class MedhorynController extends Controller
                 'suppressed' => DB::table('medhoryn_contacts')->whereNotNull('suppressed_at')->count(),
                 'imports' => DB::table('medhoryn_imports')->count(),
             ],
-            'imports' => DB::table('medhoryn_imports')->latest('id')->limit(10)->get(['id','status','processed','accepted','rejected','created_at']),
+            'imports' => DB::table('medhoryn_imports')->latest('id')->limit(10)->get(['id', 'status', 'processed', 'accepted', 'rejected', 'created_at']),
             'batchSize' => (int) config('medhoryn.batch_size'),
         ]);
     }

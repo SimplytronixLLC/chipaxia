@@ -14,7 +14,7 @@ class CustomerSync
     // Internal operator-only entry point. Do not expose to public RFQ routes.
     public function approveNewContact(SourcingRequest $rfq, int $approvedCompanyId): array
     {
-        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+        if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
             throw new RuntimeException('ERP writes are disabled.');
         }
 
@@ -31,10 +31,10 @@ class CustomerSync
             $company = $companies[0] ?? [];
             if ($approvedCompanyId < 1 || count($companies) !== 1
                 || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
-                || !($company['name_match'] ?? false) || !($company['country_match'] ?? false)
+                || ! ($company['name_match'] ?? false) || ! ($company['country_match'] ?? false)
                 || (int) ($company['erp_id'] ?? 0) !== $approvedCompanyId
-                || !($screen['contact_scan_complete'] ?? false)
-                || !empty($screen['contact_candidates'])) {
+                || ! ($screen['contact_scan_complete'] ?? false)
+                || ! empty($screen['contact_candidates'])) {
                 throw new RuntimeException('Contact approval no longer matches ERP screening.');
             }
             foreach ($screen['local_links'] as $candidate) {
@@ -56,13 +56,14 @@ class CustomerSync
                 $link->update(['status' => 'write_uncertain', 'last_error_code' => 'manual_reconciliation_required']);
                 throw new RuntimeException('ERP contact creation interrupted; reconcile before retrying.');
             }
+
             return ['status' => $link->status, 'erp_thirdparty_id' => $link->erp_thirdparty_id, 'erp_contact_id' => $link->erp_contact_id];
         });
     }
 
     public function createNew(SourcingRequest $rfq): array
     {
-        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+        if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
             throw new RuntimeException('ERP writes are disabled.');
         }
 
@@ -91,9 +92,9 @@ class CustomerSync
                     return ['status' => 'review', 'reason' => 'new_contact_requires_company_approval', 'candidate_company_id' => (int) $company['erp_id']];
                 }
                 if (count($companies) !== 1 || count($contacts) !== 1
-                    || !($screen['contact_scan_complete'] ?? false)
+                    || ! ($screen['contact_scan_complete'] ?? false)
                     || ($screen['company']['reason'] ?? '') !== 'Verify company identity before linking'
-                    || !($company['name_match'] ?? false) || !($company['country_match'] ?? false)
+                    || ! ($company['name_match'] ?? false) || ! ($company['country_match'] ?? false)
                     || (int) ($company['erp_id'] ?? 0) < 1
                     || (int) ($contact['erp_contact_id'] ?? 0) < 1
                     || (string) $company['erp_id'] !== (string) ($contact['erp_thirdparty_id'] ?? '')) {
@@ -107,7 +108,7 @@ class CustomerSync
                         return ['status' => 'review'];
                     }
                     $previous = SourcingRequest::find($candidate['sourcing_request_id']);
-                    if (!$previous || strtoupper((string) $previous->country_code) !== strtoupper((string) $rfq->country_code)) {
+                    if (! $previous || strtoupper((string) $previous->country_code) !== strtoupper((string) $rfq->country_code)) {
                         return ['status' => 'review'];
                     }
                     $sameEmail = mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($rfq->contact_email));
@@ -119,7 +120,7 @@ class CustomerSync
                         $trusted = true;
                     }
                 }
-                if (!$trusted) {
+                if (! $trusted) {
                     return ['status' => 'review'];
                 }
 
@@ -131,6 +132,7 @@ class CustomerSync
                     'attempts' => 1,
                     'synced_at' => now(),
                 ]);
+
                 return ['status' => $link->status, 'erp_thirdparty_id' => $link->erp_thirdparty_id, 'erp_contact_id' => $link->erp_contact_id];
             }
 

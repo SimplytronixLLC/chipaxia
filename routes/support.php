@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\SupportDeliveryController;
+use App\Http\Controllers\Admin\SupportTicketController;
+use App\Http\Controllers\Support\AttachmentController;
+use App\Http\Controllers\Support\HelpController;
 use App\Http\Controllers\Support\TicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,31 +42,31 @@ Route::middleware(['auth', 'verified', 'admin'])
     ->name('admin.support.')
     ->group(function () {
 
-        Route::get('/', [\App\Http\Controllers\Admin\SupportTicketController::class, 'index'])
+        Route::get('/', [SupportTicketController::class, 'index'])
             ->name('index');
 
-        Route::get('/deliveries', [\App\Http\Controllers\Admin\SupportDeliveryController::class, 'index'])->name('deliveries');
+        Route::get('/deliveries', [SupportDeliveryController::class, 'index'])->name('deliveries');
 
-        Route::get('/{ticket}', [\App\Http\Controllers\Admin\SupportTicketController::class, 'show'])
+        Route::get('/{ticket}', [SupportTicketController::class, 'show'])
             ->name('show');
 
-        Route::post('/{ticket}/reply', [\App\Http\Controllers\Admin\SupportTicketController::class, 'reply'])
+        Route::post('/{ticket}/reply', [SupportTicketController::class, 'reply'])
             ->middleware('throttle:30,1')
             ->name('reply');
 
-        Route::post('/{ticket}/note', [\App\Http\Controllers\Admin\SupportTicketController::class, 'note'])
+        Route::post('/{ticket}/note', [SupportTicketController::class, 'note'])
             ->middleware('throttle:30,1')
             ->name('note');
 
-        Route::post('/{ticket}/status', [\App\Http\Controllers\Admin\SupportTicketController::class, 'status'])
+        Route::post('/{ticket}/status', [SupportTicketController::class, 'status'])
             ->middleware('throttle:30,1')
             ->name('status');
 
-        Route::post('/{ticket}/priority', [\App\Http\Controllers\Admin\SupportTicketController::class, 'priority'])
+        Route::post('/{ticket}/priority', [SupportTicketController::class, 'priority'])
             ->middleware('throttle:30,1')
             ->name('priority');
 
-        Route::post('/{ticket}/assign', [\App\Http\Controllers\Admin\SupportTicketController::class, 'assign'])
+        Route::post('/{ticket}/assign', [SupportTicketController::class, 'assign'])
             ->middleware('throttle:30,1')
             ->name('assign');
     });
@@ -70,20 +74,20 @@ Route::middleware(['auth', 'verified', 'admin'])
 Route::middleware(['auth', 'verified'])
     ->get(
         '/support/attachments/{attachment}/download',
-        [\App\Http\Controllers\Support\AttachmentController::class, 'download']
+        [AttachmentController::class, 'download']
     )
     ->middleware('throttle:60,1')
     ->name('support.attachments.download');
 
-Route::middleware(['auth','verified'])->group(function () {
- Route::get('/help', [\App\Http\Controllers\Support\HelpController::class,'index']);
- Route::get('/help/articles', [\App\Http\Controllers\Support\HelpController::class,'index']);
- Route::get('/help/articles/{article}', [\App\Http\Controllers\Support\HelpController::class,'show'])->whereNumber('article');
- Route::get('/help/assistant', [\App\Http\Controllers\Support\HelpController::class,'assistant']);
- Route::post('/help/assistant', [\App\Http\Controllers\Support\HelpController::class,'ask'])->middleware('throttle:20,1');
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/help', [HelpController::class, 'index']);
+    Route::get('/help/articles', [HelpController::class, 'index']);
+    Route::get('/help/articles/{article}', [HelpController::class, 'show'])->whereNumber('article');
+    Route::get('/help/assistant', [HelpController::class, 'assistant']);
+    Route::post('/help/assistant', [HelpController::class, 'ask'])->middleware('throttle:20,1');
 });
-Route::middleware(['auth','verified','admin'])->group(function () {
- Route::get('/admin/knowledge-base', [\App\Http\Controllers\Support\HelpController::class,'admin']);
- Route::post('/admin/knowledge-base', [\App\Http\Controllers\Support\HelpController::class,'save'])->middleware('throttle:30,1');
- Route::put('/admin/knowledge-base/{article}', [\App\Http\Controllers\Support\HelpController::class,'save'])->whereNumber('article')->middleware('throttle:30,1');
+Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+    Route::get('/admin/knowledge-base', [HelpController::class, 'admin']);
+    Route::post('/admin/knowledge-base', [HelpController::class, 'save'])->middleware('throttle:30,1');
+    Route::put('/admin/knowledge-base/{article}', [HelpController::class, 'save'])->whereNumber('article')->middleware('throttle:30,1');
 });

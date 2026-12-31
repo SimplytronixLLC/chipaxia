@@ -22,9 +22,9 @@ class SupportTicketMail extends Mailable
     {
         return new Envelope(
             subject: 'Chipaxia Support: '
-                . $this->reference
-                . ' - '
-                . $this->heading
+                .$this->reference
+                .' - '
+                .$this->heading
         );
     }
 

@@ -3,6 +3,9 @@
 use App\Models\AlternateCandidate;
 use App\Models\Part;
 use App\Models\Replacement;
+use App\Services\AlternateDiscoveryService;
+use App\Services\DistributorInventory;
+use Illuminate\Support\Facades\DB;
 
 test('IC alternate discovery ranks matching catalog parts without publishing replacements', function () {
     $original = Part::create([
@@ -88,20 +91,20 @@ test('IC discovery does not rank candidates when no package or comparable specs 
 });
 
 test('ordering variants use fresh permitted inventory without combining distributors', function () {
-    config(['harvest.mouser_show_on_site'=>true, 'harvest.digikey.show_on_site'=>true]);
-    $base = ['manufacturer'=>'Texas Instruments','category'=>'Gate Drivers','description'=>'Test gate driver',
-        'specifications'=>['Package / Case'=>'8-HVSSOP']];
-    $original = Part::create($base + ['part_number'=>'UCC27523DGN']);
-    $variant = Part::create($base + ['part_number'=>'UCC27523DGNR']);
-    $inventory = app(\App\Services\DistributorInventory::class);
-    $inventory->capture($variant, ['_source'=>'Mouser','_availability'=>'1,200 In Stock','_moq'=>'1']);
-    $inventory->capture($variant, ['QuantityAvailable'=>900]);
-    $service = app(\App\Services\AlternateDiscoveryService::class);
+    config(['harvest.mouser_show_on_site' => true, 'harvest.digikey.show_on_site' => true]);
+    $base = ['manufacturer' => 'Texas Instruments', 'category' => 'Gate Drivers', 'description' => 'Test gate driver',
+        'specifications' => ['Package / Case' => '8-HVSSOP']];
+    $original = Part::create($base + ['part_number' => 'UCC27523DGN']);
+    $variant = Part::create($base + ['part_number' => 'UCC27523DGNR']);
+    $inventory = app(DistributorInventory::class);
+    $inventory->capture($variant, ['_source' => 'Mouser', '_availability' => '1,200 In Stock', '_moq' => '1']);
+    $inventory->capture($variant, ['QuantityAvailable' => 900]);
+    $service = app(AlternateDiscoveryService::class);
     $row = $service->orderingVariants($original, 1500)[0];
     expect($row['rank'])->toBe(2)->and($row['coverage'])->toBe(1200);
     expect($service->orderingVariants($original, 1000)[0]['rank'])->toBe(1);
-    \Illuminate\Support\Facades\DB::table('distributor_inventory')->update(['checked_at'=>now()->subDays(2)]);
+    DB::table('distributor_inventory')->update(['checked_at' => now()->subDays(2)]);
     expect($service->orderingVariants($original, 1000)[0]['rank'])->toBe(3);
-    config(['harvest.mouser_show_on_site'=>false, 'harvest.digikey.show_on_site'=>false]);
+    config(['harvest.mouser_show_on_site' => false, 'harvest.digikey.show_on_site' => false]);
     expect($service->orderingVariants($original, 1000)[0]['distributor_inventory'])->toBe([]);
 });

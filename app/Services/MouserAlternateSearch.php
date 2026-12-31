@@ -35,13 +35,13 @@ class MouserAlternateSearch
                 $results[] = $row;
             }
         }
+
         return ['references' => array_unique($references), 'products' => $results];
     }
 
     public function exactProducts(Part $part): array
     {
-        return array_values(array_filter($this->lookup($part->part_number), fn ($row) =>
-            strcasecmp($row['ManufacturerPartNumber'] ?? '', $part->part_number) === 0
+        return array_values(array_filter($this->lookup($part->part_number), fn ($row) => strcasecmp($row['ManufacturerPartNumber'] ?? '', $part->part_number) === 0
             && PartHarvester::makerKey($row['Manufacturer'] ?? '') === PartHarvester::makerKey($part->manufacturer)));
     }
 
@@ -51,6 +51,7 @@ class MouserAlternateSearch
         if ($key === '') {
             throw new RuntimeException('Mouser key missing.');
         }
+
         return Cache::lock('harvest:call', 60)->block(45, function () use ($reference, $key) {
             if (HarvestLog::callsToday() >= (int) config('harvest.daily_calls')) {
                 throw new RuntimeException('Mouser daily limit reached.');
@@ -74,6 +75,7 @@ class MouserAlternateSearch
             if ($error) {
                 throw new RuntimeException($error);
             }
+
             return $rows;
         });
     }

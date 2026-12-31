@@ -265,6 +265,7 @@ class PartCandidateController extends Controller
 
         return back();
     }
+
     /** The review queue, optionally narrowed by part number or maker. */
     private function pending(string $search): Builder
     {

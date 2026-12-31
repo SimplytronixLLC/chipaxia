@@ -76,7 +76,6 @@ function submit(id: number) {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-col gap-6 p-4 md:p-6">
-
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold tracking-tight">
@@ -105,10 +104,10 @@ function submit(id: number) {
             </div>
 
             <template v-else>
-
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
                         <p class="text-sm text-muted-foreground">
                             Open RFQs on this page
                         </p>
@@ -117,7 +116,9 @@ function submit(id: number) {
                         </p>
                     </div>
 
-                    <div class="rounded-xl border bg-card p-5 text-card-foreground">
+                    <div
+                        class="rounded-xl border bg-card p-5 text-card-foreground"
+                    >
                         <p class="text-sm text-muted-foreground">
                             Offers displayed
                         </p>
@@ -133,9 +134,7 @@ function submit(id: number) {
                         <p class="text-sm text-muted-foreground">
                             Purchase Orders
                         </p>
-                        <p class="mt-2 font-semibold">
-                            View Orders
-                        </p>
+                        <p class="mt-2 font-semibold">View Orders</p>
                     </Link>
 
                     <Link
@@ -145,15 +144,13 @@ function submit(id: number) {
                         <p class="text-sm text-muted-foreground">
                             Finance & Payments
                         </p>
-                        <p class="mt-2 font-semibold">
-                            View Statements
-                        </p>
+                        <p class="mt-2 font-semibold">View Statements</p>
                     </Link>
-
                 </div>
 
-                <section class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
-
+                <section
+                    class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
+                >
                     <div>
                         <h2 class="text-lg font-semibold">
                             Incoming RFQ Invitations
@@ -167,9 +164,7 @@ function submit(id: number) {
                         v-if="!requirements?.data.length"
                         class="rounded-lg border border-dashed px-4 py-12 text-center"
                     >
-                        <h3 class="font-medium">
-                            No open RFQ invitations
-                        </h3>
+                        <h3 class="font-medium">No open RFQ invitations</h3>
                         <p class="mt-2 text-sm text-muted-foreground">
                             New sourcing opportunities will appear here.
                         </p>
@@ -180,7 +175,9 @@ function submit(id: number) {
                         :key="r.id"
                         class="space-y-4 rounded-lg border p-4"
                     >
-                        <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3"
+                        >
                             <div>
                                 <h3 class="font-semibold">
                                     {{ r.part_number }}
@@ -285,7 +282,11 @@ function submit(id: number) {
                                     :disabled="form.processing"
                                     class="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
                                 >
-                                    {{ form.processing ? 'Submitting...' : 'Send Offer' }}
+                                    {{
+                                        form.processing
+                                            ? 'Submitting...'
+                                            : 'Send Offer'
+                                    }}
                                 </button>
 
                                 <button
@@ -319,11 +320,11 @@ function submit(id: number) {
                     </div>
                 </section>
 
-                <section class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
+                <section
+                    class="space-y-4 rounded-xl border bg-card p-5 text-card-foreground"
+                >
                     <div>
-                        <h2 class="text-lg font-semibold">
-                            My Quotations
-                        </h2>
+                        <h2 class="text-lg font-semibold">My Quotations</h2>
                         <p class="text-sm text-muted-foreground">
                             Track your submitted offers.
                         </p>
@@ -333,16 +334,16 @@ function submit(id: number) {
                         v-if="!offers.length"
                         class="rounded-lg border border-dashed px-4 py-12 text-center"
                     >
-                        <h3 class="font-medium">
-                            No quotations submitted
-                        </h3>
+                        <h3 class="font-medium">No quotations submitted</h3>
                         <p class="mt-2 text-sm text-muted-foreground">
                             Your submitted offers will appear here.
                         </p>
                     </div>
 
                     <div v-else class="overflow-x-auto">
-                        <table class="w-full whitespace-nowrap text-left text-sm">
+                        <table
+                            class="w-full text-left text-sm whitespace-nowrap"
+                        >
                             <thead class="bg-muted text-muted-foreground">
                                 <tr>
                                     <th class="p-3">Part Number</th>
@@ -363,11 +364,11 @@ function submit(id: number) {
                                     <td class="p-3">
                                         {{ o.available_quantity }}
                                     </td>
+                                    <td class="p-3">USD {{ o.cost }}</td>
                                     <td class="p-3">
-                                        USD {{ o.cost }}
-                                    </td>
-                                    <td class="p-3">
-                                        <span class="rounded-full border px-3 py-1 text-xs capitalize">
+                                        <span
+                                            class="rounded-full border px-3 py-1 text-xs capitalize"
+                                        >
                                             {{ o.status }}
                                         </span>
                                     </td>
@@ -376,7 +377,6 @@ function submit(id: number) {
                         </table>
                     </div>
                 </section>
-
             </template>
         </div>
     </AppLayout>

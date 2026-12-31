@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Support;
 
 use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
-use App\Services\SupportTicketService;
 use App\Services\SupportAttachmentService;
+use App\Services\SupportTicketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -32,7 +32,7 @@ class TicketController extends Controller
         $query = SupportTicket::query()
             ->where('user_id', $request->user()->id);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
 
             $query->where(function ($query) use ($search) {
@@ -41,11 +41,11 @@ class TicketController extends Controller
             });
         }
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        if (!empty($filters['category'])) {
+        if (! empty($filters['category'])) {
             $query->where('category', $filters['category']);
         }
 
@@ -65,7 +65,7 @@ class TicketController extends Controller
                 'last_reply_at' => $ticket->last_reply_at?->toIso8601String(),
                 'unread' => $ticket->last_reply_at
                     && (
-                        !$ticket->user_read_at
+                        ! $ticket->user_read_at
                         || $ticket->last_reply_at->gt($ticket->user_read_at)
                     ),
             ]);

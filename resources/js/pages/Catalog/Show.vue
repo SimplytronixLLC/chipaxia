@@ -88,21 +88,54 @@ type ReplacementItem = {
     } | null;
 };
 
-type SpecComparison = Record<string, { original: string | null; candidate: string | null; status: string }>;
+type SpecComparison = Record<
+    string,
+    { original: string | null; candidate: string | null; status: string }
+>;
 
 const props = defineProps<{
     part: PartItem;
     offers: OfferItem[];
     replacements: ReplacementItem[];
     required_quantity: number;
-    ordering_variants: { part_id: number; part_number: string; manufacturer: string; stock: number; lead_time_days: number | null; rank: number; coverage: number; spec_comparison: SpecComparison; distributor_inventory: {provider: string; quantity: number | null; moq: number | null; checked_at: string; fresh: boolean}[] }[];
-    discovered_alternates: { id: number; part_id: number; part_number: string; manufacturer: string; package_type: string | null; spec_comparison: SpecComparison; stock: number; price: string | null }[];
+    ordering_variants: {
+        part_id: number;
+        part_number: string;
+        manufacturer: string;
+        stock: number;
+        lead_time_days: number | null;
+        rank: number;
+        coverage: number;
+        spec_comparison: SpecComparison;
+        distributor_inventory: {
+            provider: string;
+            quantity: number | null;
+            moq: number | null;
+            checked_at: string;
+            fresh: boolean;
+        }[];
+    }[];
+    discovered_alternates: {
+        id: number;
+        part_id: number;
+        part_number: string;
+        manufacturer: string;
+        package_type: string | null;
+        spec_comparison: SpecComparison;
+        stock: number;
+        price: string | null;
+    }[];
     used_as_replacement: ReplacementItem[];
     related_parts: PartItem[];
 }>();
 
 const requestedQuantity = ref(props.required_quantity ?? 100);
-const updateQuantity = () => router.get(`/catalog/${props.part.id}`, {qty: requestedQuantity.value}, {preserveScroll: true});
+const updateQuantity = () =>
+    router.get(
+        `/catalog/${props.part.id}`,
+        { qty: requestedQuantity.value },
+        { preserveScroll: true },
+    );
 
 const user = computed(() => usePage().props.auth.user);
 const rfqHref = computed(
@@ -169,7 +202,18 @@ const toggleWatch = () => {
                         <span
                             class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                         >
-                            <a v-if="props.part.manufacturer && !props.part.manufacturer.includes('/')" :href="'/directory/manufacturers/' + encodeURIComponent(props.part.manufacturer)" class="hover:underline">{{ props.part.manufacturer }}</a>
+                            <a
+                                v-if="
+                                    props.part.manufacturer &&
+                                    !props.part.manufacturer.includes('/')
+                                "
+                                :href="
+                                    '/directory/manufacturers/' +
+                                    encodeURIComponent(props.part.manufacturer)
+                                "
+                                class="hover:underline"
+                                >{{ props.part.manufacturer }}</a
+                            >
                             <span v-else>{{ props.part.manufacturer }}</span>
                         </span>
                         <span
@@ -239,8 +283,24 @@ const toggleWatch = () => {
                     <p
                         class="mt-1 text-xl font-semibold text-foreground tabular-nums"
                     >
-                        {{ (props.part.total_stock || props.part.planning_quantity) ? formatNumber(props.part.total_stock || props.part.planning_quantity || 0) + ' pcs' : 'Quantity on request' }}
-                        <span v-if="props.part.total_stock || props.part.planning_quantity" class="block text-xs font-normal text-muted-foreground">Subject to confirmation</span>
+                        {{
+                            props.part.total_stock ||
+                            props.part.planning_quantity
+                                ? formatNumber(
+                                      props.part.total_stock ||
+                                          props.part.planning_quantity ||
+                                          0,
+                                  ) + ' pcs'
+                                : 'Quantity on request'
+                        }}
+                        <span
+                            v-if="
+                                props.part.total_stock ||
+                                props.part.planning_quantity
+                            "
+                            class="block text-xs font-normal text-muted-foreground"
+                            >Subject to confirmation</span
+                        >
                     </p>
                 </div>
                 <div class="rounded-lg border border-border bg-card p-4">
@@ -398,8 +458,12 @@ const toggleWatch = () => {
                         </div>
                     </div>
 
-                    <p v-if="props.part.specs_source" class="mt-2 text-xs text-muted-foreground">
-                        Specification data includes information from {{ props.part.specs_source }}.
+                    <p
+                        v-if="props.part.specs_source"
+                        class="mt-2 text-xs text-muted-foreground"
+                    >
+                        Specification data includes information from
+                        {{ props.part.specs_source }}.
                     </p>
 
                     <Dialog>
@@ -566,7 +630,9 @@ const toggleWatch = () => {
                     class="flex items-center gap-2 text-lg font-semibold text-foreground"
                 >
                     <GitCompareArrows class="size-5 text-brand" />
-                    Drop-in Replacements &amp; Cross-References ({{ props.replacements.length }})
+                    Drop-in Replacements &amp; Cross-References ({{
+                        props.replacements.length
+                    }})
                 </h2>
 
                 <div class="mt-4 space-y-3">
@@ -623,59 +689,252 @@ const toggleWatch = () => {
                     </div>
 
                     <div
-                        v-if="props.replacements.length === 0 && props.discovered_alternates.length === 0 && !props.ordering_variants?.length"
+                        v-if="
+                            props.replacements.length === 0 &&
+                            props.discovered_alternates.length === 0 &&
+                            !props.ordering_variants?.length
+                        "
                         class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
                     >
                         No cross-references published for this part yet. Request
                         an engineering cross-reference through the RFQ form.
                     </div>
                 </div>
-                <div v-if="props.ordering_variants?.length" class="mt-6 space-y-3">
-                    <h3 class="text-sm font-semibold">Ordering &amp; packaging alternatives</h3>
-                    <p class="text-sm text-muted-foreground">Known ordering-code matches. Confirm packing, MOQ and assembly requirements before BOM substitution. Catalog stock includes verified, non-demo lots only. Distributor stock is reported separately and is not reserved.</p>
-                    <form class="flex items-end gap-2" @submit.prevent="updateQuantity">
-                        <label class="text-sm">Required quantity
-                            <input v-model.number="requestedQuantity" type="number" min="1" max="100000000" required class="block rounded border border-border bg-card p-2" />
+                <div
+                    v-if="props.ordering_variants?.length"
+                    class="mt-6 space-y-3"
+                >
+                    <h3 class="text-sm font-semibold">
+                        Ordering &amp; packaging alternatives
+                    </h3>
+                    <p class="text-sm text-muted-foreground">
+                        Known ordering-code matches. Confirm packing, MOQ and
+                        assembly requirements before BOM substitution. Catalog
+                        stock includes verified, non-demo lots only. Distributor
+                        stock is reported separately and is not reserved.
+                    </p>
+                    <form
+                        class="flex items-end gap-2"
+                        @submit.prevent="updateQuantity"
+                    >
+                        <label class="text-sm"
+                            >Required quantity
+                            <input
+                                v-model.number="requestedQuantity"
+                                type="number"
+                                min="1"
+                                max="100000000"
+                                required
+                                class="block rounded border border-border bg-card p-2"
+                            />
                         </label>
-                        <button type="submit" class="rounded border border-border px-3 py-2 text-sm">Rank alternatives</button>
+                        <button
+                            type="submit"
+                            class="rounded border border-border px-3 py-2 text-sm"
+                        >
+                            Rank alternatives
+                        </button>
                     </form>
-                    <div v-for="variant in props.ordering_variants" :key="variant.part_id" class="rounded-xl border border-border bg-card p-4">
-                        <Link :href="`/catalog/${variant.part_id}`" class="block font-mono font-semibold hover:text-brand">{{ variant.part_number }}</Link>
-                        <p class="text-sm text-muted-foreground">{{ variant.manufacturer }}</p>
-                        <p class="mt-2 text-sm">{{ variant.stock > 0 ? formatNumber(variant.stock) + ' pcs verified listed stock' : 'No verified stock listed' }}<span v-if="variant.lead_time_days !== null"> · Lead time from {{ variant.lead_time_days }} days</span></p>
-                        <p class="mt-2 text-sm font-medium">{{ variant.rank === 0 ? 'Catalog lot covers requested quantity' : variant.rank === 1 ? 'Distributor reports sufficient quantity and MOQ' : variant.rank === 2 ? 'Partial availability or MOQ unconfirmed' : 'No current positive availability confirmed' }}</p>
-                        <p v-for="snapshot in variant.distributor_inventory" :key="snapshot.provider" class="mt-1 text-sm text-muted-foreground">
-                            {{ snapshot.provider }}: {{ snapshot.quantity === null ? 'Quantity unknown' : formatNumber(snapshot.quantity) + ' pcs' }} · {{ snapshot.fresh ? 'Reported' : 'Stale' }} · {{ snapshot.checked_at }} · MOQ {{ snapshot.moq ?? 'unknown' }}
+                    <div
+                        v-for="variant in props.ordering_variants"
+                        :key="variant.part_id"
+                        class="rounded-xl border border-border bg-card p-4"
+                    >
+                        <Link
+                            :href="`/catalog/${variant.part_id}`"
+                            class="block font-mono font-semibold hover:text-brand"
+                            >{{ variant.part_number }}</Link
+                        >
+                        <p class="text-sm text-muted-foreground">
+                            {{ variant.manufacturer }}
+                        </p>
+                        <p class="mt-2 text-sm">
+                            {{
+                                variant.stock > 0
+                                    ? formatNumber(variant.stock) +
+                                      ' pcs verified listed stock'
+                                    : 'No verified stock listed'
+                            }}<span v-if="variant.lead_time_days !== null">
+                                · Lead time from
+                                {{ variant.lead_time_days }} days</span
+                            >
+                        </p>
+                        <p class="mt-2 text-sm font-medium">
+                            {{
+                                variant.rank === 0
+                                    ? 'Catalog lot covers requested quantity'
+                                    : variant.rank === 1
+                                      ? 'Distributor reports sufficient quantity and MOQ'
+                                      : variant.rank === 2
+                                        ? 'Partial availability or MOQ unconfirmed'
+                                        : 'No current positive availability confirmed'
+                            }}
+                        </p>
+                        <p
+                            v-for="snapshot in variant.distributor_inventory"
+                            :key="snapshot.provider"
+                            class="mt-1 text-sm text-muted-foreground"
+                        >
+                            {{ snapshot.provider }}:
+                            {{
+                                snapshot.quantity === null
+                                    ? 'Quantity unknown'
+                                    : formatNumber(snapshot.quantity) + ' pcs'
+                            }}
+                            · {{ snapshot.fresh ? 'Reported' : 'Stale' }} ·
+                            {{ snapshot.checked_at }} · MOQ
+                            {{ snapshot.moq ?? 'unknown' }}
                         </p>
                         <details class="mt-3 text-sm" open>
-                            <summary class="cursor-pointer font-medium">Technical specification comparison</summary>
+                            <summary class="cursor-pointer font-medium">
+                                Technical specification comparison
+                            </summary>
                             <div class="mt-2 overflow-x-auto">
                                 <table class="w-full text-left text-xs">
-                                    <thead><tr class="border-b border-border"><th class="p-2">Specification</th><th class="p-2">Original</th><th class="p-2">Alternative</th><th class="p-2">Comparison</th></tr></thead>
-                                    <tbody><tr v-for="(spec, name) in variant.spec_comparison" :key="name" class="border-b border-border"><td class="p-2 capitalize">{{ name }}</td><td class="p-2">{{ spec.original ?? 'Not published' }}</td><td class="p-2">{{ spec.candidate ?? 'Not published' }}</td><td class="p-2">{{ spec.status }}</td></tr></tbody>
+                                    <thead>
+                                        <tr class="border-b border-border">
+                                            <th class="p-2">Specification</th>
+                                            <th class="p-2">Original</th>
+                                            <th class="p-2">Alternative</th>
+                                            <th class="p-2">Comparison</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="(
+                                                spec, name
+                                            ) in variant.spec_comparison"
+                                            :key="name"
+                                            class="border-b border-border"
+                                        >
+                                            <td class="p-2 capitalize">
+                                                {{ name }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{
+                                                    spec.original ??
+                                                    'Not published'
+                                                }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{
+                                                    spec.candidate ??
+                                                    'Not published'
+                                                }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{ spec.status }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
                                 </table>
-                                <p v-if="!Object.keys(variant.spec_comparison).length" class="p-2 text-muted-foreground">No public comparison specifications available.</p>
+                                <p
+                                    v-if="
+                                        !Object.keys(variant.spec_comparison)
+                                            .length
+                                    "
+                                    class="p-2 text-muted-foreground"
+                                >
+                                    No public comparison specifications
+                                    available.
+                                </p>
                             </div>
                         </details>
-                        <Link :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=${props.required_quantity}`" class="mt-2 inline-block text-sm font-semibold text-brand">Request quote</Link>
+                        <Link
+                            :href="`/rfq?part=${encodeURIComponent(variant.part_number)}&qty=${props.required_quantity}`"
+                            class="mt-2 inline-block text-sm font-semibold text-brand"
+                            >Request quote</Link
+                        >
                     </div>
                 </div>
-                <div v-if="props.discovered_alternates.length" class="mt-6 space-y-3">
-                    <h3 class="text-sm font-semibold">Automatically discovered potential alternatives</h3>
-                    <p class="text-sm text-muted-foreground">Engineering review required. These are catalog matches, not verified drop-ins. Confirm pinout, footprint and electrical limits before use.</p>
-                    <div v-for="alternate in props.discovered_alternates" :key="alternate.id" class="rounded-xl border border-border bg-card p-4">
-                        <StatusPill kind="confidence" value="engineering_review" />
-                        <Link :href="`/catalog/${alternate.part_id}`" class="mt-2 block font-mono font-semibold hover:text-brand">{{ alternate.part_number }}</Link>
-                        <p class="text-sm text-muted-foreground">{{ alternate.manufacturer }} · {{ alternate.package_type }}</p>
-                        <p class="mt-2 text-sm">Listed stock: {{ formatNumber(alternate.stock) }} pcs · Indicative price: {{ formatMoney(alternate.price) }}</p>
+                <div
+                    v-if="props.discovered_alternates.length"
+                    class="mt-6 space-y-3"
+                >
+                    <h3 class="text-sm font-semibold">
+                        Automatically discovered potential alternatives
+                    </h3>
+                    <p class="text-sm text-muted-foreground">
+                        Engineering review required. These are catalog matches,
+                        not verified drop-ins. Confirm pinout, footprint and
+                        electrical limits before use.
+                    </p>
+                    <div
+                        v-for="alternate in props.discovered_alternates"
+                        :key="alternate.id"
+                        class="rounded-xl border border-border bg-card p-4"
+                    >
+                        <StatusPill
+                            kind="confidence"
+                            value="engineering_review"
+                        />
+                        <Link
+                            :href="`/catalog/${alternate.part_id}`"
+                            class="mt-2 block font-mono font-semibold hover:text-brand"
+                            >{{ alternate.part_number }}</Link
+                        >
+                        <p class="text-sm text-muted-foreground">
+                            {{ alternate.manufacturer }} ·
+                            {{ alternate.package_type }}
+                        </p>
+                        <p class="mt-2 text-sm">
+                            Listed stock:
+                            {{ formatNumber(alternate.stock) }} pcs · Indicative
+                            price: {{ formatMoney(alternate.price) }}
+                        </p>
                         <details class="mt-3 text-sm" open>
-                            <summary class="cursor-pointer font-medium">Technical specification comparison</summary>
+                            <summary class="cursor-pointer font-medium">
+                                Technical specification comparison
+                            </summary>
                             <div class="mt-2 overflow-x-auto">
                                 <table class="w-full text-left text-xs">
-                                    <thead><tr class="border-b border-border"><th class="p-2">Specification</th><th class="p-2">Original</th><th class="p-2">Alternative</th><th class="p-2">Comparison</th></tr></thead>
-                                    <tbody><tr v-for="(spec, name) in alternate.spec_comparison" :key="name" class="border-b border-border"><td class="p-2 capitalize">{{ name }}</td><td class="p-2">{{ spec.original ?? 'Not published' }}</td><td class="p-2">{{ spec.candidate ?? 'Not published' }}</td><td class="p-2">{{ spec.status }}</td></tr></tbody>
+                                    <thead>
+                                        <tr class="border-b border-border">
+                                            <th class="p-2">Specification</th>
+                                            <th class="p-2">Original</th>
+                                            <th class="p-2">Alternative</th>
+                                            <th class="p-2">Comparison</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="(
+                                                spec, name
+                                            ) in alternate.spec_comparison"
+                                            :key="name"
+                                            class="border-b border-border"
+                                        >
+                                            <td class="p-2 capitalize">
+                                                {{ name }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{
+                                                    spec.original ??
+                                                    'Not published'
+                                                }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{
+                                                    spec.candidate ??
+                                                    'Not published'
+                                                }}
+                                            </td>
+                                            <td class="p-2">
+                                                {{ spec.status }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
                                 </table>
-                                <p v-if="!Object.keys(alternate.spec_comparison).length" class="p-2 text-muted-foreground">No public comparison specifications available.</p>
+                                <p
+                                    v-if="
+                                        !Object.keys(alternate.spec_comparison)
+                                            .length
+                                    "
+                                    class="p-2 text-muted-foreground"
+                                >
+                                    No public comparison specifications
+                                    available.
+                                </p>
                             </div>
                         </details>
                     </div>
@@ -780,9 +1039,10 @@ const toggleWatch = () => {
                     Network sourcing assurance
                 </h3>
                 <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Chipaxia sources components through OEM excess, factory surplus,
-                    and authorized channels. Network availability is subject to
-                    supplier confirmation, with sourcing handled confidentially.
+                    Chipaxia sources components through OEM excess, factory
+                    surplus, and authorized channels. Network availability is
+                    subject to supplier confirmation, with sourcing handled
+                    confidentially.
                 </p>
                 <Link
                     href="/model"

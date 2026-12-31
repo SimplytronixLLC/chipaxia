@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use Closure;
 use App\Models\Part;
 use App\Models\PartCandidate;
 use App\Models\Replacement;
 use App\Models\StockOffer;
 use App\Support\SqlDumpReader;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
@@ -189,6 +189,7 @@ class CatalogImportService
                     fn ($h) => Str::of((string) $h)->lower()->trim()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->toString(),
                     $row
                 );
+
                 continue;
             }
 
@@ -229,6 +230,7 @@ class CatalogImportService
                 if (count($errors) < 100) {
                     $errors[] = "Row {$rowNumber}: {$e->getMessage()}";
                 }
+
                 continue;
             }
 
@@ -415,6 +417,7 @@ class CatalogImportService
                         'updated_at',
                     ]
                 );
+
                 return count($batch);
             }
 
@@ -425,6 +428,7 @@ class CatalogImportService
                     ['lot_code'],
                     ['part_id', 'supplier_code', 'source_type', 'quantity', 'unit_price', 'date_code', 'updated_at']
                 );
+
                 return count($batch);
             }
 
@@ -576,6 +580,7 @@ class CatalogImportService
         $rawLead = (string) ($payload['LeadTime'] ?? $payload['lead_time'] ?? '');
         if ($rawLead !== '' && preg_match('/(\d+)\s*(week|wk|day|d)/i', $rawLead, $m)) {
             $num = (int) $m[1];
+
             return str_starts_with(strtolower($m[2]), 'w')
                 ? $num
                 : max(1, (int) ceil($num / 7));

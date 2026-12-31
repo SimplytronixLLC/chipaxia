@@ -21,7 +21,7 @@ class ErpHealthCheck
             'message' => 'ERP integration is disabled.',
         ];
 
-        if (!config('erp.enabled')) {
+        if (! config('erp.enabled')) {
             return $result;
         }
 
@@ -51,5 +51,4 @@ class ErpHealthCheck
 
         return $result;
     }
-
 }

@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import {
-    Paperclip,
-    FileText,
-    X,
-    Upload,
-} from '@lucide/vue';
+import { Paperclip, FileText, X, Upload } from '@lucide/vue';
 
-const props = withDefaults(defineProps<{
-    modelValue: File[];
-    disabled?: boolean;
-    errors?: string[];
-    progress?: number | null;
-}>(), {
-    disabled: false,
-    errors: () => [],
-    progress: null,
-});
+const props = withDefaults(
+    defineProps<{
+        modelValue: File[];
+        disabled?: boolean;
+        errors?: string[];
+        progress?: number | null;
+    }>(),
+    {
+        disabled: false,
+        errors: () => [],
+        progress: null,
+    },
+);
 
 const emit = defineEmits<{
     'update:modelValue': [files: File[]];
@@ -28,13 +26,9 @@ const localErrors = ref<string[]>([]);
 const maxFiles = 5;
 const maxSize = 10 * 1024 * 1024;
 
-const allowedExtensions = [
-    'png', 'jpg', 'jpeg', 'pdf', 'txt', 'log',
-];
+const allowedExtensions = ['png', 'jpg', 'jpeg', 'pdf', 'txt', 'log'];
 
-const remaining = computed(
-    () => maxFiles - props.modelValue.length
-);
+const remaining = computed(() => maxFiles - props.modelValue.length);
 
 function formatSize(bytes: number): string {
     if (bytes >= 1024 * 1024) {
@@ -56,37 +50,28 @@ function selectFiles(event: Event) {
     localErrors.value = [];
 
     for (const file of selected) {
-        const extension = file.name
-            .split('.')
-            .pop()
-            ?.toLowerCase() ?? '';
+        const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
 
         if (!allowedExtensions.includes(extension)) {
-            localErrors.value.push(
-                `${file.name}: unsupported file type.`
-            );
+            localErrors.value.push(`${file.name}: unsupported file type.`);
             continue;
         }
 
         if (file.size > maxSize) {
-            localErrors.value.push(
-                `${file.name}: exceeds the 10 MB limit.`
-            );
+            localErrors.value.push(`${file.name}: exceeds the 10 MB limit.`);
             continue;
         }
 
         if (files.length >= maxFiles) {
-            localErrors.value.push(
-                'A maximum of five attachments is allowed.'
-            );
+            localErrors.value.push('A maximum of five attachments is allowed.');
             break;
         }
 
         const duplicate = files.some(
-            existing =>
+            (existing) =>
                 existing.name === file.name &&
                 existing.size === file.size &&
-                existing.lastModified === file.lastModified
+                existing.lastModified === file.lastModified,
         );
 
         if (duplicate) {
@@ -105,7 +90,7 @@ function removeFile(index: number) {
 
     emit(
         'update:modelValue',
-        props.modelValue.filter((_, i) => i !== index)
+        props.modelValue.filter((_, i) => i !== index),
     );
 
     localErrors.value = [];
@@ -138,18 +123,15 @@ function removeFile(index: number) {
         <button
             type="button"
             :disabled="disabled || remaining <= 0"
-            class="flex w-full flex-col items-center gap-2
-                   rounded-lg border border-dashed p-5
-                   text-sm transition hover:opacity-80
-                   disabled:cursor-not-allowed disabled:opacity-50"
+            class="flex w-full flex-col items-center gap-2 rounded-lg border border-dashed p-5 text-sm transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
             @click="input?.click()"
         >
             <Upload class="size-6 opacity-60" />
 
             <span class="font-medium">
-                {{ remaining > 0
-                    ? 'Choose files'
-                    : 'Attachment limit reached' }}
+                {{
+                    remaining > 0 ? 'Choose files' : 'Attachment limit reached'
+                }}
             </span>
 
             <span class="text-center text-xs opacity-70">
@@ -168,7 +150,7 @@ function removeFile(index: number) {
                 <FileText class="size-5 shrink-0 opacity-60" />
 
                 <div class="min-w-0 flex-1">
-                    <p class="break-all text-sm font-medium">
+                    <p class="text-sm font-medium break-all">
                         {{ file.name }}
                     </p>
 
@@ -181,10 +163,7 @@ function removeFile(index: number) {
                     type="button"
                     :disabled="disabled"
                     :aria-label="`Remove ${file.name}`"
-                    class="rounded-md p-1.5
-                           hover:bg-red-500/10
-                           hover:text-red-600
-                           disabled:opacity-50"
+                    class="rounded-md p-1.5 hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50"
                     @click="removeFile(index)"
                 >
                     <X class="size-4" />
@@ -202,7 +181,7 @@ function removeFile(index: number) {
                 <div
                     class="h-full rounded-full bg-blue-600 transition-all"
                     :style="{
-                        width: `${Math.max(0, Math.min(100, progress))}%`
+                        width: `${Math.max(0, Math.min(100, progress))}%`,
                     }"
                 />
             </div>
@@ -210,8 +189,7 @@ function removeFile(index: number) {
 
         <div
             v-if="localErrors.length || errors.length"
-            class="space-y-1 rounded-md border border-red-500/30
-                   bg-red-500/5 p-3 text-xs text-red-600"
+            class="space-y-1 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600"
             role="alert"
         >
             <p
@@ -223,8 +201,8 @@ function removeFile(index: number) {
         </div>
 
         <p class="text-xs opacity-70">
-            Do not upload passwords, authentication codes
-            or sensitive payment credentials.
+            Do not upload passwords, authentication codes or sensitive payment
+            credentials.
         </p>
     </div>
 </template>

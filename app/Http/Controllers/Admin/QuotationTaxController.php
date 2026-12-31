@@ -47,6 +47,7 @@ final class QuotationTaxController extends Controller
                 'event' => 'tax_confirmed', 'details' => json_encode($audit, JSON_THROW_ON_ERROR), 'created_at' => now(),
             ]);
         });
+
         return redirect()->route('admin.quotations.index');
     }
 }

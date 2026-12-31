@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('sales_quotations', function (Blueprint $table) {
@@ -39,7 +40,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('unit_cost_scaled');
             $table->unsignedBigInteger('unit_price_scaled');
             $table->timestamps();
-            $table->unique(['sales_quotation_id','position']);
+            $table->unique(['sales_quotation_id', 'position']);
         });
         Schema::create('sales_quotation_events', function (Blueprint $table) {
             $table->id();

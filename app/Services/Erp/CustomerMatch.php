@@ -2,6 +2,7 @@
 
 namespace App\Services\Erp;
 
+use App\Models\ErpRfqLink;
 use App\Models\SourcingRequest;
 use RuntimeException;
 
@@ -23,7 +24,7 @@ class CustomerMatch
         for ($page = 0; $page < 100; $page++) {
             $rows = $this->client->thirdParties(100, $page);
             foreach ($rows as $row) {
-                if (!is_array($row) || !isset($row['id'], $row['name']) || !is_scalar($row['id']) || !is_string($row['name'])) {
+                if (! is_array($row) || ! isset($row['id'], $row['name']) || ! is_scalar($row['id']) || ! is_string($row['name'])) {
                     throw new RuntimeException('Invalid ERP customer list.');
                 }
                 $id = (string) $row['id'];
@@ -54,6 +55,7 @@ class CustomerMatch
                 ];
             }
         }
+
         return ['status' => 'review', 'reason' => 'Scan limit reached; results incomplete', 'candidates' => $matches, 'scanned' => count($seen)];
     }
 
@@ -68,7 +70,7 @@ class CustomerMatch
         for ($page = 0; $page < 100; $page++) {
             $rows = $this->client->contacts(100, $page);
             foreach ($rows as $row) {
-                if (!is_array($row) || !isset($row['id']) || !is_scalar($row['id'])) {
+                if (! is_array($row) || ! isset($row['id']) || ! is_scalar($row['id'])) {
                     throw new RuntimeException('Invalid ERP contact list.');
                 }
                 $id = (string) $row['id'];
@@ -86,13 +88,13 @@ class CustomerMatch
             }
         }
 
-        $linked = \App\Models\ErpRfqLink::whereHas('sourcingRequest', function ($query) use ($rfq) {
+        $linked = ErpRfqLink::whereHas('sourcingRequest', function ($query) use ($rfq) {
             $query->whereRaw('LOWER(contact_email) = ?', [mb_strtolower(trim($rfq->contact_email))])
                 ->orWhereRaw('LOWER(company) = ?', [mb_strtolower(trim($rfq->company))]);
         })->get(['sourcing_request_id', 'erp_thirdparty_id', 'erp_contact_id', 'status']);
 
         return [
-            'status' => $company['status'] === 'no_exact_match' && $complete && !$matches && $linked->isEmpty()
+            'status' => $company['status'] === 'no_exact_match' && $complete && ! $matches && $linked->isEmpty()
                 ? 'no_exact_match' : 'review',
             'company' => $company,
             'contact_candidates' => $matches,

@@ -58,7 +58,7 @@ class SupportAttachmentService
         )->validate();
 
         foreach ($files as $index => $file) {
-            if (!$file instanceof UploadedFile || !$file->isValid()) {
+            if (! $file instanceof UploadedFile || ! $file->isValid()) {
                 throw ValidationException::withMessages([
                     "attachments.$index" => 'Invalid uploaded file.',
                 ]);
@@ -71,16 +71,15 @@ class SupportAttachmentService
             $mime = $file->getMimeType();
 
             if (
-                !isset(self::ALLOWED_TYPES[$extension]) ||
-                !in_array(
+                ! isset(self::ALLOWED_TYPES[$extension]) ||
+                ! in_array(
                     $mime,
                     self::ALLOWED_TYPES[$extension],
                     true
                 )
             ) {
                 throw ValidationException::withMessages([
-                    "attachments.$index" =>
-                        'The file content does not match an allowed file type.',
+                    "attachments.$index" => 'The file content does not match an allowed file type.',
                 ]);
             }
         }
@@ -136,8 +135,7 @@ class SupportAttachmentService
                     > self::MAX_FILES
                 ) {
                     throw ValidationException::withMessages([
-                        'attachments' =>
-                            'A maximum of five attachments is allowed per message.',
+                        'attachments' => 'A maximum of five attachments is allowed per message.',
                     ]);
                 }
 

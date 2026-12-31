@@ -1,10 +1,13 @@
 <?php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
-    public function up(): void {
+return new class extends Migration
+{
+    public function up(): void
+    {
         Schema::create('medhoryn_requirements', function (Blueprint $table) {
             $table->id();
             $table->foreignId('contact_id')->constrained('medhoryn_contacts')->restrictOnDelete();
@@ -23,7 +26,9 @@ return new class extends Migration {
             $table->index(['contact_id', 'requirement_date']);
         });
     }
-    public function down(): void {
+
+    public function down(): void
+    {
         Schema::dropIfExists('medhoryn_requirements');
     }
 };

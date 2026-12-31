@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\AlternateCandidate;
 use App\Models\Part;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -30,8 +32,9 @@ class AlternateDiscoveryService
         $originalSpecs = $this->normalizeSpecs($original->specifications ?? []);
 
         $required = $this->requiredSpecs($original);
-        if (!$required || array_diff($required, array_keys($originalSpecs))) {
+        if (! $required || array_diff($required, array_keys($originalSpecs))) {
             AlternateCandidate::where('original_part_id', $original->id)->where('status', 'candidate')->update(['score' => 0]);
+
             return ['scanned' => 0, 'created' => 0, 'updated' => 0, 'rejected' => ['unsupported_or_missing_evidence' => 1]];
         }
 
@@ -57,29 +60,36 @@ class AlternateDiscoveryService
             }
 
             $candidateSpecs = $this->normalizeSpecs($candidate->specifications ?? []);
-            if (!isset($candidateSpecs['package case']) || $this->normalizeValue($originalSpecs['package case']) !== $this->normalizeValue($candidateSpecs['package case'])) {
+            if (! isset($candidateSpecs['package case']) || $this->normalizeValue($originalSpecs['package case']) !== $this->normalizeValue($candidateSpecs['package case'])) {
                 $rejected['package_prefilter']++;
+
                 continue;
             }
             if ($this->orderingKey($original) === $this->orderingKey($candidate)) {
                 $rejected['ordering_variant']++;
+
                 continue;
             }
-            if (!$this->firmwareCompatible($original, $candidate, $originalSpecs, $candidateSpecs)) {
+            if (! $this->firmwareCompatible($original, $candidate, $originalSpecs, $candidateSpecs)) {
                 $rejected['firmware_evidence'] = ($rejected['firmware_evidence'] ?? 0) + 1;
+
                 continue;
             }
             $comparison = $this->compare($original, $candidate, $originalSpecs);
             if ($this->hasGateDriverConflict($original, $comparison)) {
                 $rejected['critical_conflict']++;
+
                 continue;
             }
-            if (!$this->strongMatch($original, $comparison)) {
+            if (! $this->strongMatch($original, $comparison)) {
                 $rejected['insufficient_match']++;
+
                 continue;
             }
             $key = $this->orderingKey($candidate);
-            if (in_array($key, array_column($ranked, 2), true)) continue;
+            if (in_array($key, array_column($ranked, 2), true)) {
+                continue;
+            }
             $ranked[] = [$candidate->id, $comparison, $key];
             usort($ranked, fn ($a, $b) => ($b[1]['score'] <=> $a[1]['score']) ?: ($a[0] <=> $b[0]));
             $ranked = array_slice($ranked, 0, $keep);
@@ -97,7 +107,9 @@ class AlternateDiscoveryService
             ]);
             $wasNew = ! $record->exists;
 
-            if (!$wasNew && $record->status !== 'candidate') { continue; }
+            if (! $wasNew && $record->status !== 'candidate') {
+                continue;
+            }
             // Preserve human review decisions when discovery is rerun.
             $record->fill([
                 'score' => $comparison['score'],
@@ -122,7 +134,10 @@ class AlternateDiscoveryService
 
     public function missingDiscoverySpecs(Part $part): array
     {
-        if (!$this->isIc($part)) return [];
+        if (! $this->isIc($part)) {
+            return [];
+        }
+
         return array_values(array_diff($this->requiredSpecs($part), array_keys($this->normalizeSpecs($part->specifications ?? []))));
     }
 
@@ -134,8 +149,9 @@ class AlternateDiscoveryService
     public function hasDiscoveryEvidence(Part $part): bool
     {
         $required = $this->requiredSpecs($part);
+
         return $this->isIc($part) && $required !== []
-            && !array_diff($required, array_keys($this->normalizeSpecs($part->specifications ?? [])));
+            && ! array_diff($required, array_keys($this->normalizeSpecs($part->specifications ?? [])));
     }
 
     public function eligible(Part $part): bool
@@ -146,6 +162,7 @@ class AlternateDiscoveryService
     public function qualifies(Part $original, Part $candidate): bool
     {
         $comparison = $this->compare($original, $candidate, $this->normalizeSpecs($original->specifications ?? []));
+
         return $this->isIc($original) && $this->isIc($candidate)
             && $original->category === $candidate->category
             && $this->orderingKey($original) !== $this->orderingKey($candidate)
@@ -164,7 +181,7 @@ class AlternateDiscoveryService
     }
 
     /**
-     * @param array<string,mixed> $specs
+     * @param  array<string,mixed>  $specs
      * @return array<string,string>
      */
     private function normalizeSpecs(array $specs): array
@@ -185,7 +202,7 @@ class AlternateDiscoveryService
     }
 
     /**
-     * @param array<string,string> $originalSpecs
+     * @param  array<string,string>  $originalSpecs
      * @return array{score:float,compatibility:string,matched:array<string,array{original:string,candidate:string}>,different:array<string,array{original:string,candidate:string}>,unknown:array<int,string>}
      */
     private function compare(Part $original, Part $candidate, array $originalSpecs): array
@@ -198,6 +215,7 @@ class AlternateDiscoveryService
         foreach ($originalSpecs as $key => $value) {
             if (! array_key_exists($key, $candidateSpecs)) {
                 $unknown[] = $key;
+
                 continue;
             }
 
@@ -239,56 +257,71 @@ class AlternateDiscoveryService
             return false;
         }
         $required = $this->requiredSpecs($original);
-        return $required !== [] && !array_diff($required, array_keys($comparison['matched']));
+
+        return $required !== [] && ! array_diff($required, array_keys($comparison['matched']));
     }
 
     public function orderingVariants(Part $original, int $quantity = 100): array
     {
-        if (!$this->isIc($original)) return [];
+        if (! $this->isIc($original)) {
+            return [];
+        }
         $key = $this->orderingKey($original);
         $numbers = $this->orderingNumbers($original);
+
         return Part::whereIn('part_number', $numbers)->where('category', $original->category)
             ->where('id', '!=', $original->id)->with('activeStockOffers')->get()
             ->filter(fn ($part) => $this->qualifiesOrderingVariant($original, $part))->map(function ($part) use ($quantity, $original) {
                 $offers = $part->activeStockOffers->filter(fn ($offer) => $offer->is_verified
-                    && !str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
-                    && !str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
+                    && ! str_contains(strtoupper((string) $offer->lot_code), 'DEMO')
+                    && ! str_contains(strtoupper((string) $offer->supplier_code), 'DEMO')
                     && $offer->quantity > 0);
                 $providers = [];
-                if (config('harvest.mouser_show_on_site')) $providers[] = 'mouser';
-                if (config('harvest.digikey.show_on_site')) $providers[] = 'digikey';
-                $snapshots = \Illuminate\Support\Facades\DB::table('distributor_inventory')->where('part_id', $part->id)
+                if (config('harvest.mouser_show_on_site')) {
+                    $providers[] = 'mouser';
+                }
+                if (config('harvest.digikey.show_on_site')) {
+                    $providers[] = 'digikey';
+                }
+                $snapshots = DB::table('distributor_inventory')->where('part_id', $part->id)
                     ->whereIn('provider', $providers)->get()->map(function ($row) {
-                        return ['provider'=>$row->provider,'quantity'=>$row->quantity === null ? null : (int) $row->quantity,
-                            'moq'=>$row->moq === null ? null : (int) $row->moq,'checked_at'=>$row->checked_at,
-                            'fresh'=>\Illuminate\Support\Carbon::parse($row->checked_at)->between(now()->subDay(), now())];
+                        return ['provider' => $row->provider, 'quantity' => $row->quantity === null ? null : (int) $row->quantity,
+                            'moq' => $row->moq === null ? null : (int) $row->moq, 'checked_at' => $row->checked_at,
+                            'fresh' => Carbon::parse($row->checked_at)->between(now()->subDay(), now())];
                     });
                 $local = (int) ($offers->filter(fn ($offer) => $offer->moq <= $quantity)->max('quantity') ?? 0);
                 $fresh = $snapshots->filter(fn ($row) => $row['fresh'] && $row['quantity'] !== null);
                 $external = (int) ($fresh->filter(fn ($row) => $row['moq'] !== null && $row['moq'] <= $quantity)->max('quantity') ?? 0);
                 $reported = (int) ($fresh->max('quantity') ?? 0);
                 $rank = $local >= $quantity ? 0 : ($external >= $quantity ? 1 : (max($local, $reported) > 0 ? 2 : 3));
-                return ['part_id'=>$part->id,'part_number'=>$part->part_number,'manufacturer'=>$part->manufacturer,
-                    'stock'=>$offers->sum('quantity'),'lead_time_days'=>$offers->min('lead_time_days'),
-                    'distributor_inventory'=>$snapshots->values()->all(),'rank'=>$rank,'coverage'=>max($local,$external),
-                    'spec_comparison'=>$this->publicSpecComparison($original, $part)];
-            })->sortBy([['rank','asc'],['coverage','desc'],['part_id','asc']])->values()->all();
+
+                return ['part_id' => $part->id, 'part_number' => $part->part_number, 'manufacturer' => $part->manufacturer,
+                    'stock' => $offers->sum('quantity'), 'lead_time_days' => $offers->min('lead_time_days'),
+                    'distributor_inventory' => $snapshots->values()->all(), 'rank' => $rank, 'coverage' => max($local, $external),
+                    'spec_comparison' => $this->publicSpecComparison($original, $part)];
+            })->sortBy([['rank', 'asc'], ['coverage', 'desc'], ['part_id', 'asc']])->values()->all();
     }
 
     public function publicSpecComparison(Part $original, Part $candidate): array
     {
         $visible = function (Part $part): array {
-            if (strcasecmp((string) $part->specs_source, 'DigiKey') === 0 && !config('harvest.digikey.show_on_site')) return [];
-            if (strcasecmp((string) $part->specs_source, 'Mouser') === 0 && !config('harvest.mouser_show_on_site')) return [];
+            if (strcasecmp((string) $part->specs_source, 'DigiKey') === 0 && ! config('harvest.digikey.show_on_site')) {
+                return [];
+            }
+            if (strcasecmp((string) $part->specs_source, 'Mouser') === 0 && ! config('harvest.mouser_show_on_site')) {
+                return [];
+            }
+
             return $this->normalizeSpecs($part->specifications ?? []);
         };
         $a = $visible($original);
         $b = $visible($candidate);
         $rows = [];
         foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $key) {
-            $rows[$key] = ['original'=>$a[$key] ?? null, 'candidate'=>$b[$key] ?? null,
-                'status'=>!isset($a[$key], $b[$key]) ? 'Not published' : ($this->normalizeValue($a[$key]) === $this->normalizeValue($b[$key]) ? 'Same listed value' : 'Review difference')];
+            $rows[$key] = ['original' => $a[$key] ?? null, 'candidate' => $b[$key] ?? null,
+                'status' => ! isset($a[$key], $b[$key]) ? 'Not published' : ($this->normalizeValue($a[$key]) === $this->normalizeValue($b[$key]) ? 'Same listed value' : 'Review difference')];
         }
+
         return $rows;
     }
 
@@ -298,20 +331,30 @@ class AlternateDiscoveryService
         $base = explode('|', $key, 2)[1];
         $numbers = array_unique([$base, $base.'TR', $base.'R', $base.'T',
             str_replace('#PBF', '#TRPBF', $base), str_replace('-I/MS', 'T-I/MS', $base)]);
-        return array_values(array_filter($numbers, fn ($number) => $this->orderingKey(new Part(['part_number'=>$number,'manufacturer'=>$original->manufacturer])) === $key));
+
+        return array_values(array_filter($numbers, fn ($number) => $this->orderingKey(new Part(['part_number' => $number, 'manufacturer' => $original->manufacturer])) === $key));
     }
 
     public function qualifiesOrderingVariant(Part $original, Part $part): bool
     {
-        if (!$this->isIc($original) || $original->category !== $part->category || strcasecmp($original->part_number, $part->part_number) === 0) return false;
-                if ($this->orderingKey($part) !== $this->orderingKey($original)) return false;
-                $a = $this->normalizeSpecs($original->specifications ?? []);
-                $b = $this->normalizeSpecs($part->specifications ?? []);
-                if (!isset($a['package case'], $b['package case']) || $this->normalizeValue($a['package case']) !== $this->normalizeValue($b['package case'])) return false;
-                foreach (array_intersect_key($a, $b) as $field => $value) {
-                    if ($this->normalizeValue($value) !== $this->normalizeValue($b[$field])) return false;
-                }
-                return true;
+        if (! $this->isIc($original) || $original->category !== $part->category || strcasecmp($original->part_number, $part->part_number) === 0) {
+            return false;
+        }
+        if ($this->orderingKey($part) !== $this->orderingKey($original)) {
+            return false;
+        }
+        $a = $this->normalizeSpecs($original->specifications ?? []);
+        $b = $this->normalizeSpecs($part->specifications ?? []);
+        if (! isset($a['package case'], $b['package case']) || $this->normalizeValue($a['package case']) !== $this->normalizeValue($b['package case'])) {
+            return false;
+        }
+        foreach (array_intersect_key($a, $b) as $field => $value) {
+            if ($this->normalizeValue($value) !== $this->normalizeValue($b[$field])) {
+                return false;
+            }
+        }
+
+        return true;
 
     }
 
@@ -335,6 +378,7 @@ class AlternateDiscoveryService
         if (str_starts_with($maker, 'microchip')) {
             $mpn = preg_replace('/^(MCP6546)T(-I\/MS)$/', '$1$2', $mpn);
         }
+
         return $maker.'|'.$mpn;
     }
 
@@ -343,7 +387,7 @@ class AlternateDiscoveryService
         // Address-sensitive serial devices require explicit evidence, not an inferred address.
         $interface = implode(' ', array_intersect_key($a, array_flip(['data interface', 'memory interface', 'interface'])));
         if (preg_match('/i\s*[²2]\s*c|two.wire|smbus/i', $interface)
-            && !preg_match('/microcontrollers?|mcu/i', $original->category)) {
+            && ! preg_match('/microcontrollers?|mcu/i', $original->category)) {
             return isset($a['i2c address'], $b['i2c address'])
                 && $this->normalizeValue($a['i2c address']) === $this->normalizeValue($b['i2c address']);
         }
@@ -351,6 +395,7 @@ class AlternateDiscoveryService
         if (preg_match('/^MCP342[234]/i', $original->part_number) || preg_match('/^MCP342[234]/i', $candidate->part_number)) {
             return false;
         }
+
         return true;
     }
 
@@ -394,18 +439,30 @@ class AlternateDiscoveryService
         }
         if (in_array($key, ['program memory size', 'ram size', 'eeprom size'], true)) {
             $parse = function (string $v): ?float {
-                if (!preg_match('/^(\d+(?:\.\d+)?)\s*([KMG])(?:B|\s*x\s*8)(?:\s*\(\d+[KMG]\s*x\s*8\))?$/i', trim($v), $m)) return null;
-                return (float) $m[1] * match (strtoupper($m[2])) { 'K' => 1024, 'M' => 1048576, 'G' => 1073741824 };
+                if (! preg_match('/^(\d+(?:\.\d+)?)\s*([KMG])(?:B|\s*x\s*8)(?:\s*\(\d+[KMG]\s*x\s*8\))?$/i', trim($v), $m)) {
+                    return null;
+                }
+
+                return (float) $m[1] * match (strtoupper($m[2])) {
+                    'K' => 1024, 'M' => 1048576, 'G' => 1073741824
+                };
             };
-            $a = $parse($original); $b = $parse($candidate);
+            $a = $parse($original);
+            $b = $parse($candidate);
+
             return $a !== null && $b !== null && $b >= $a;
         }
         if ($key === 'operating temperature') {
             $parse = function (string $v): ?array {
-                if (!preg_match('/^(-?\d+(?:\.\d+)?)\s*°C\s*(?:~|–|to)\s*(-?\d+(?:\.\d+)?)\s*°C\s*(?:\((TA|TJ|TC)\))?$/iu', trim($v), $m)) return null;
-                return [(float)$m[1], (float)$m[2], strtoupper($m[3] ?? '')];
+                if (! preg_match('/^(-?\d+(?:\.\d+)?)\s*°C\s*(?:~|–|to)\s*(-?\d+(?:\.\d+)?)\s*°C\s*(?:\((TA|TJ|TC)\))?$/iu', trim($v), $m)) {
+                    return null;
+                }
+
+                return [(float) $m[1], (float) $m[2], strtoupper($m[3] ?? '')];
             };
-            $a = $parse($original); $b = $parse($candidate);
+            $a = $parse($original);
+            $b = $parse($candidate);
+
             return $a !== null && $b !== null && $a[2] === $b[2] && $b[0] <= $a[0] && $b[1] >= $a[1];
         }
         if ($key === 'number of drivers') {
@@ -422,8 +479,10 @@ class AlternateDiscoveryService
             if (in_array($key, ['voltage supply', 'voltage supply vcc vdd'], true) && count($a) === 2) {
                 return $b[0] <= $a[0] && $b[1] >= $a[1];
             }
+
             return $a === $b;
         }
+
         return false;
     }
 
@@ -447,12 +506,14 @@ class AlternateDiscoveryService
                 return null;
             }
         }
+
         return $values;
     }
 
     public function packageKey(array $specs): string
     {
         $package = $this->normalizeSpecs($specs)['package case'] ?? '';
+
         return hash('sha256', $this->normalizeValue($package));
     }
 

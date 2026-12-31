@@ -3,18 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Support\SeoEligibility;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 
 class SitemapController extends Controller
 {
     private const SIZE = 10000;
+
     private const STATIC_ROUTES = ['home', 'catalog.index', 'replacements.index', 'surplus.index', 'model', 'contact.create', 'rfq.create'];
 
     public function index(): Response
     {
         $pages = $this->pages();
-        $xml = new \XMLWriter();
+        $xml = new \XMLWriter;
         $xml->openMemory();
         $xml->startDocument('1.0', 'UTF-8');
         $xml->startElement('sitemapindex');
@@ -24,6 +25,7 @@ class SitemapController extends Controller
             $this->entry($xml, 'sitemap', route('sitemap.products', ['page' => $page]));
         }
         $xml->endElement();
+
         return $this->response($xml);
     }
 
@@ -37,6 +39,7 @@ class SitemapController extends Controller
             $this->entry($xml, 'url', route('seo.directory.index', ['type' => $type]));
         }
         $xml->endElement();
+
         return $this->response($xml);
     }
 
@@ -49,6 +52,7 @@ class SitemapController extends Controller
             $this->entry($xml, 'url', route('catalog.show', ['part' => $part->id]));
         }
         $xml->endElement();
+
         return $this->response($xml);
     }
 
@@ -62,11 +66,12 @@ class SitemapController extends Controller
 
     private function urlset(): \XMLWriter
     {
-        $xml = new \XMLWriter();
+        $xml = new \XMLWriter;
         $xml->openMemory();
         $xml->startDocument('1.0', 'UTF-8');
         $xml->startElement('urlset');
         $xml->writeAttribute('xmlns', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+
         return $xml;
     }
 

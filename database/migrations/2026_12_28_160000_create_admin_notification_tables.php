@@ -1,9 +1,13 @@
 <?php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-return new class extends Migration {
-    public function up(): void {
+
+return new class extends Migration
+{
+    public function up(): void
+    {
         Schema::create('admin_notification_preferences', function (Blueprint $t) {
             $t->foreignId('user_id')->primary()->constrained('users')->cascadeOnDelete();
             $t->boolean('desktop')->default(false);
@@ -20,7 +24,7 @@ return new class extends Migration {
             $t->unsignedInteger('count');
             $t->timestamp('read_at')->nullable();
             $t->timestamps();
-            $t->index(['user_id','category','id']);
+            $t->index(['user_id', 'category', 'id']);
         });
         Schema::create('admin_notification_deliveries', function (Blueprint $t) {
             $t->id();
@@ -28,10 +32,12 @@ return new class extends Migration {
             $t->string('slot', 80);
             $t->string('status', 20);
             $t->timestamps();
-            $t->unique(['user_id','slot']);
+            $t->unique(['user_id', 'slot']);
         });
     }
-    public function down(): void {
+
+    public function down(): void
+    {
         Schema::dropIfExists('admin_notification_deliveries');
         Schema::dropIfExists('admin_notification_events');
         Schema::dropIfExists('admin_notification_preferences');

@@ -13,12 +13,12 @@ final class CustomerQuotationWriter
         require_once DOL_DOCUMENT_ROOT.'/comm/propal/class/propal.class.php';
         if (get_class($db) !== 'DoliDBMysqli' || $db->transaction_opened !== 0
             || $conf->currency !== 'USD' || $data['currency'] !== 'USD'
-            || !$user || !empty($user->socid)
-            || !$user->hasRight('propal', 'creer')
-            || !$user->hasRight('chipaxia', 'customerquotation', 'write')) {
+            || ! $user || ! empty($user->socid)
+            || ! $user->hasRight('propal', 'creer')
+            || ! $user->hasRight('chipaxia', 'customerquotation', 'write')) {
             throw new RuntimeException('Quotation write prerequisites not satisfied');
         }
-        if (!$db->begin()) {
+        if (! $db->begin()) {
             throw new RuntimeException('Cannot begin quotation transaction');
         }
         try {
@@ -61,20 +61,21 @@ final class CustomerQuotationWriter
             // The verifier must compare all persisted fields, contacts and
             // monetary totals against the immutable input, or throw.
             $saved = $verify($data, (int) $id);
-            if (!is_array($saved) || ($saved['proposal_id'] ?? null) !== (int) $id
+            if (! is_array($saved) || ($saved['proposal_id'] ?? null) !== (int) $id
                 || ($saved['quote_uuid'] ?? null) !== $data['quote_uuid']
                 || ($saved['proposal_status'] ?? null) !== 0
                 || $db->transaction_opened !== 1) {
                 throw new RuntimeException('Quotation readback verification failed');
             }
-            if (!$db->commit()) {
+            if (! $db->commit()) {
                 throw new RuntimeException('Quotation commit failed');
             }
+
             return $saved;
         } catch (Throwable $e) {
             while ($db->transaction_opened > 0) {
                 $depth = $db->transaction_opened;
-                if (!$db->rollback() || $db->transaction_opened >= $depth) {
+                if (! $db->rollback() || $db->transaction_opened >= $depth) {
                     dol_syslog('Chipaxia quotation rollback failed', LOG_ERR);
                     break;
                 }

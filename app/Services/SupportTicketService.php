@@ -2,18 +2,18 @@
 
 namespace App\Services;
 
-use App\Models\SupportTicket;
 use App\Models\SupportMessage;
+use App\Models\SupportTicket;
 use App\Models\SupportTicketEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Throwable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SupportTicketService
 {
@@ -49,46 +49,46 @@ class SupportTicketService
                 $attachmentService,
                 &$storedAttachments
             ) {
-            $ticket = new SupportTicket([
-                'subject' => trim($data['subject']),
-                'category' => $data['category'],
-                'priority' => $data['priority'],
-            ]);
+                $ticket = new SupportTicket([
+                    'subject' => trim($data['subject']),
+                    'category' => $data['category'],
+                    'priority' => $data['priority'],
+                ]);
 
-            $ticket->user_id = $user->id;
-            $ticket->reference = 'TMP-'.Str::uuid();
-            $ticket->status = 'open';
-            $ticket->last_reply_at = now();
-            $ticket->user_read_at = now();
-            $ticket->save();
+                $ticket->user_id = $user->id;
+                $ticket->reference = 'TMP-'.Str::uuid();
+                $ticket->status = 'open';
+                $ticket->last_reply_at = now();
+                $ticket->user_read_at = now();
+                $ticket->save();
 
-            $ticket->reference = sprintf(
-                'CX-SUP-%s-%06d',
-                now()->format('Y'),
-                $ticket->id
-            );
+                $ticket->reference = sprintf(
+                    'CX-SUP-%s-%06d',
+                    now()->format('Y'),
+                    $ticket->id
+                );
 
-            $ticket->save();
+                $ticket->save();
 
-            $message = $this->addMessage(
-                $ticket,
-                $user,
-                $data['message'],
-                false
-            );
+                $message = $this->addMessage(
+                    $ticket,
+                    $user,
+                    $data['message'],
+                    false
+                );
 
-            $storedAttachments = $attachmentService->attach(
-                $message,
-                $user,
-                $files
-            );
+                $storedAttachments = $attachmentService->attach(
+                    $message,
+                    $user,
+                    $files
+                );
 
-            $this->recordEvent(
-                $ticket,
-                $user,
-                'created',
-                ['status' => 'open']
-            );
+                $this->recordEvent(
+                    $ticket,
+                    $user,
+                    'created',
+                    ['status' => 'open']
+                );
 
                 return $ticket->refresh();
             });
@@ -124,61 +124,61 @@ class SupportTicketService
                 $attachmentService,
                 &$storedAttachments
             ) {
-            $ticket = SupportTicket::query()
-                ->lockForUpdate()
-                ->findOrFail($ticket->id);
+                $ticket = SupportTicket::query()
+                    ->lockForUpdate()
+                    ->findOrFail($ticket->id);
 
-            Gate::forUser($user)->authorize(
-                $internal ? 'internalNote' : 'reply',
-                $ticket
-            );
+                Gate::forUser($user)->authorize(
+                    $internal ? 'internalNote' : 'reply',
+                    $ticket
+                );
 
-            $reply = $this->addMessage(
-                $ticket,
-                $user,
-                $message,
-                $internal
-            );
+                $reply = $this->addMessage(
+                    $ticket,
+                    $user,
+                    $message,
+                    $internal
+                );
 
-            $storedAttachments = $attachmentService->attach(
-                $reply,
-                $user,
-                $files
-            );
+                $storedAttachments = $attachmentService->attach(
+                    $reply,
+                    $user,
+                    $files
+                );
 
-            if (!$internal) {
-                $ticket->last_reply_at = now();
+                if (! $internal) {
+                    $ticket->last_reply_at = now();
 
-                if ((bool) $user->is_admin) {
-                    $ticket->admin_read_at = now();
-                } else {
-                    $ticket->user_read_at = now();
+                    if ((bool) $user->is_admin) {
+                        $ticket->admin_read_at = now();
+                    } else {
+                        $ticket->user_read_at = now();
 
-                    if ($ticket->status === 'awaiting_user') {
-                        $previous = $ticket->status;
-                        $ticket->status = 'in_progress';
+                        if ($ticket->status === 'awaiting_user') {
+                            $previous = $ticket->status;
+                            $ticket->status = 'in_progress';
 
-                        $this->recordEvent(
-                            $ticket,
-                            $user,
-                            'status_changed',
-                            [
-                                'from' => $previous,
-                                'to' => 'in_progress',
-                            ]
-                        );
+                            $this->recordEvent(
+                                $ticket,
+                                $user,
+                                'status_changed',
+                                [
+                                    'from' => $previous,
+                                    'to' => 'in_progress',
+                                ]
+                            );
+                        }
                     }
+
+                    $ticket->save();
                 }
 
-                $ticket->save();
-            }
-
-            $this->recordEvent(
-                $ticket,
-                $user,
-                $internal ? 'internal_note_added' : 'reply_added',
-                ['message_id' => $reply->id]
-            );
+                $this->recordEvent(
+                    $ticket,
+                    $user,
+                    $internal ? 'internal_note_added' : 'reply_added',
+                    ['message_id' => $reply->id]
+                );
 
                 return $reply;
             });
@@ -227,7 +227,7 @@ class SupportTicketService
                 return $ticket;
             }
 
-            if (!in_array(
+            if (! in_array(
                 $status,
                 $transitions[$previous] ?? [],
                 true
@@ -291,7 +291,7 @@ class SupportTicketService
                     ->whereNotNull('email_verified_at')
                     ->exists();
 
-                if (!$valid) {
+                if (! $valid) {
                     throw ValidationException::withMessages([
                         'assigned_to' => 'Select a verified administrator.',
                     ]);
@@ -414,6 +414,7 @@ class SupportTicketService
 
             if (config('support.background_notifications')) {
                 app(SupportNotificationService::class)->capture($eventId);
+
                 return;
             }
 
@@ -421,10 +422,10 @@ class SupportTicketService
                 try {
                     app(SupportNotificationService::class)
                         ->dispatch($eventId);
-                } catch (\Throwable $exception) {
+                } catch (Throwable $exception) {
                     try {
                         report($exception);
-                    } catch (\Throwable) {
+                    } catch (Throwable) {
                         // Never interrupt a committed ticket operation.
                     }
                 }

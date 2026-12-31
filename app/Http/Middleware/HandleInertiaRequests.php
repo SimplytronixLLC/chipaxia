@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\SupportTicket;
+use App\Support\PageSeo;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -38,15 +41,15 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'seo' => \Inertia\Inertia::always(fn () => [
-                ...\App\Support\PageSeo::current(),
-                'structuredData' => \App\Support\PageSeo::structuredData(),
+            'seo' => Inertia::always(fn () => [
+                ...PageSeo::current(),
+                'structuredData' => PageSeo::structuredData(),
             ]),
             'contactEmail' => config('chipaxia.info_email'),
             'auth' => [
                 'user' => $request->user(),
             ],
-            'supportUnread' => fn () => $request->user()?->hasVerifiedEmail() ? \App\Models\SupportTicket::query()->where('user_id', $request->user()->id)->whereNotNull('last_reply_at')->where(fn ($q) => $q->whereNull('user_read_at')->orWhereColumn('last_reply_at', '>', 'user_read_at'))->count() : 0,
+            'supportUnread' => fn () => $request->user()?->hasVerifiedEmail() ? SupportTicket::query()->where('user_id', $request->user()->id)->whereNotNull('last_reply_at')->where(fn ($q) => $q->whereNull('user_read_at')->orWhereColumn('last_reply_at', '>', 'user_read_at'))->count() : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

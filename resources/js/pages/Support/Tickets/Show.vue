@@ -69,18 +69,18 @@ const replyForm = useForm({
 
 const attachmentErrors = computed(() =>
     Object.entries(replyForm.errors)
-        .filter(([field]) =>
-            field === 'attachments' ||
-            field.startsWith('attachments.')
+        .filter(
+            ([field]) =>
+                field === 'attachments' || field.startsWith('attachments.'),
         )
-        .map(([, error]) => String(error))
+        .map(([, error]) => String(error)),
 );
 const actionForm = useForm({});
 
 function formatLabel(value: string): string {
     return value
         .replaceAll('_', ' ')
-        .replace(/\b\w/g, char => char.toUpperCase());
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatDate(value: string | null): string {
@@ -114,7 +114,6 @@ function changeStatus(action: 'close' | 'reopen') {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-col gap-6 p-4 md:p-6">
-
             <Link
                 href="/support/tickets"
                 class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -134,16 +133,20 @@ function changeStatus(action: 'close' | 'reopen') {
                     </h1>
                 </div>
 
-                <span class="rounded-full border bg-muted px-3 py-1 text-sm font-medium">
+                <span
+                    class="rounded-full border bg-muted px-3 py-1 text-sm font-medium"
+                >
                     {{ formatLabel(ticket.status) }}
                 </span>
             </div>
 
-            <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-
+            <div
+                class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]"
+            >
                 <div class="min-w-0 rounded-xl border bg-card">
-
-                    <div class="flex items-center gap-2 border-b p-4 font-medium">
+                    <div
+                        class="flex items-center gap-2 border-b p-4 font-medium"
+                    >
                         <Headset class="size-5" />
                         Ticket Conversation
                     </div>
@@ -153,22 +156,39 @@ function changeStatus(action: 'close' | 'reopen') {
                             v-for="message in messages.data"
                             :key="message.id"
                             class="flex items-start gap-3"
-                            :class="message.is_support ? '' : 'flex-row-reverse'"
+                            :class="
+                                message.is_support ? '' : 'flex-row-reverse'
+                            "
                         >
-                            <div class="flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted">
-                                <Headset v-if="message.is_support" class="size-4" />
+                            <div
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted"
+                            >
+                                <Headset
+                                    v-if="message.is_support"
+                                    class="size-4"
+                                />
                                 <User v-else class="size-4" />
                             </div>
 
                             <div
                                 class="max-w-[85%] min-w-0 rounded-xl border p-4"
-                                :class="message.is_support ? 'bg-card' : 'bg-muted/60'"
+                                :class="
+                                    message.is_support
+                                        ? 'bg-card'
+                                        : 'bg-muted/60'
+                                "
                             >
                                 <div class="mb-2 text-xs font-semibold">
-                                    {{ message.is_support ? 'Chipaxia Support' : 'You' }}
+                                    {{
+                                        message.is_support
+                                            ? 'Chipaxia Support'
+                                            : 'You'
+                                    }}
                                 </div>
 
-                                <p class="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                                <p
+                                    class="text-sm leading-relaxed break-words whitespace-pre-wrap"
+                                >
                                     {{ message.message }}
                                 </p>
 
@@ -209,9 +229,17 @@ function changeStatus(action: 'close' | 'reopen') {
                                 v-if="link.url"
                                 :href="link.url"
                                 class="rounded-md border px-3 py-1.5 text-sm"
-                                :class="link.active ? 'bg-primary text-primary-foreground' : ''"
+                                :class="
+                                    link.active
+                                        ? 'bg-primary text-primary-foreground'
+                                        : ''
+                                "
                             >
-                                {{ link.label.replace('&laquo;', '').replace('&raquo;', '') }}
+                                {{
+                                    link.label
+                                        .replace('&laquo;', '')
+                                        .replace('&raquo;', '')
+                                }}
                             </Link>
                         </template>
                     </div>
@@ -235,7 +263,10 @@ function changeStatus(action: 'close' | 'reopen') {
                             class="w-full resize-y rounded-md border bg-background p-3 text-sm"
                         />
 
-                        <p v-if="replyForm.errors.message" class="text-sm text-red-600">
+                        <p
+                            v-if="replyForm.errors.message"
+                            class="text-sm text-red-600"
+                        >
                             {{ replyForm.errors.message }}
                         </p>
 
@@ -249,20 +280,28 @@ function changeStatus(action: 'close' | 'reopen') {
                         <div class="flex justify-end">
                             <button
                                 type="submit"
-                                :disabled="replyForm.processing || !replyForm.message.trim()"
-                                class="inline-flex items-center gap-2 rounded-md
-                                       bg-primary px-4 py-2 text-sm
-                                       text-primary-foreground disabled:opacity-50"
+                                :disabled="
+                                    replyForm.processing ||
+                                    !replyForm.message.trim()
+                                "
+                                class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
                             >
                                 <Send class="size-4" />
-                                {{ replyForm.processing ? 'Sending...' : 'Send Reply' }}
+                                {{
+                                    replyForm.processing
+                                        ? 'Sending...'
+                                        : 'Send Reply'
+                                }}
                             </button>
                         </div>
                     </form>
 
-                    <div v-else class="border-t bg-muted/30 p-4 text-sm text-muted-foreground">
-                        This ticket is not currently accepting replies.
-                        Reopen it if further assistance is required.
+                    <div
+                        v-else
+                        class="border-t bg-muted/30 p-4 text-sm text-muted-foreground"
+                    >
+                        This ticket is not currently accepting replies. Reopen
+                        it if further assistance is required.
                     </div>
                 </div>
 
@@ -273,32 +312,44 @@ function changeStatus(action: 'close' | 'reopen') {
                         <dl class="space-y-4 text-sm">
                             <div>
                                 <dt class="text-muted-foreground">Reference</dt>
-                                <dd class="mt-1 font-medium">{{ ticket.reference }}</dd>
+                                <dd class="mt-1 font-medium">
+                                    {{ ticket.reference }}
+                                </dd>
                             </div>
 
                             <div>
                                 <dt class="text-muted-foreground">Status</dt>
-                                <dd class="mt-1">{{ formatLabel(ticket.status) }}</dd>
+                                <dd class="mt-1">
+                                    {{ formatLabel(ticket.status) }}
+                                </dd>
                             </div>
 
                             <div>
                                 <dt class="text-muted-foreground">Category</dt>
-                                <dd class="mt-1">{{ formatLabel(ticket.category) }}</dd>
+                                <dd class="mt-1">
+                                    {{ formatLabel(ticket.category) }}
+                                </dd>
                             </div>
 
                             <div>
                                 <dt class="text-muted-foreground">Priority</dt>
-                                <dd class="mt-1">{{ formatLabel(ticket.priority) }}</dd>
+                                <dd class="mt-1">
+                                    {{ formatLabel(ticket.priority) }}
+                                </dd>
                             </div>
 
                             <div>
                                 <dt class="text-muted-foreground">Created</dt>
-                                <dd class="mt-1">{{ formatDate(ticket.created_at) }}</dd>
+                                <dd class="mt-1">
+                                    {{ formatDate(ticket.created_at) }}
+                                </dd>
                             </div>
 
                             <div v-if="ticket.resolved_at">
                                 <dt class="text-muted-foreground">Resolved</dt>
-                                <dd class="mt-1">{{ formatDate(ticket.resolved_at) }}</dd>
+                                <dd class="mt-1">
+                                    {{ formatDate(ticket.resolved_at) }}
+                                </dd>
                             </div>
                         </dl>
                     </div>
@@ -313,8 +364,7 @@ function changeStatus(action: 'close' | 'reopen') {
                             v-if="permissions.close"
                             type="button"
                             :disabled="actionForm.processing"
-                            class="flex w-full items-center justify-center gap-2 rounded-md
-                                   border px-4 py-2 text-sm disabled:opacity-50"
+                            class="flex w-full items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm disabled:opacity-50"
                             @click="changeStatus('close')"
                         >
                             <CheckCircle2 class="size-4" />
@@ -325,9 +375,7 @@ function changeStatus(action: 'close' | 'reopen') {
                             v-if="permissions.reopen"
                             type="button"
                             :disabled="actionForm.processing"
-                            class="flex w-full items-center justify-center gap-2 rounded-md
-                                   bg-primary px-4 py-2 text-sm
-                                   text-primary-foreground disabled:opacity-50"
+                            class="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
                             @click="changeStatus('reopen')"
                         >
                             <RotateCcw class="size-4" />

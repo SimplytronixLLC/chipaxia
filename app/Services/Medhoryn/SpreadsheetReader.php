@@ -1,9 +1,10 @@
 <?php
+
 namespace App\Services\Medhoryn;
 
+use InvalidArgumentException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
-use InvalidArgumentException;
 
 final class SpreadsheetReader
 {
@@ -17,12 +18,14 @@ final class SpreadsheetReader
         $reader->setReadDataOnly(true);
         $sheets = $reader->listWorksheetInfo($path);
         $sheet = $sheets[0] ?? null;
-        if (!$sheet || $sheet['totalRows'] > 10001 || $sheet['totalColumns'] > 100) {
+        if (! $sheet || $sheet['totalRows'] > 10001 || $sheet['totalColumns'] > 100) {
             throw new InvalidArgumentException('Spreadsheet exceeds supported dimensions.');
         }
         $reader->setLoadSheetsOnly($sheet['worksheetName']);
-        $reader->setReadFilter(new class($start, $count) implements IReadFilter {
+        $reader->setReadFilter(new class($start, $count) implements IReadFilter
+        {
             public function __construct(private int $start, private int $count) {}
+
             public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
             {
                 return $row >= $this->start && $row < $this->start + $this->count;
@@ -35,6 +38,7 @@ final class SpreadsheetReader
             for ($row = $start; $row <= $end; $row++) {
                 $rows[] = $book->getSheet(0)->rangeToArray('A'.$row.':'.$sheet['lastColumnLetter'].$row, null, false, false)[0];
             }
+
             return ['rows' => $rows, 'total_rows' => $sheet['totalRows']];
         } finally {
             $book->disconnectWorksheets();

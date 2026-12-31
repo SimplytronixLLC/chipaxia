@@ -21,7 +21,9 @@ void createInertiaApp({
                 return AuthLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
-            case name === 'Dashboard' || name.startsWith('Requests/') || name.startsWith('Stock/'):
+            case name === 'Dashboard' ||
+                name.startsWith('Requests/') ||
+                name.startsWith('Stock/'):
                 return AppLayout;
             default:
                 return SiteLayout;
@@ -42,14 +44,25 @@ void createInertiaApp({
 });
 
 // Keep server-owned metadata synchronized on Inertia visits and history navigation.
-type Seo = { title: string; description: string; canonical: string | null; robots: string; structuredData: Record<string, unknown> | unknown[] };
+type Seo = {
+    title: string;
+    description: string;
+    canonical: string | null;
+    robots: string;
+    structuredData: Record<string, unknown> | unknown[];
+};
 router.on('navigate', (event) => {
     const seo = event.detail.page.props.seo as Seo | undefined;
     if (!seo) return;
     const update = () => {
         document.title = seo.title;
-        for (const [name, value] of [['description', seo.description], ['robots', seo.robots]]) {
-            document.head.querySelectorAll('meta[name="' + name + '"]').forEach(el => el.remove());
+        for (const [name, value] of [
+            ['description', seo.description],
+            ['robots', seo.robots],
+        ]) {
+            document.head
+                .querySelectorAll('meta[name="' + name + '"]')
+                .forEach((el) => el.remove());
             if (value) {
                 const el = document.createElement('meta');
                 el.name = name;
@@ -57,7 +70,11 @@ router.on('navigate', (event) => {
                 document.head.append(el);
             }
         }
-        document.head.querySelectorAll('link[rel="canonical"], script[data-chipaxia-seo]').forEach(el => el.remove());
+        document.head
+            .querySelectorAll(
+                'link[rel="canonical"], script[data-chipaxia-seo]',
+            )
+            .forEach((el) => el.remove());
         if (seo.canonical) {
             const link = document.createElement('link');
             link.rel = 'canonical';

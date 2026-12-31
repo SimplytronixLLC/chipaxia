@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\SupportNotificationService;
 use App\Services\SupportTicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -70,7 +71,7 @@ function supportNoticeEvent(
 function dispatchSupportNotice(
     SupportTicketEvent $event
 ): void {
-    (new SupportNotificationService())->dispatch($event->id);
+    (new SupportNotificationService)->dispatch($event->id);
 }
 
 beforeEach(function () {
@@ -78,7 +79,7 @@ beforeEach(function () {
 
     // Isolate manual delivery tests from automatic
     // post-commit notification dispatch.
-    $automaticDispatcher = \Mockery::mock(
+    $automaticDispatcher = Mockery::mock(
         SupportNotificationService::class
     );
 
@@ -233,7 +234,7 @@ it('notifies the owner of an administrator public reply', function () {
     Mail::assertSent(
         SupportTicketMail::class,
         fn ($mail) => $mail->hasTo($owner->email)
-            && !str_contains(
+            && ! str_contains(
                 $mail->render(),
                 'PUBLIC RESPONSE CONTENT'
             )
@@ -396,7 +397,7 @@ it('excludes confidential message content from email', function () {
     Mail::assertSent(
         SupportTicketMail::class,
         function ($mail) {
-            return !str_contains(
+            return ! str_contains(
                 $mail->render(),
                 'CONFIDENTIAL CUSTOMER MESSAGE'
             ) && $mail->attachments() === [];
@@ -405,7 +406,7 @@ it('excludes confidential message content from email', function () {
 });
 
 it('ignores missing notification events safely', function () {
-    (new SupportNotificationService())->dispatch(999999999);
+    (new SupportNotificationService)->dispatch(999999999);
 
     Mail::assertNothingSent();
 
@@ -420,14 +421,14 @@ it('records transport failure without deleting the ticket', function () {
     $ticket = supportNoticeTicket($owner);
     $event = supportNoticeEvent($ticket, 'created');
 
-    $pendingMail = \Mockery::mock(
-        \Illuminate\Mail\PendingMail::class
+    $pendingMail = Mockery::mock(
+        PendingMail::class
     );
 
     $pendingMail->shouldReceive('send')
         ->once()
         ->andThrow(
-            new \RuntimeException(
+            new RuntimeException(
                 'Simulated SMTP failure'
             )
         );

@@ -4,14 +4,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AttachmentPicker from '@/components/support/AttachmentPicker.vue';
 import AttachmentDownload from '@/components/support/AttachmentDownload.vue';
-import {
-    ArrowLeft,
-    Headset,
-    User,
-    Send,
-    Lock,
-    Clock,
-} from '@lucide/vue';
+import { ArrowLeft, Headset, User, Send, Lock, Clock } from '@lucide/vue';
 
 interface Administrator {
     id: number;
@@ -84,12 +77,10 @@ const props = defineProps<{
     };
 }>();
 
-const baseUrl = computed(
-    () => `/admin/support/${props.ticket.id}`
-);
+const baseUrl = computed(() => `/admin/support/${props.ticket.id}`);
 
 const replyMode = ref<'public' | 'internal'>(
-    props.permissions.reply ? 'public' : 'internal'
+    props.permissions.reply ? 'public' : 'internal',
 );
 
 const publicReplyForm = useForm({
@@ -103,23 +94,20 @@ const internalNoteForm = useForm({
 });
 
 const replyForm = computed(() =>
-    replyMode.value === 'internal'
-        ? internalNoteForm
-        : publicReplyForm
+    replyMode.value === 'internal' ? internalNoteForm : publicReplyForm,
 );
 
-const submitting = computed(() =>
-    publicReplyForm.processing ||
-    internalNoteForm.processing
+const submitting = computed(
+    () => publicReplyForm.processing || internalNoteForm.processing,
 );
 
 const attachmentErrors = computed(() =>
     Object.entries(replyForm.value.errors)
-        .filter(([field]) =>
-            field === 'attachments' ||
-            field.startsWith('attachments.')
+        .filter(
+            ([field]) =>
+                field === 'attachments' || field.startsWith('attachments.'),
         )
-        .map(([, error]) => String(error))
+        .map(([, error]) => String(error)),
 );
 
 const statusForm = useForm({
@@ -144,25 +132,23 @@ const transitions: Record<string, string[]> = {
 };
 
 const availableStatuses = computed(() =>
-    [
-        props.ticket.status,
-        ...(transitions[props.ticket.status] ?? []),
-    ].filter(status => props.statuses.includes(status))
+    [props.ticket.status, ...(transitions[props.ticket.status] ?? [])].filter(
+        (status) => props.statuses.includes(status),
+    ),
 );
 
 const canSubmit = computed(() =>
     replyMode.value === 'internal'
         ? props.permissions.internal_note
-        : props.permissions.reply
+        : props.permissions.reply,
 );
 
-const orderedMessages = computed(() =>
-    [...props.messages.data].reverse()
-);
+const orderedMessages = computed(() => [...props.messages.data].reverse());
 
 function label(value: string) {
-    return value.replaceAll('_', ' ')
-        .replace(/\b\w/g, char => char.toUpperCase());
+    return value
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatDate(value: string | null) {
@@ -170,9 +156,7 @@ function formatDate(value: string | null) {
 }
 
 function paginationLabel(value: string) {
-    return value
-        .replace('&laquo;', '<')
-        .replace('&raquo;', '>');
+    return value.replace('&laquo;', '<').replace('&raquo;', '>');
 }
 
 function submitReply() {
@@ -182,9 +166,7 @@ function submitReply() {
 
     const isInternal = replyMode.value === 'internal';
 
-    const form = isInternal
-        ? internalNoteForm
-        : publicReplyForm;
+    const form = isInternal ? internalNoteForm : publicReplyForm;
 
     if (!form.message.trim()) {
         return;
@@ -201,7 +183,7 @@ function submitReply() {
     if (
         !isInternal &&
         !window.confirm(
-            'Send this public reply and its attachments to the customer?'
+            'Send this public reply and its attachments to the customer?',
         )
     ) {
         return;
@@ -224,9 +206,7 @@ function updateStatus() {
 
     if (
         ['resolved', 'closed'].includes(statusForm.status) &&
-        !window.confirm(
-            `Mark this ticket as ${label(statusForm.status)}?`
-        )
+        !window.confirm(`Mark this ticket as ${label(statusForm.status)}?`)
     ) {
         return;
     }
@@ -271,9 +251,7 @@ function statusClass(status: string) {
     <Head :title="`${ticket.reference} - Support Ticket`" />
 
     <AdminLayout>
-        <template #title>
-            Support Ticket Details
-        </template>
+        <template #title> Support Ticket Details </template>
 
         <template #actions>
             <Link
@@ -299,8 +277,7 @@ function statusClass(status: string) {
 
                         <p class="mt-2 text-sm text-slate-500">
                             {{ label(ticket.category) }}
-                            &middot;
-                            Created {{ formatDate(ticket.created_at) }}
+                            &middot; Created {{ formatDate(ticket.created_at) }}
                         </p>
                     </div>
 
@@ -313,9 +290,13 @@ function statusClass(status: string) {
                 </div>
             </div>
 
-            <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div
+                class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
+            >
                 <div class="min-w-0 space-y-6">
-                    <section class="overflow-hidden rounded-xl border bg-white shadow-sm">
+                    <section
+                        class="overflow-hidden rounded-xl border bg-white shadow-sm"
+                    >
                         <div class="border-b px-5 py-4">
                             <h3 class="font-semibold">Conversation</h3>
 
@@ -329,17 +310,21 @@ function statusClass(status: string) {
                                 v-for="message in orderedMessages"
                                 :key="message.id"
                                 class="flex gap-3"
-                                :class="message.is_support && !message.is_internal
-                                    ? 'flex-row-reverse'
-                                    : ''"
+                                :class="
+                                    message.is_support && !message.is_internal
+                                        ? 'flex-row-reverse'
+                                        : ''
+                                "
                             >
                                 <div
                                     class="flex size-9 shrink-0 items-center justify-center rounded-full"
-                                    :class="message.is_internal
-                                        ? 'bg-amber-100 text-amber-800'
-                                        : message.is_support
-                                            ? 'bg-slate-900 text-white'
-                                            : 'bg-blue-100 text-blue-700'"
+                                    :class="
+                                        message.is_internal
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : message.is_support
+                                              ? 'bg-slate-900 text-white'
+                                              : 'bg-blue-100 text-blue-700'
+                                    "
                                 >
                                     <Lock
                                         v-if="message.is_internal"
@@ -355,16 +340,22 @@ function statusClass(status: string) {
                                 </div>
 
                                 <div
-                                    class="min-w-0 max-w-[85%] rounded-xl border p-4"
-                                    :class="message.is_internal
-                                        ? 'border-amber-300 bg-amber-50'
-                                        : message.is_support
-                                            ? 'border-blue-200 bg-blue-50'
-                                            : 'border-slate-200 bg-slate-50'"
+                                    class="max-w-[85%] min-w-0 rounded-xl border p-4"
+                                    :class="
+                                        message.is_internal
+                                            ? 'border-amber-300 bg-amber-50'
+                                            : message.is_support
+                                              ? 'border-blue-200 bg-blue-50'
+                                              : 'border-slate-200 bg-slate-50'
+                                    "
                                 >
-                                    <div class="flex flex-wrap items-center gap-2">
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
                                         <span class="text-sm font-semibold">
-                                            {{ message.sender ?? 'Unknown user' }}
+                                            {{
+                                                message.sender ?? 'Unknown user'
+                                            }}
                                         </span>
 
                                         <span
@@ -382,7 +373,9 @@ function statusClass(status: string) {
                                         </span>
                                     </div>
 
-                                    <p class="mt-2 whitespace-pre-wrap break-words text-sm">
+                                    <p
+                                        class="mt-2 text-sm break-words whitespace-pre-wrap"
+                                    >
                                         {{ message.message }}
                                     </p>
 
@@ -421,9 +414,11 @@ function statusClass(status: string) {
                                     :href="link.url"
                                     preserve-scroll
                                     class="rounded border px-3 py-1.5 text-xs"
-                                    :class="link.active
-                                        ? 'bg-slate-900 text-white'
-                                        : 'hover:bg-slate-100'"
+                                    :class="
+                                        link.active
+                                            ? 'bg-slate-900 text-white'
+                                            : 'hover:bg-slate-100'
+                                    "
                                 >
                                     {{ paginationLabel(link.label) }}
                                 </Link>
@@ -436,10 +431,13 @@ function statusClass(status: string) {
                                     v-if="permissions.reply"
                                     type="button"
                                     class="rounded-lg border px-4 py-2 text-sm font-medium"
-                                    :class="replyMode === 'public'
-                                        ? 'border-blue-600 bg-blue-600 text-white'
-                                        : 'bg-white'"
-                                    :disabled="submitting" @click="replyMode = 'public'"
+                                    :class="
+                                        replyMode === 'public'
+                                            ? 'border-blue-600 bg-blue-600 text-white'
+                                            : 'bg-white'
+                                    "
+                                    :disabled="submitting"
+                                    @click="replyMode = 'public'"
                                 >
                                     Public Reply
                                 </button>
@@ -448,10 +446,13 @@ function statusClass(status: string) {
                                     v-if="permissions.internal_note"
                                     type="button"
                                     class="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium"
-                                    :class="replyMode === 'internal'
-                                        ? 'border-amber-400 bg-amber-100 text-amber-900'
-                                        : 'bg-white'"
-                                    :disabled="submitting" @click="replyMode = 'internal'"
+                                    :class="
+                                        replyMode === 'internal'
+                                            ? 'border-amber-400 bg-amber-100 text-amber-900'
+                                            : 'bg-white'
+                                    "
+                                    :disabled="submitting"
+                                    @click="replyMode = 'internal'"
                                 >
                                     <Lock class="size-4" />
                                     Internal Note
@@ -465,24 +466,31 @@ function statusClass(status: string) {
                             >
                                 <div
                                     class="rounded-lg p-3 text-xs"
-                                    :class="replyMode === 'internal'
-                                        ? 'bg-amber-50 text-amber-900'
-                                        : 'bg-blue-50 text-blue-800'"
+                                    :class="
+                                        replyMode === 'internal'
+                                            ? 'bg-amber-50 text-amber-900'
+                                            : 'bg-blue-50 text-blue-800'
+                                    "
                                 >
-                                    {{ replyMode === 'internal'
-                                        ? 'Private: visible only to administrators.'
-                                        : 'Public: this reply will be visible to the customer.' }}
+                                    {{
+                                        replyMode === 'internal'
+                                            ? 'Private: visible only to administrators.'
+                                            : 'Public: this reply will be visible to the customer.'
+                                    }}
                                 </div>
 
                                 <textarea
-                                    v-model="replyForm.message" :disabled="submitting"
+                                    v-model="replyForm.message"
+                                    :disabled="submitting"
                                     rows="6"
                                     maxlength="10000"
                                     required
                                     aria-label="Support message"
-                                    :placeholder="replyMode === 'internal'
-                                        ? 'Enter a private internal note...'
-                                        : 'Write a reply to the customer...'"
+                                    :placeholder="
+                                        replyMode === 'internal'
+                                            ? 'Enter a private internal note...'
+                                            : 'Write a reply to the customer...'
+                                    "
                                     class="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
                                 />
 
@@ -498,29 +506,40 @@ function statusClass(status: string) {
                                     v-model="replyForm.attachments"
                                     :disabled="submitting"
                                     :errors="attachmentErrors"
-                                    :progress="replyForm.progress?.percentage ?? null"
+                                    :progress="
+                                        replyForm.progress?.percentage ?? null
+                                    "
                                 />
 
-                                <div class="flex items-center justify-between gap-3">
+                                <div
+                                    class="flex items-center justify-between gap-3"
+                                >
                                     <span class="text-xs text-slate-500">
                                         {{ replyForm.message.length }}/10000
                                     </span>
 
                                     <button
                                         type="submit"
-                                        :disabled="submitting || !replyForm.message.trim()"
+                                        :disabled="
+                                            submitting ||
+                                            !replyForm.message.trim()
+                                        "
                                         class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                                        :class="replyMode === 'internal'
-                                            ? 'bg-amber-700'
-                                            : 'bg-blue-700'"
+                                        :class="
+                                            replyMode === 'internal'
+                                                ? 'bg-amber-700'
+                                                : 'bg-blue-700'
+                                        "
                                     >
                                         <Send class="size-4" />
 
-                                        {{ replyForm.processing
-                                            ? 'Saving...'
-                                            : replyMode === 'internal'
-                                                ? 'Add Internal Note'
-                                                : 'Send Reply' }}
+                                        {{
+                                            replyForm.processing
+                                                ? 'Saving...'
+                                                : replyMode === 'internal'
+                                                  ? 'Add Internal Note'
+                                                  : 'Send Reply'
+                                        }}
                                     </button>
                                 </div>
                             </form>
@@ -543,7 +562,9 @@ function statusClass(status: string) {
                                 :key="event.id"
                                 class="px-5 py-4"
                             >
-                                <div class="flex flex-wrap justify-between gap-2">
+                                <div
+                                    class="flex flex-wrap justify-between gap-2"
+                                >
                                     <p class="text-sm font-semibold">
                                         {{ label(event.event) }}
                                     </p>
@@ -558,7 +579,10 @@ function statusClass(status: string) {
                                 </p>
 
                                 <p
-                                    v-if="event.metadata?.from !== undefined && event.metadata?.to !== undefined"
+                                    v-if="
+                                        event.metadata?.from !== undefined &&
+                                        event.metadata?.to !== undefined
+                                    "
                                     class="mt-2 text-xs text-slate-500"
                                 >
                                     {{ label(String(event.metadata.from)) }}
@@ -585,9 +609,11 @@ function statusClass(status: string) {
                                     :href="link.url"
                                     preserve-scroll
                                     class="rounded border px-3 py-1.5 text-xs"
-                                    :class="link.active
-                                        ? 'bg-slate-900 text-white'
-                                        : 'hover:bg-slate-100'"
+                                    :class="
+                                        link.active
+                                            ? 'bg-slate-900 text-white'
+                                            : 'hover:bg-slate-100'
+                                    "
                                 >
                                     {{ paginationLabel(link.label) }}
                                 </Link>
@@ -598,9 +624,7 @@ function statusClass(status: string) {
 
                 <aside class="space-y-5">
                     <section class="rounded-xl border bg-white p-5 shadow-sm">
-                        <h3 class="mb-4 font-semibold">
-                            Customer Information
-                        </h3>
+                        <h3 class="mb-4 font-semibold">Customer Information</h3>
 
                         <dl class="space-y-3 text-sm">
                             <div>
@@ -622,7 +646,12 @@ function statusClass(status: string) {
                                     Account Type
                                 </dt>
                                 <dd>
-                                    {{ label(ticket.user?.account_type ?? 'unknown') }}
+                                    {{
+                                        label(
+                                            ticket.user?.account_type ??
+                                                'unknown',
+                                        )
+                                    }}
                                 </dd>
                             </div>
 
@@ -631,19 +660,23 @@ function statusClass(status: string) {
                                     Account Status
                                 </dt>
                                 <dd>
-                                    {{ label(ticket.user?.account_status ?? 'unknown') }}
+                                    {{
+                                        label(
+                                            ticket.user?.account_status ??
+                                                'unknown',
+                                        )
+                                    }}
                                 </dd>
                             </div>
                         </dl>
                     </section>
 
-                    <section class="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
+                    <section
+                        class="space-y-5 rounded-xl border bg-white p-5 shadow-sm"
+                    >
                         <h3 class="font-semibold">Ticket Management</h3>
 
-                        <form
-                            class="space-y-2"
-                            @submit.prevent="updateStatus"
-                        >
+                        <form class="space-y-2" @submit.prevent="updateStatus">
                             <label class="block text-sm font-medium">
                                 Ticket Status
 
@@ -670,7 +703,10 @@ function statusClass(status: string) {
 
                             <button
                                 type="submit"
-                                :disabled="statusForm.processing || statusForm.status === ticket.status"
+                                :disabled="
+                                    statusForm.processing ||
+                                    statusForm.status === ticket.status
+                                "
                                 class="w-full rounded-lg bg-slate-900 p-2 text-sm text-white disabled:opacity-50"
                             >
                                 Update Status
@@ -707,7 +743,10 @@ function statusClass(status: string) {
 
                             <button
                                 type="submit"
-                                :disabled="priorityForm.processing || priorityForm.priority === ticket.priority"
+                                :disabled="
+                                    priorityForm.processing ||
+                                    priorityForm.priority === ticket.priority
+                                "
                                 class="w-full rounded-lg bg-slate-900 p-2 text-sm text-white disabled:opacity-50"
                             >
                                 Update Priority
@@ -746,7 +785,11 @@ function statusClass(status: string) {
 
                             <button
                                 type="submit"
-                                :disabled="assignmentForm.processing || assignmentForm.assigned_to === ticket.assigned_to"
+                                :disabled="
+                                    assignmentForm.processing ||
+                                    assignmentForm.assigned_to ===
+                                        ticket.assigned_to
+                                "
                                 class="w-full rounded-lg bg-slate-900 p-2 text-sm text-white disabled:opacity-50"
                             >
                                 Update Assignment
@@ -754,7 +797,9 @@ function statusClass(status: string) {
                         </form>
                     </section>
 
-                    <section class="space-y-3 rounded-xl border bg-white p-5 shadow-sm">
+                    <section
+                        class="space-y-3 rounded-xl border bg-white p-5 shadow-sm"
+                    >
                         <h3 class="font-semibold">Ticket Timeline</h3>
 
                         <div>

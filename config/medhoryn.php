@@ -1,4 +1,5 @@
 <?php
+
 return [
     'enabled' => env('MEDHORYN_ENABLED', false),
     'historical_sync' => false,

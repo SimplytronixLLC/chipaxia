@@ -10,13 +10,13 @@ final class QuotationTaxTest extends TestCase
 {
     public function test_confirmed_zero_tax(): void
     {
-        self::assertSame(['net_cents'=>123000,'tax_cents'=>0,'gross_cents'=>123000],
+        self::assertSame(['net_cents' => 123000, 'tax_cents' => 0, 'gross_cents' => 123000],
             QuotationTax::line(128125, 96, QuotationTax::rateBasisPoints('0'), true));
     }
 
     public function test_manual_rate(): void
     {
-        self::assertSame(['net_cents'=>123000,'tax_cents'=>22140,'gross_cents'=>145140],
+        self::assertSame(['net_cents' => 123000, 'tax_cents' => 22140, 'gross_cents' => 145140],
             QuotationTax::line(128125, 96, QuotationTax::rateBasisPoints('18'), true));
     }
 
@@ -34,7 +34,7 @@ final class QuotationTaxTest extends TestCase
 
     public function test_rounding(): void
     {
-        self::assertSame(['net_cents'=>5,'tax_cents'=>1,'gross_cents'=>6],
+        self::assertSame(['net_cents' => 5, 'tax_cents' => 1, 'gross_cents' => 6],
             QuotationTax::line(500, 1, 1000, true));
     }
 }

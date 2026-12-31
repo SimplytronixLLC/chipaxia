@@ -1,25 +1,29 @@
 <?php
+
 namespace App\Http\Controllers\Admin;
+
 use App\Http\Controllers\Controller;
 use App\Services\AdminNotificationService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+
 class MobileAdminController extends Controller
 {
     public function index()
     {
         return $this->page('Admin/Mobile/Home', ['modules' => $this->navigation()]);
     }
+
     public function summary(AdminNotificationService $notifications)
     {
         return response()->json([
-            'counts'=>$notifications->counts(),
-            'quotations'=>DB::table('sales_quotations')->where('status','draft')->count(),
-            'orders'=>DB::table('vendor_orders')->count(),
-            'tickets'=>DB::table('support_tickets')->whereNotIn('status',['resolved','closed'])->count(),
-            'as_of'=>now()->toIso8601String(),
-        ])->header('Cache-Control','private, no-store')->header('X-Robots-Tag','noindex, nofollow');
+            'counts' => $notifications->counts(),
+            'quotations' => DB::table('sales_quotations')->where('status', 'draft')->count(),
+            'orders' => DB::table('vendor_orders')->count(),
+            'tickets' => DB::table('support_tickets')->whereNotIn('status', ['resolved', 'closed'])->count(),
+            'as_of' => now()->toIso8601String(),
+        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     private const MODULES = [
@@ -39,23 +43,33 @@ class MobileAdminController extends Controller
         'health' => ['ERP API health', 'erp_api_logs', ['operation', 'outcome', 'http_status', 'duration_ms']],
         'deliveries' => ['Support delivery', 'support_notification_deliveries', ['status', 'attempts', 'error_code']],
     ];
+
     private function navigation(): array
     {
-        return array_map(fn ($key) => ['key'=>$key,'label'=>self::MODULES[$key][0]], array_keys(self::MODULES));
+        return array_map(fn ($key) => ['key' => $key, 'label' => self::MODULES[$key][0]], array_keys(self::MODULES));
     }
+
     private function page(string $component, array $props)
     {
-        return Inertia::render($component, $props)->toResponse(request())->header('Cache-Control','private, no-store')->header('X-Robots-Tag','noindex, nofollow');
+        return Inertia::render($component, $props)->toResponse(request())->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
     }
+
     public function module(Request $request, string $module)
     {
         abort_unless(isset(self::MODULES[$module]), 404);
         [$label, $table, $columns] = self::MODULES[$module];
         $query = DB::table($table)->select(['id', ...$columns]);
-        if ($module === 'buyers') $query->where('account_type','buyer')->where('is_admin',false);
-        if ($module === 'vendors') $query->whereIn('account_type',['distributor','stockist'])->where('is_admin',false);
-        $search = $request->validate(['q'=>'nullable|string|max:100'])['q'] ?? '';
-        if ($search !== '') $query->where($columns[0], 'like', '%'.$search.'%');
-        return $this->page('Admin/Mobile/Module', ['modules'=>$this->navigation(),'module'=>$module,'label'=>$label,'columns'=>$columns,'records'=>$query->orderByDesc('id')->simplePaginate(20)->withQueryString(),'q'=>$search]);
+        if ($module === 'buyers') {
+            $query->where('account_type', 'buyer')->where('is_admin', false);
+        }
+        if ($module === 'vendors') {
+            $query->whereIn('account_type', ['distributor', 'stockist'])->where('is_admin', false);
+        }
+        $search = $request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '';
+        if ($search !== '') {
+            $query->where($columns[0], 'like', '%'.$search.'%');
+        }
+
+        return $this->page('Admin/Mobile/Module', ['modules' => $this->navigation(), 'module' => $module, 'label' => $label, 'columns' => $columns, 'records' => $query->orderByDesc('id')->simplePaginate(20)->withQueryString(), 'q' => $search]);
     }
 }

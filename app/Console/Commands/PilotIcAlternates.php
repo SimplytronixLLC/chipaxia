@@ -2,14 +2,15 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Part;
 use App\Models\AlternateCandidate;
+use App\Models\Part;
 use App\Services\AlternateDiscoveryService;
 use Illuminate\Console\Command;
 
 class PilotIcAlternates extends Command
 {
     protected $signature = 'chipaxia:pilot-ic-alternates {--external : Search distributors when fewer than two internal candidates qualify}';
+
     protected $description = 'Test alternate discovery on 50 randomly sampled ICs';
 
     public function handle(AlternateDiscoveryService $discovery): int
@@ -38,6 +39,7 @@ class PilotIcAlternates extends Command
             }
         }
         $this->info('Report: '.$path);
+
         return self::SUCCESS;
     }
 }

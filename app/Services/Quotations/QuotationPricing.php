@@ -7,16 +7,19 @@ use InvalidArgumentException;
 final class QuotationPricing
 {
     public const SCALE = 10000;
+
     public const MAX_UNIT = 10000000000;
+
     public const MAX_QUANTITY = 1000000;
 
     public static function parseUnit(string $value): int
     {
-        if (!preg_match('/\A(\d{1,7})(?:\.(\d{1,4}))?\z/', $value, $parts)) {
+        if (! preg_match('/\A(\d{1,7})(?:\.(\d{1,4}))?\z/', $value, $parts)) {
             throw new InvalidArgumentException('Enter a non-negative price with at most four decimal places.');
         }
         $scaled = (int) $parts[1] * self::SCALE + (int) str_pad($parts[2] ?? '', 4, '0');
         self::validateUnit($scaled);
+
         return $scaled;
     }
 
@@ -36,6 +39,7 @@ final class QuotationPricing
         $denominator = 10000 - $marginBasisPoints;
         $price = intdiv($cost * 10000 + $denominator - 1, $denominator);
         self::validateUnit($price);
+
         return $price;
     }
 
@@ -47,6 +51,7 @@ final class QuotationPricing
             throw new InvalidArgumentException('Invalid quantity or selling price.');
         }
         $profit = ($price - $cost) * $quantity;
+
         return [
             'cost_scaled' => $cost * $quantity,
             'revenue_scaled' => $price * $quantity,
@@ -60,6 +65,7 @@ final class QuotationPricing
         $sign = $scaled < 0 ? '-' : '';
         $whole = abs(intdiv($scaled, self::SCALE));
         $fraction = abs($scaled % self::SCALE);
+
         return $sign.$whole.'.'.str_pad((string) $fraction, 4, '0', STR_PAD_LEFT);
     }
 }

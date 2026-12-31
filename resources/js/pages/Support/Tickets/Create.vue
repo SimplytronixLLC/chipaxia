@@ -25,17 +25,17 @@ const form = useForm({
 
 const attachmentErrors = computed(() =>
     Object.entries(form.errors)
-        .filter(([field]) =>
-            field === 'attachments' ||
-            field.startsWith('attachments.')
+        .filter(
+            ([field]) =>
+                field === 'attachments' || field.startsWith('attachments.'),
         )
-        .map(([, error]) => String(error))
+        .map(([, error]) => String(error)),
 );
 
 function formatLabel(value: string): string {
     return value
         .replaceAll('_', ' ')
-        .replace(/\b\w/g, char => char.toUpperCase());
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function submit() {
@@ -51,7 +51,6 @@ function submit() {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
-
             <Link
                 href="/support/tickets"
                 class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -67,8 +66,8 @@ function submit() {
                 </h1>
 
                 <p class="mt-2 text-sm text-muted-foreground">
-                    Tell us how we can help you.
-                    Our support team will review your request.
+                    Tell us how we can help you. Our support team will review
+                    your request.
                 </p>
             </div>
 
@@ -90,14 +89,20 @@ function submit() {
                         class="w-full rounded-md border bg-background p-3 text-sm"
                     />
 
-                    <p v-if="form.errors.subject" class="mt-1 text-sm text-red-600">
+                    <p
+                        v-if="form.errors.subject"
+                        class="mt-1 text-sm text-red-600"
+                    >
                         {{ form.errors.subject }}
                     </p>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>
-                        <label for="category" class="mb-2 block text-sm font-medium">
+                        <label
+                            for="category"
+                            class="mb-2 block text-sm font-medium"
+                        >
                             Category *
                         </label>
 
@@ -116,13 +121,19 @@ function submit() {
                             </option>
                         </select>
 
-                        <p v-if="form.errors.category" class="mt-1 text-sm text-red-600">
+                        <p
+                            v-if="form.errors.category"
+                            class="mt-1 text-sm text-red-600"
+                        >
                             {{ form.errors.category }}
                         </p>
                     </div>
 
                     <div>
-                        <label for="priority" class="mb-2 block text-sm font-medium">
+                        <label
+                            for="priority"
+                            class="mb-2 block text-sm font-medium"
+                        >
                             Priority *
                         </label>
 
@@ -141,7 +152,10 @@ function submit() {
                             </option>
                         </select>
 
-                        <p v-if="form.errors.priority" class="mt-1 text-sm text-red-600">
+                        <p
+                            v-if="form.errors.priority"
+                            class="mt-1 text-sm text-red-600"
+                        >
                             {{ form.errors.priority }}
                         </p>
                     </div>
@@ -166,7 +180,10 @@ function submit() {
                         {{ form.message.length }} / 10000
                     </div>
 
-                    <p v-if="form.errors.message" class="mt-1 text-sm text-red-600">
+                    <p
+                        v-if="form.errors.message"
+                        class="mt-1 text-sm text-red-600"
+                    >
                         {{ form.errors.message }}
                     </p>
                 </div>
@@ -178,9 +195,11 @@ function submit() {
                     :progress="form.progress?.percentage ?? null"
                 />
 
-                <div class="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-                    Do not include passwords, authentication codes,
-                    or sensitive payment credentials in your ticket.
+                <div
+                    class="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground"
+                >
+                    Do not include passwords, authentication codes, or sensitive
+                    payment credentials in your ticket.
                 </div>
 
                 <div class="flex flex-wrap justify-end gap-3">
@@ -193,13 +212,17 @@ function submit() {
 
                     <button
                         type="submit"
-                        :disabled="form.processing || !form.subject.trim() || !form.message.trim()"
-                        class="inline-flex items-center gap-2 rounded-md
-                               bg-primary px-4 py-2 text-sm font-medium
-                               text-primary-foreground disabled:opacity-50"
+                        :disabled="
+                            form.processing ||
+                            !form.subject.trim() ||
+                            !form.message.trim()
+                        "
+                        class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     >
                         <Send class="size-4" />
-                        {{ form.processing ? 'Submitting...' : 'Submit Ticket' }}
+                        {{
+                            form.processing ? 'Submitting...' : 'Submit Ticket'
+                        }}
                     </button>
                 </div>
             </form>

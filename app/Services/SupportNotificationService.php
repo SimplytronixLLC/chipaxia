@@ -45,14 +45,14 @@ class SupportNotificationService
         $event = SupportTicketEvent::query()
             ->find($eventId);
 
-        if (!$event) {
+        if (! $event) {
             return;
         }
 
         $ticket = SupportTicket::query()
             ->find($event->support_ticket_id);
 
-        if (!$ticket) {
+        if (! $ticket) {
             return;
         }
 
@@ -90,7 +90,7 @@ class SupportNotificationService
                     ->whereKey($metadata['message_id'] ?? 0)
                     ->first();
 
-                if (!$message || !$actor) {
+                if (! $message || ! $actor) {
                     return;
                 }
 
@@ -209,7 +209,7 @@ class SupportNotificationService
                 }
                 break;
 
-            // Internal notes and priority changes never send email.
+                // Internal notes and priority changes never send email.
             default:
                 break;
         }
@@ -246,7 +246,7 @@ class SupportNotificationService
                         AdminNotificationService::class
                     )->preferences($admin->id);
 
-                    if (!($preferences[$this->capturing ? 'support_email' : 'email'] ?? false)) {
+                    if (! ($preferences[$this->capturing ? 'support_email' : 'email'] ?? false)) {
                         continue;
                     }
 
@@ -271,16 +271,16 @@ class SupportNotificationService
         string $text,
         bool $admin
     ): void {
-        if (!$recipient->hasVerifiedEmail()) {
+        if (! $recipient->hasVerifiedEmail()) {
             return;
         }
 
-        if ($admin && !(bool) $recipient->is_admin) {
+        if ($admin && ! (bool) $recipient->is_admin) {
             return;
         }
 
         if (
-            !$admin
+            ! $admin
             && (int) $recipient->id !== (int) $ticket->user_id
         ) {
             return;
@@ -309,6 +309,7 @@ class SupportNotificationService
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
             return;
         }
 
@@ -322,7 +323,7 @@ class SupportNotificationService
             'updated_at' => now(),
         ]);
 
-        if (!$inserted) {
+        if (! $inserted) {
             return;
         }
 
@@ -339,7 +340,7 @@ class SupportNotificationService
                 'updated_at' => now(),
             ]);
 
-        if (!$claimed) {
+        if (! $claimed) {
             return;
         }
 

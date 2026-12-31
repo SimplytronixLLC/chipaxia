@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AlternateDiscoveryService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -46,8 +47,8 @@ class Part extends Model
     {
         // An admin ticking or unticking RoHS is a real statement about the part.
         static::saving(function (Part $part) {
-            if (config('ic_discovery.use_package_index', false) && (!$part->exists || $part->isDirty('specifications') || !$part->discovery_package_key)) {
-                $part->discovery_package_key = app(\App\Services\AlternateDiscoveryService::class)->packageKey($part->specifications ?? []);
+            if (config('ic_discovery.use_package_index', false) && (! $part->exists || $part->isDirty('specifications') || ! $part->discovery_package_key)) {
+                $part->discovery_package_key = app(AlternateDiscoveryService::class)->packageKey($part->specifications ?? []);
             }
             if ($part->isDirty('rohs_compliant') && ! $part->isDirty('rohs_status')) {
                 $part->rohs_status = $part->rohs_compliant ? 'compliant' : 'non_compliant';

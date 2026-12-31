@@ -9,7 +9,7 @@ final class CustomerQuotationPdf
 
         require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
 
-        $pdf = pdf_getInstance(array(297, 210));
+        $pdf = pdf_getInstance([297, 210]);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetMargins(12, 12, 12);
@@ -17,18 +17,16 @@ final class CustomerQuotationPdf
         $pdf->SetFont('dejavusans', '', 9);
         $pdf->AddPage('L', 'A4');
 
-        $e = static fn($v): string =>
-            htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-        $money = static fn($v, $places = 2): string =>
-            number_format((float)$v, $places, '.', ',');
+        $money = static fn ($v, $places = 2): string => number_format((float) $v, $places, '.', ',');
 
         $pdf->SetTitle('Quotation '.$saved['proposal_reference']);
 
         // Secure company logo loading.
         $root = realpath(($conf->mycompany->dir_output ?? '').'/logos');
 
-        $logo = $root && !empty($mysoc->logo)
+        $logo = $root && ! empty($mysoc->logo)
             ? realpath($root.'/'.basename($mysoc->logo))
             : false;
 
@@ -77,17 +75,17 @@ final class CustomerQuotationPdf
                 (($mysoc->state ?? '') === 'Delaware' && ($mysoc->country_code ?? '') === 'US' ? 'DE' : ($mysoc->state ?? '')).' '.
                 ($mysoc->zip ?? '')
             ),
-            $mysoc->country ?? ''
+            $mysoc->country ?? '',
         ]);
 
         // Company contact details.
         $companyContact = array_filter([
             $mysoc->phone ?? '',
-            $mysoc->email ?? ''
+            $mysoc->email ?? '',
         ]);
 
-        $website = trim((string)($mysoc->url ?? ''));
-        if (!filter_var($website, FILTER_VALIDATE_URL) || !in_array(parse_url($website, PHP_URL_SCHEME), ['http', 'https'], true)) {
+        $website = trim((string) ($mysoc->url ?? ''));
+        if (! filter_var($website, FILTER_VALIDATE_URL) || ! in_array(parse_url($website, PHP_URL_SCHEME), ['http', 'https'], true)) {
             $website = 'https://chipaxia.com';
         }
         $websiteLabel = preg_replace('~^https?://~i', '', $website);
@@ -101,16 +99,16 @@ final class CustomerQuotationPdf
                 ($customer->town ?? '').' '.
                 ($customer->zip ?? '')
             ),
-            $customer->country ?? ''
+            $customer->country ?? '',
         ]);
 
         $contactDetails = array_filter([
             trim(($contact->firstname ?? '').' '.($contact->lastname ?? '')),
             $contact->email ?? '',
             ($contact->phone_pro ?? '') ?: ($contact->phone_mobile ?? ''),
-        ], static fn($value) => trim((string)$value) !== '');
+        ], static fn ($value) => trim((string) $value) !== '');
 
-        $issued = !empty($proposal->date)
+        $issued = ! empty($proposal->date)
             ? dol_print_date($proposal->date, '%Y-%m-%d')
             : '';
 
@@ -147,7 +145,7 @@ final class CustomerQuotationPdf
             .nl2br($e(implode("\n", $address)))
             .'</td>'
             .'<td width="45%" align="right" style="text-align:right;">'
-	    .'<b style="color:#075985;">QUOTATION DETAILS</b><br>'
+        .'<b style="color:#075985;">QUOTATION DETAILS</b><br>'
             .'<b>'.$e($saved['proposal_reference']).'</b><br>'
             .'RFQ: '.$e($saved['rfq_reference'])
             .($issued !== ''
@@ -165,16 +163,16 @@ final class CustomerQuotationPdf
             .'<tr style="background-color:#075985;color:#ffffff;">';
 
         $headers = [
-            'Part number'  => 13,
+            'Part number' => 13,
             'Manufacturer' => 14,
-            'Qty (PCS)'    => 7,
-            'Date code'    => 8,
-            'Lead time'    => 9,
-            'Condition'    => 12,
-            'Packaging'    => 10,
-            'Unit USD'     => 10,
-            'Tax %'        => 6,
-            'Net USD'      => 11
+            'Qty (PCS)' => 7,
+            'Date code' => 8,
+            'Lead time' => 9,
+            'Condition' => 12,
+            'Packaging' => 10,
+            'Unit USD' => 10,
+            'Tax %' => 6,
+            'Net USD' => 11,
         ];
 
         $widths = array_values($headers);
@@ -205,7 +203,7 @@ final class CustomerQuotationPdf
                 $line['packaging'] ?? '—',
                 $money($line['unit_price'], 4),
                 $money($line['tax_rate']),
-                $money($line['net'])
+                $money($line['net']),
             ];
 
             foreach ($values as $j => $value) {
@@ -274,8 +272,8 @@ final class CustomerQuotationPdf
         $bytes = $pdf->Output('quotation.pdf', 'S');
 
         if (
-            !is_string($bytes)
-            || !str_starts_with($bytes, '%PDF-')
+            ! is_string($bytes)
+            || ! str_starts_with($bytes, '%PDF-')
             || strlen($bytes) > 10485760
         ) {
             throw new RuntimeException('Invalid custom PDF');

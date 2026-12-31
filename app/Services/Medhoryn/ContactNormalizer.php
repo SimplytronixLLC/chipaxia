@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services\Medhoryn;
 
 final class ContactNormalizer
@@ -6,9 +7,10 @@ final class ContactNormalizer
     public function normalize(string $value): ?array
     {
         $email = strtolower(trim($value));
-        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (strlen($email) > 254 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return null;
         }
+
         return ['email' => $email, 'domain' => substr(strrchr($email, '@'), 1)];
     }
 
@@ -23,11 +25,12 @@ final class ContactNormalizer
         foreach ($headers as $index => $header) {
             $key = preg_replace('/[^a-z0-9]/', '', strtolower(trim((string) $header)));
             foreach ($aliases as $field => $names) {
-                if (in_array($key, $names, true) && !array_key_exists($field, $mapping)) {
+                if (in_array($key, $names, true) && ! array_key_exists($field, $mapping)) {
                     $mapping[$field] = $index;
                 }
             }
         }
+
         return $mapping;
     }
 }

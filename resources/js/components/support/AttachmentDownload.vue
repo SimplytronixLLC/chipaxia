@@ -27,15 +27,13 @@ function formatSize(bytes: number): string {
     <a
         :href="`/support/attachments/${attachment.id}/download`"
         :aria-label="`Download ${attachment.original_name}`"
-        class="flex min-w-0 items-center gap-3 rounded-lg
-               border p-3 transition hover:opacity-80
-               focus-visible:outline focus-visible:outline-2"
+        class="flex min-w-0 items-center gap-3 rounded-lg border p-3 transition hover:opacity-80 focus-visible:outline focus-visible:outline-2"
         download
     >
         <FileText class="size-5 shrink-0 opacity-70" />
 
         <div class="min-w-0 flex-1">
-            <p class="break-all text-sm font-medium">
+            <p class="text-sm font-medium break-all">
                 {{ attachment.original_name }}
             </p>
 

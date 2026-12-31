@@ -44,7 +44,7 @@ This score is a retrieval/ranking heuristic, not a probability of electrical com
 ## Operations
 
 Targeted discovery:
-    php artisan chipaxia:discover-ic-alternates --part=LM358
+php artisan chipaxia:discover-ic-alternates --part=LM358
 
 Catalog discovery:
-    php artisan chipaxia:discover-ic-alternates --limit=200
+php artisan chipaxia:discover-ic-alternates --limit=200

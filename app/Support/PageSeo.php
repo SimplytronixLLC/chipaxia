@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Str;
 use App\Models\Part;
+use Illuminate\Support\Str;
 
 class PageSeo
 {
@@ -27,6 +27,7 @@ class PageSeo
         $part = request()->route('part');
         if (request()->route()?->getName() === 'catalog.show' && $part instanceof Part && SeoEligibility::allows($part)) {
             $url = self::canonicalRoute('catalog.show', ['part' => $part->id]);
+
             return [
                 '@context' => 'https://schema.org',
                 '@graph' => [
@@ -53,6 +54,7 @@ class PageSeo
         if (request()->route()?->getName() === 'home') {
             return ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Chipaxia', 'url' => self::canonicalRoute('home')];
         }
+
         return [];
     }
 
@@ -67,9 +69,14 @@ class PageSeo
             $type = request()->route('type');
             $name = request()->route('name');
             $parameters = ['type' => $type];
-            if ($name !== null) $parameters['name'] = $name;
+            if ($name !== null) {
+                $parameters['name'] = $name;
+            }
             $filtered = request()->hasAny(['q', 'sort']);
-            if (!$filtered && request()->integer('page', 1) > 1) $parameters['page'] = request()->integer('page');
+            if (! $filtered && request()->integer('page', 1) > 1) {
+                $parameters['page'] = request()->integer('page');
+            }
+
             return [
                 'title' => ($name !== null ? $name.' electronic components' : ucfirst($type).' directory').' | Chipaxia',
                 'description' => $name !== null ? 'Explore '.$name.' component specifications and request current sourcing availability.' : 'Browse Chipaxia electronic components by '.$type.'.',
@@ -88,11 +95,12 @@ class PageSeo
         ];
         $public = isset($pages[$route]);
         [$title, $description] = $pages[$route] ?? ['Chipaxia', ''];
+
         return [
             'title' => $title,
             'description' => $description,
             'canonical' => $public ? self::canonicalRoute($route) : null,
-            'robots' => $public && !request()->query() ? 'index,follow' : 'noindex,follow',
+            'robots' => $public && ! request()->query() ? 'index,follow' : 'noindex,follow',
         ];
     }
 }

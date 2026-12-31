@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncRfqToErp;
 use App\Mail\InquiryMail;
 use App\Models\Part;
 use App\Models\Replacement;
@@ -11,8 +12,11 @@ use App\Support\ChipaxiaPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,11 +50,12 @@ class SourcingRequestController extends Controller
         $countries = [];
         foreach (\ResourceBundle::getLocales('') ?: [] as $locale) {
             $code = \Locale::getRegion($locale);
-            if (preg_match('/^[A-Z]{2}$/', $code) && !in_array($code, ['ZZ', 'XA', 'XB', 'EU', 'UN'], true)) {
+            if (preg_match('/^[A-Z]{2}$/', $code) && ! in_array($code, ['ZZ', 'XA', 'XB', 'EU', 'UN'], true)) {
                 $countries[$code] = \Locale::getDisplayRegion('en_'.$code, 'en');
             }
         }
         asort($countries);
+
         return $countries;
     }
 
@@ -60,7 +65,7 @@ class SourcingRequestController extends Controller
             'contact_name' => ['required', 'string', 'min:2', 'max:120'],
             'contact_email' => ['required', 'email', 'max:160'],
             'company' => ['required', 'string', 'min:2', 'max:160'],
-            'country_code' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($this->countries()))],
+            'country_code' => ['required', 'string', Rule::in(array_keys($this->countries()))],
             'contact_phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+().\\s-]+$/'],
             'part_number' => ['required', 'string', 'min:2', 'max:120', 'regex:/[A-Za-z0-9]/'],
             'manufacturer' => ['nullable', 'string', 'max:120'],
@@ -97,15 +102,15 @@ class SourcingRequestController extends Controller
         // Keep ERP dispatch independent of the saved public RFQ.
         if (config('erp.enabled')) {
             rescue(function () use ($sourcingRequest) {
-                \Illuminate\Support\Facades\DB::transaction(function () use ($sourcingRequest) {
-                    $runId = \Illuminate\Support\Facades\DB::table('erp_rfq_sync_runs')->insertGetId([
+                DB::transaction(function () use ($sourcingRequest) {
+                    $runId = DB::table('erp_rfq_sync_runs')->insertGetId([
                         'sourcing_request_id' => $sourcingRequest->id,
                         'status' => 'queued',
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
-                    \Illuminate\Support\Facades\Bus::dispatch(
-                        (new \App\Jobs\SyncRfqToErp($sourcingRequest->id, $runId))->beforeCommit()
+                    Bus::dispatch(
+                        (new SyncRfqToErp($sourcingRequest->id, $runId))->beforeCommit()
                     );
                 });
             });

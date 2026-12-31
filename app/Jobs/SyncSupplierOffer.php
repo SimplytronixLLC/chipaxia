@@ -15,6 +15,7 @@ class SyncSupplierOffer implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable;
 
     public int $tries = 1;
+
     public int $timeout = 90;
 
     public function __construct(public int $offerId)
@@ -24,12 +25,12 @@ class SyncSupplierOffer implements ShouldQueue
 
     public function handle(SupplierOfferSyncService $service): void
     {
-        if (!config('erp.enabled') || !config('erp.writes_enabled')) {
+        if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
             return;
         }
 
         $offer = DB::table('supplier_offer_records')->where('id', $this->offerId)->first();
-        if (!$offer || $offer->sync_status !== 'pending') {
+        if (! $offer || $offer->sync_status !== 'pending') {
             return;
         }
 

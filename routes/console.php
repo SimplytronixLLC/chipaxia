@@ -1,12 +1,16 @@
 <?php
 
+use App\Models\HarvestLog;
 use App\Models\Part;
 use App\Models\StockOffer;
 use App\Models\User;
+use App\Services\AdminNotificationService;
 use App\Services\CatalogImportService;
 use App\Services\PartHarvester;
+use App\Services\SupportNotificationProcessor;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
@@ -154,7 +158,6 @@ Schedule::command('chipaxia:harvest')
     ->when(fn () => filled(config('harvest.mouser_key')))
     ->withoutOverlapping();
 
-
 // Opt-in bounded batches. All automatic matches require engineering review.
 Schedule::command('chipaxia:discover-ic-alternates --pending --limit=50')
     ->hourlyAt(10)->when(fn () => config('harvest.discovery_schedule.local'))
@@ -162,12 +165,11 @@ Schedule::command('chipaxia:discover-ic-alternates --pending --limit=50')
 
 $discoverySource = config('harvest.discovery_schedule.source');
 if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
-    $providerReady = fn () =>
-        ($discoverySource === 'digikey' || (config('harvest.mouser_show_on_site') && filled(config('harvest.mouser_key'))
-            && \App\Models\HarvestLog::callsToday() + 10 < config('harvest.daily_calls')))
+    $providerReady = fn () => ($discoverySource === 'digikey' || (config('harvest.mouser_show_on_site') && filled(config('harvest.mouser_key'))
+            && HarvestLog::callsToday() + 10 < config('harvest.daily_calls')))
         && ($discoverySource === 'mouser' || (config('harvest.digikey.show_on_site') && filled(config('harvest.digikey.client_id'))
             && filled(config('harvest.digikey.client_secret'))
-            && (int) \Illuminate\Support\Facades\Cache::get('digikey:calls:'.now()->toDateString(), 0) + 10 < config('harvest.digikey.daily_calls')));
+            && (int) Cache::get('digikey:calls:'.now()->toDateString(), 0) + 10 < config('harvest.digikey.daily_calls')));
     Schedule::command('chipaxia:discover-ic-alternates --pending --limit=2 --external-import --source='.$discoverySource)
         ->hourlyAt(30)->when(fn () => config('harvest.discovery_schedule.external') && $providerReady())
         ->withoutOverlapping(120);
@@ -176,23 +178,29 @@ if (in_array($discoverySource, ['both', 'mouser', 'digikey'], true)) {
         ->withoutOverlapping(120);
 }
 
-Artisan::command('chipaxia:notifications {--send : Enable opted-in email delivery}', function (\App\Services\AdminNotificationService $service) {
-    $counts=$service->counts();
-    User::where('is_admin',true)->whereNotNull('email_verified_at')->chunkById(50,function ($users) use ($service,$counts) {
+Artisan::command('chipaxia:notifications {--send : Enable opted-in email delivery}', function (AdminNotificationService $service) {
+    $counts = $service->counts();
+    User::where('is_admin', true)->whereNotNull('email_verified_at')->chunkById(50, function ($users) use ($service, $counts) {
         foreach ($users as $user) {
-            $service->capture($user->id,$counts);
-            if (!$this->option('send')) continue;
-            $prefs=$service->preferences($user->id);
-            $critical=array_intersect_key($counts,array_flip(['uncertain','failed','delayed','overdue_rfqs']));
-            if ($prefs['email'] && array_sum($critical)>0) $service->deliver($user,$critical,'escalation');
-            if ($prefs['digest'] && now()->hour>=9 && array_sum($counts)>0) $service->deliver($user,$counts,'digest');
+            $service->capture($user->id, $counts);
+            if (! $this->option('send')) {
+                continue;
+            }
+            $prefs = $service->preferences($user->id);
+            $critical = array_intersect_key($counts, array_flip(['uncertain', 'failed', 'delayed', 'overdue_rfqs']));
+            if ($prefs['email'] && array_sum($critical) > 0) {
+                $service->deliver($user, $critical, 'escalation');
+            }
+            if ($prefs['digest'] && now()->hour >= 9 && array_sum($counts) > 0) {
+                $service->deliver($user, $counts, 'digest');
+            }
         }
     });
     $this->info('Notification scan complete.');
 })->purpose('Capture admin task changes and optionally deliver reminders');
 Schedule::command('chipaxia:notifications --send')->everyMinute()->withoutOverlapping(10);
 
-Artisan::command('chipaxia:support-notifications {--limit=25}', function (\App\Services\SupportNotificationProcessor $processor) {
-    $this->line(json_encode($processor->run((int)$this->option('limit')), JSON_THROW_ON_ERROR));
+Artisan::command('chipaxia:support-notifications {--limit=25}', function (SupportNotificationProcessor $processor) {
+    $this->line(json_encode($processor->run((int) $this->option('limit')), JSON_THROW_ON_ERROR));
 })->purpose('Process durable support notification snapshots');
 Schedule::command('chipaxia:support-notifications')->everyMinute()->withoutOverlapping(60);

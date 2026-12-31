@@ -29,7 +29,7 @@ class SupportTicketPolicy
     public function reply(User $user, SupportTicket $ticket): bool
     {
         return $this->view($user, $ticket)
-            && !in_array(
+            && ! in_array(
                 $ticket->status,
                 ['resolved', 'closed'],
                 true
