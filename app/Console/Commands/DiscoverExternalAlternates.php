@@ -38,7 +38,7 @@ class DiscoverExternalAlternates extends Command
             ->where('status', 'candidate')->where('discovery_method', 'catalog_similarity_v4')
             ->where('score', '>=', 85)->with('candidatePart')->get()
             ->filter(fn ($row) => $row->candidatePart && $discovery->qualifies($original, $row->candidatePart));
-        $local = $local->unique(fn ($row) => $discovery->orderingKey($row->candidatePart));
+        $local = $local->unique(fn ($row) => $discovery->orderingKey($row->candidatePart ?? throw new \LogicException('Missing candidate part')));
         $slots = max(0, 2 - $local->count());
         $ordering = (bool) $this->option('ordering');
         if (! $slots && ! $ordering) {
@@ -77,7 +77,7 @@ class DiscoverExternalAlternates extends Command
         $variantSeen = [];
         $imported = 0;
         $skipped = ['identity_or_category' => 0, 'technical_screen' => 0, 'ordering_variant' => 0];
-        $screen = function (array $products) use ($original, $discovery, $slots, $excluded, $ordering, &$variantCount, &$variantSeen, &$seen, &$eligible, &$imported, &$skipped) {
+        $screen = function (array $products) use ($original, $discovery, $slots, $excluded, $ordering, &$variantCount, &$variantSeen, &$seen, &$eligible, &$imported, &$skipped): void {
             foreach ($products as $product) {
                 if (! $ordering && $eligible >= $slots) {
                     break;
@@ -287,6 +287,9 @@ class DiscoverExternalAlternates extends Command
                     continue;
                 }
                 $match = $matches->first();
+                if ($match === null) {
+                    continue;
+                }
                 if ($match->id !== $original->id && ! ($ordering ? $discovery->qualifiesOrderingVariant($original, $match) : $discovery->qualifies($original, $match))) {
                     continue;
                 }
@@ -312,6 +315,7 @@ class DiscoverExternalAlternates extends Command
         return $complete ? self::SUCCESS : self::FAILURE;
     }
 
+    /** @return list<string> */
     private function searchQueries(Part $original): array
     {
         $specs = [];
