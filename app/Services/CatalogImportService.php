@@ -102,8 +102,8 @@ class CatalogImportService
             return [];
         }
 
-        return collect($sibling->specifications)
-            ->reject(fn ($value, $name) => preg_match('/packaging|pack (qty|quantity)|lead time|availability|stock/i', (string) $name))
+        return collect(is_array($sibling->specifications) ? $sibling->specifications : [])
+            ->reject(fn ($value, $name) => preg_match('/packaging|pack (qty|quantity)|lead time|availability|stock/i', (string) $name) === 1)
             ->map(fn ($value, $name) => [
                 'name' => (string) $name,
                 'value' => (string) $value,
@@ -142,9 +142,9 @@ class CatalogImportService
                 str_contains($rohs, 'compliant') => 'yes',
                 default => '',
             },
-            'raw_data' => $fromDigiKey ? json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : $candidate->raw_data,
+            'raw_data' => $fromDigiKey ? json_encode($raw, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : $candidate->raw_data,
             'package_type' => $fromDigiKey ? (string) ($specs['Package / Case'] ?? '') : '',
-            'specifications' => json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'specifications' => json_encode($specs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ]], 1);
 
         if ($summary['imported'] !== 1) {
@@ -256,6 +256,10 @@ class CatalogImportService
         ];
     }
 
+    /**
+     * @param array<string, string|null> $row
+     * @return array<string, mixed>
+     */
     private function mapPartRow(array $row): array
     {
         $row = $this->enrichRowFromRawData($row);
@@ -275,7 +279,7 @@ class CatalogImportService
 
         $lifecycle = strtolower((string) ($row['lifecycle_status'] ?? ''));
         if (! in_array($lifecycle, ['active', 'nrnd', 'eol', 'obsolete', 'hard_to_find'], true)) {
-            $lifecycle = $existing?->lifecycle_status ?? 'active';
+            $lifecycle = $existing->lifecycle_status ?? 'active';
         }
 
         $now = now();
@@ -284,7 +288,7 @@ class CatalogImportService
         $rohs = match (true) {
             in_array($rohsRaw, ['1', 'true', 'yes', 'compliant'], true) => true,
             in_array($rohsRaw, ['0', 'false', 'no', 'non-rohs'], true) => false,
-            default => $existing?->rohs_compliant ?? true,
+            default => $existing->rohs_compliant ?? true,
         };
 
         $leadWeeks = is_numeric($row['lead_time_weeks'] ?? null)
@@ -306,8 +310,8 @@ class CatalogImportService
         return [
             'part_number' => $mpn,
             'manufacturer' => $mfr,
-            'category' => Str::limit(($row['category'] ?? '') ?: ($existing?->category ?? 'Uncategorized'), 250),
-            'description' => Str::limit(($row['description'] ?? '') ?: ($existing?->description ?? ''), 250),
+            'category' => Str::limit(($row['category'] ?? '') ?: ($existing->category ?? 'Uncategorized'), 250),
+            'description' => Str::limit(($row['description'] ?? '') ?: ($existing->description ?? ''), 250),
             'package_type' => ($row['package_type'] ?? '') !== '' ? Str::limit($row['package_type'], 120) : $existing?->package_type,
             'lifecycle_status' => $lifecycle,
             'eol_date' => $eolDate,
@@ -324,6 +328,10 @@ class CatalogImportService
         ];
     }
 
+    /**
+     * @param array<string, string|null> $row
+     * @return array<string, mixed>
+     */
     private function mapSurplusRow(array $row): array
     {
         $mpn = strtoupper((string) ($row['part_number'] ?? $row['mpn'] ?? ''));
@@ -366,6 +374,10 @@ class CatalogImportService
         ];
     }
 
+    /**
+     * @param array<string, string|null> $row
+     * @return array<string, mixed>
+     */
     private function mapReplacementRow(array $row): array
     {
         $origMpn = strtoupper((string) ($row['original_mpn'] ?? $row['original_part_number'] ?? ''));
@@ -393,6 +405,9 @@ class CatalogImportService
         ];
     }
 
+    /**
+     * @param list<array<string, mixed>> $batch
+     */
     private function flushBatch(string $type, array $batch): int
     {
         return DB::transaction(function () use ($type, $batch) {
@@ -442,6 +457,10 @@ class CatalogImportService
         });
     }
 
+    /**
+     * @param array<string, string|null> $row
+     * @return array<string, string|null>
+     */
     private function enrichRowFromRawData(array $row): array
     {
         // The export has its own columns for these; raw_data only fills gaps.
@@ -476,7 +495,7 @@ class CatalogImportService
             $row['rohs_status'] = preg_match('/\b(not|non)\b/', $rohs) ? 'non_compliant' : 'compliant';
         }
 
-        if (($row['datasheet_url'] ?? '') === '') {
+        if ($row['datasheet_url'] === '') {
             $datasheet = $this->firstNonEmptyString($payload, [
                 'DataSheetUrl',
                 'datasheet_url',
@@ -526,7 +545,7 @@ class CatalogImportService
             }
         }
 
-        if (($row['image_url'] ?? '') === '') {
+        if ($row['image_url'] === '') {
             $imageUrl = $this->firstNonEmptyString($payload, [
                 'ImagePath',
                 'image_url',
@@ -556,6 +575,10 @@ class CatalogImportService
         return preg_match('#^https?://#i', $value) && strlen($value) <= 500 ? $value : null;
     }
 
+    /**
+     * @param array<array-key, mixed> $source
+     * @param list<string> $keys
+     */
     private function firstNonEmptyString(array $source, array $keys): ?string
     {
         foreach ($keys as $key) {
@@ -571,6 +594,9 @@ class CatalogImportService
         return null;
     }
 
+    /**
+     * @param array<array-key, mixed> $payload
+     */
     private function extractLeadTimeWeeks(array $payload): ?int
     {
         if (isset($payload['lead_time_weeks']) && is_numeric($payload['lead_time_weeks'])) {
@@ -589,6 +615,9 @@ class CatalogImportService
         return null;
     }
 
+    /**
+     * @param array<array-key, mixed> $payload
+     */
     private function extractUnitPriceFromBreaks(array $payload): ?float
     {
         $breaks = $payload['PriceBreaks'] ?? $payload['price_breaks'] ?? null;
@@ -625,7 +654,10 @@ class CatalogImportService
         return $parsed[0]['price'];
     }
 
-    /** @return array<string, string> */
+    /**
+     * @param array<array-key, mixed> $payload
+     * @return array<string, string>
+     */
     private function extractSpecifications(array $payload): array
     {
         $attributes = $payload['ProductAttributes'] ?? $payload['specifications'] ?? null;
