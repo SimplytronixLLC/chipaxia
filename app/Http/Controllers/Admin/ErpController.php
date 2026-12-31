@@ -125,7 +125,7 @@ class ErpController extends Controller
                     || DB::table('erp_rfq_sync_runs')->whereIn('status', ['queued', 'processing'])->exists()) {
                     return false;
                 }
-                $row = SourcingRequest::find($link->sourcing_request_id);
+                $row = SourcingRequest::find((int) $link->sourcing_request_id);
                 if (! $row || ! in_array($row->status, ['open', 'sourcing', 'quoted'], true) || ! filter_var($row->contact_email, FILTER_VALIDATE_EMAIL) || ! trim($row->contact_name)) {
                     return false;
                 }
@@ -138,7 +138,7 @@ class ErpController extends Controller
                     if ((int) $candidate['sourcing_request_id'] === (int) $row->id) {
                         continue;
                     }
-                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    $previous = SourcingRequest::find((int) $candidate['sourcing_request_id']);
                     if (! $previous || $candidate['status'] !== 'synced' || (int) $candidate['erp_thirdparty_id'] !== $company || strtoupper((string) $previous->country_code) !== strtoupper((string) $row->country_code) || mb_strtolower(trim($previous->contact_email)) === mb_strtolower(trim($row->contact_email))) {
                         return false;
                     }
@@ -198,7 +198,7 @@ class ErpController extends Controller
                 if (! $link || ! in_array($link->status, ['creating_company', 'creating_contact', 'write_uncertain'], true)) {
                     return false;
                 }
-                $row = SourcingRequest::find($link->sourcing_request_id);
+                $row = SourcingRequest::find((int) $link->sourcing_request_id);
                 if (! $row || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->id)->whereIn('status', ['queued', 'processing'])->exists()) {
                     return false;
                 }
@@ -224,7 +224,7 @@ class ErpController extends Controller
                     if ((int) $candidate['sourcing_request_id'] === (int) $row->id) {
                         continue;
                     }
-                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    $previous = SourcingRequest::find((int) $candidate['sourcing_request_id']);
                     if (! $previous || $candidate['status'] !== 'synced'
                         || (int) $candidate['erp_thirdparty_id'] !== $companyId
                         || strtoupper((string) $previous->country_code) !== strtoupper((string) $row->country_code)
@@ -299,7 +299,7 @@ class ErpController extends Controller
                     return false;
                 }
                 foreach ($screen['local_links'] as $candidate) {
-                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    $previous = SourcingRequest::find((int) $candidate['sourcing_request_id']);
                     if (! $previous || $candidate['status'] !== 'synced'
                         || (int) $candidate['erp_thirdparty_id'] !== (int) $data['company_id']
                         || strtoupper((string) $previous->country_code) !== strtoupper((string) $row->country_code)
@@ -347,7 +347,7 @@ class ErpController extends Controller
             'company' => ['required', 'string', 'max:150'],
             'contact_name' => ['required', 'string', 'max:150'],
             'contact_email' => ['required', 'email', 'max:255'],
-            'country_code' => ['required', 'string', 'regex:/^[A-Z]{2}$/', Rule::in(\ResourceBundle::getLocales('') ? array_values(array_filter(array_unique(array_map(fn ($locale) => \Locale::getRegion($locale), \ResourceBundle::getLocales(''))), fn ($code) => preg_match('/^[A-Z]{2}$/', $code))) : [])],
+            'country_code' => ['required', 'string', 'regex:/^[A-Z]{2}$/', Rule::in(\ResourceBundle::getLocales('') ? array_values(array_filter(array_unique(array_map(fn ($locale) => \Locale::getRegion($locale), \ResourceBundle::getLocales(''))), fn ($code) => preg_match('/^[A-Z]{2}$/', $code) === 1)) : [])],
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
             'confirmed' => ['accepted'],
             'original' => ['required', 'array:company,contact_name,contact_email,country_code'],
@@ -464,7 +464,7 @@ class ErpController extends Controller
         try {
             $queued = Cache::lock('erp:customer-creation', 7200)->block(3, function () use ($request, $run) {
                 return DB::transaction(function () use ($request, $run) {
-                    $row = DB::table('erp_rfq_sync_runs')->find($run);
+                    $row = DB::table('erp_rfq_sync_runs')->where('id', $run)->first();
                     if (! $row || $row->status !== 'skipped' || $row->reason_code !== 'writes_disabled'
                         || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->where('id', '>', $run)->exists()
                         || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->whereIn('status', ['queued', 'processing', 'failed'])->exists()
@@ -500,13 +500,13 @@ class ErpController extends Controller
         if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
             return back()->withErrors(['approval' => 'ERP writes are disabled.']);
         }
-        $row = DB::table('erp_rfq_sync_runs')->find($run);
+        $row = DB::table('erp_rfq_sync_runs')->where('id', $run)->first();
         if (! $row || $row->status !== 'review' || $row->reason_code !== 'new_contact_requires_company_approval'
             || (int) $row->candidate_company_id !== (int) $request->input('company_id')
             || DB::table('erp_rfq_sync_runs')->where('sourcing_request_id', $row->sourcing_request_id)->where('id', '>', $run)->exists()) {
             return back()->withErrors(['approval' => 'Approval is stale or unavailable.']);
         }
-        $rfq = SourcingRequest::findOrFail($row->sourcing_request_id);
+        $rfq = SourcingRequest::findOrFail((int) $row->sourcing_request_id);
         $claimed = DB::table('erp_rfq_sync_runs')->where('id', $run)->where('status', 'review')
             ->update(['status' => 'processing', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now(), 'finished_at' => null]);
         if ($claimed !== 1) {
