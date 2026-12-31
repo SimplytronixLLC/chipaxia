@@ -168,3 +168,5 @@ require __DIR__.'/mobile-admin.php';
 Route::middleware(['auth', 'verified', 'admin'])->get('/admin/medhoryn', [\App\Http\Controllers\Admin\MedhorynController::class, 'index'])->name('admin.medhoryn');
 
 Route::middleware(['auth', 'verified', 'admin', 'throttle:5,1'])->post('/admin/medhoryn/import/preview', [\App\Http\Controllers\Admin\MedhorynImportController::class, 'preview'])->name('admin.medhoryn.import.preview');
+
+Route::middleware(['auth','verified','admin','throttle:5,1'])->post('/admin/medhoryn/import/confirm',[\App\Http\Controllers\Admin\MedhorynImportController::class,'confirm'])->name('admin.medhoryn.import.confirm');
