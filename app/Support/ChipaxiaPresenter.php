@@ -9,6 +9,9 @@ use App\Models\StockOffer;
 
 class ChipaxiaPresenter
 {
+    /**
+     * @return array<string, mixed>
+     */
     public static function part(Part $part, ?int $userId = null): array
     {
         $offers = $part->activeStockOffers->values();
@@ -54,6 +57,9 @@ class ChipaxiaPresenter
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function offer(StockOffer $offer): array
     {
         return [
@@ -85,6 +91,9 @@ class ChipaxiaPresenter
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function replacement(Replacement $replacement): array
     {
         return [
@@ -115,6 +124,9 @@ class ChipaxiaPresenter
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function sourcingRequest(SourcingRequest $request): array
     {
         return [
