@@ -19,6 +19,7 @@ class SupportTicketEvent extends Model
         ];
     }
 
+    /** @return BelongsTo<SupportTicket, $this> */
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(
@@ -27,6 +28,7 @@ class SupportTicketEvent extends Model
         );
     }
 
+    /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
