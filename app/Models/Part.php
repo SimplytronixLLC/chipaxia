@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property bool $rohs_compliant
  * @property int|null $lead_time_weeks
  * @property float|null $typical_price
+ * @property array<string, mixed>|null $specifications
  * @property bool $featured
  */
 class Part extends Model
