@@ -10,12 +10,12 @@ use Inertia\Inertia;
 
 class MobileAdminController extends Controller
 {
-    public function index()
+    public function index(): \Symfony\Component\HttpFoundation\Response
     {
         return $this->page('Admin/Mobile/Home', ['modules' => $this->navigation()]);
     }
 
-    public function summary(AdminNotificationService $notifications)
+    public function summary(AdminNotificationService $notifications): \Illuminate\Http\JsonResponse
     {
         return response()->json([
             'counts' => $notifications->counts(),
@@ -44,17 +44,23 @@ class MobileAdminController extends Controller
         'deliveries' => ['Support delivery', 'support_notification_deliveries', ['status', 'attempts', 'error_code']],
     ];
 
+    /** @return list<array{key: string, label: string}> */
     private function navigation(): array
     {
         return array_map(fn ($key) => ['key' => $key, 'label' => self::MODULES[$key][0]], array_keys(self::MODULES));
     }
 
-    private function page(string $component, array $props)
+    /** @param array<string, mixed> $props */
+    private function page(string $component, array $props): \Symfony\Component\HttpFoundation\Response
     {
-        return Inertia::render($component, $props)->toResponse(request())->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
+        $response = Inertia::render($component, $props)->toResponse(request());
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
     }
 
-    public function module(Request $request, string $module)
+    public function module(Request $request, string $module): \Symfony\Component\HttpFoundation\Response
     {
         abort_unless(isset(self::MODULES[$module]), 404);
         [$label, $table, $columns] = self::MODULES[$module];
