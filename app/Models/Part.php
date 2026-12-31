@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\AlternateDiscoveryService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -67,32 +68,41 @@ class Part extends Model
         ];
     }
 
+    /** @return HasMany<StockOffer, $this> */
     public function stockOffers(): HasMany
     {
         return $this->hasMany(StockOffer::class);
     }
 
+    /** @return HasMany<StockOffer, $this> */
     public function activeStockOffers(): HasMany
     {
         return $this->hasMany(StockOffer::class)->where('is_active', true)->orderBy('unit_price');
     }
 
+    /** @return HasMany<Replacement, $this> */
     public function originalReplacements(): HasMany
     {
         return $this->hasMany(Replacement::class, 'original_part_id');
     }
 
+    /** @return HasMany<Replacement, $this> */
     public function replacementFor(): HasMany
     {
         return $this->hasMany(Replacement::class, 'replacement_part_id');
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function savedBy(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'saved_parts')->withTimestamps();
     }
 
-    public function scopeSearch($query, ?string $term)
+    /**
+     * @param  Builder<Part>  $query
+     * @return Builder<Part>
+     */
+    public function scopeSearch(Builder $query, ?string $term): Builder
     {
         if (! filled($term)) {
             return $query;
