@@ -19,7 +19,7 @@ class AlternateDiscoveryService
     private const IC_CATEGORY_PATTERN = '/\b(ics?|integrated circuits?|mcu|microcontrollers?|microprocessors?|memory|logic|amplifiers?|interface|converters?|regulators?|drivers?|transceivers?|fpga|cpld|asic|clock|timing|flash|eeprom|dram|sram|nvram|pmic|comparators?|isolators?|flip-flops|latches|dsp|adcs?|dacs?|supervisory|voltage references|battery management|switching controllers|counter shift registers|signal conditioning|inverters|phase locked loops|emmc|fifo|f-ram|serdes)\b/i';
 
     /**
-     * @return array{scanned:int,created:int,updated:int}
+     * @return array{scanned:int,created:int,updated:int,rejected?:array<string,int>}
      */
     public function discoverFor(Part $original, int $limit = 2): array
     {
@@ -132,6 +132,9 @@ class AlternateDiscoveryService
         return ['scanned' => $scanned, 'created' => $created, 'updated' => $updated, 'rejected' => $rejected];
     }
 
+    /**
+     * @return list<string>
+     */
     public function missingDiscoverySpecs(Part $part): array
     {
         if (! $this->isIc($part)) {
@@ -141,6 +144,10 @@ class AlternateDiscoveryService
         return array_values(array_diff($this->requiredSpecs($part), array_keys($this->normalizeSpecs($part->specifications ?? []))));
     }
 
+    /**
+     * @param array<string, mixed> $evidence
+     * @return array<string, string>
+     */
     public function enrichmentFields(Part $part, array $evidence): array
     {
         return array_intersect_key($this->normalizeSpecs($evidence), array_flip($this->missingDiscoverySpecs($part)));
@@ -250,6 +257,9 @@ class AlternateDiscoveryService
         ];
     }
 
+    /**
+     * @param array{score: float, compatibility: string, matched: array<string, mixed>, different: array<string, mixed>, unknown: list<string>} $comparison
+     */
     private function strongMatch(Part $original, array $comparison): bool
     {
         if ($comparison['compatibility'] !== 'engineering_review' || $comparison['score'] < 85
@@ -261,6 +271,9 @@ class AlternateDiscoveryService
         return $required !== [] && ! array_diff($required, array_keys($comparison['matched']));
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function orderingVariants(Part $original, int $quantity = 100): array
     {
         if (! $this->isIc($original)) {
@@ -302,6 +315,9 @@ class AlternateDiscoveryService
             })->sortBy([['rank', 'asc'], ['coverage', 'desc'], ['part_id', 'asc']])->values()->all();
     }
 
+    /**
+     * @return array<string, array{original: string|null, candidate: string|null, status: string}>
+     */
     public function publicSpecComparison(Part $original, Part $candidate): array
     {
         $visible = function (Part $part): array {
@@ -325,6 +341,9 @@ class AlternateDiscoveryService
         return $rows;
     }
 
+    /**
+     * @return list<string>
+     */
     public function orderingNumbers(Part $original): array
     {
         $key = $this->orderingKey($original);
@@ -382,6 +401,10 @@ class AlternateDiscoveryService
         return $maker.'|'.$mpn;
     }
 
+    /**
+     * @param array<string, string> $a
+     * @param array<string, string> $b
+     */
     private function firmwareCompatible(Part $original, Part $candidate, array $a, array $b): bool
     {
         // Address-sensitive serial devices require explicit evidence, not an inferred address.
@@ -399,6 +422,9 @@ class AlternateDiscoveryService
         return true;
     }
 
+    /**
+     * @return list<string>
+     */
     private function requiredSpecs(Part $original): array
     {
         return match (true) {
@@ -417,6 +443,9 @@ class AlternateDiscoveryService
         };
     }
 
+    /**
+     * @param array{different: array<string, mixed>} $comparison
+     */
     private function hasGateDriverConflict(Part $original, array $comparison): bool
     {
         if (! preg_match('/gate drivers?/i', $original->category)) {
@@ -444,7 +473,7 @@ class AlternateDiscoveryService
                 }
 
                 return (float) $m[1] * match (strtoupper($m[2])) {
-                    'K' => 1024, 'M' => 1048576, 'G' => 1073741824
+                    'K' => 1024, 'M' => 1048576, 'G' => 1073741824, default => throw new \LogicException('Unexpected memory unit')
                 };
             };
             $a = $parse($original);
@@ -486,6 +515,9 @@ class AlternateDiscoveryService
         return false;
     }
 
+    /**
+     * @return list<float>|null
+     */
     private function voltageValues(string $value): ?array
     {
         $pattern = '/^\s*(\d+(?:\.\d+)?)\s*(mV|kV|V)?(?:\s*(?:~|–|—|to|-)\s*(\d+(?:\.\d+)?)\s*(mV|kV|V))?\s*$/i';
@@ -500,7 +532,7 @@ class AlternateDiscoveryService
             'mv' => 0.001, 'kv' => 1000, default => 1,
         }, 9);
         $values = [$convert($m[1], $unit)];
-        if (isset($m[3]) && $m[3] !== '') {
+        if (isset($m[3], $m[4]) && $m[3] !== '') {
             $values[] = $convert($m[3], $m[4]);
             if ($values[0] > $values[1]) {
                 return null;
@@ -510,6 +542,9 @@ class AlternateDiscoveryService
         return $values;
     }
 
+    /**
+     * @param array<string, mixed> $specs
+     */
     public function packageKey(array $specs): string
     {
         $package = $this->normalizeSpecs($specs)['package case'] ?? '';
