@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SourcingRequest;
 use App\Services\Quotations\QuotationPricing as Pricing;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +14,7 @@ use Inertia\Inertia;
 
 class SalesQuotationController extends Controller
 {
-    public function index()
+    public function index(): \Inertia\Response
     {
         return Inertia::render('Admin/Quotations/Index', [
             'rfqs' => SourcingRequest::whereIn('status', ['open', 'sourcing', 'quoted'])->latest('id')->limit(100)->get(['id', 'reference', 'company', 'contact_name', 'contact_email', 'country_code', 'part_number', 'manufacturer', 'quantity']),
@@ -35,7 +36,7 @@ class SalesQuotationController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'rfq_id' => 'required|integer|exists:sourcing_requests,id',
@@ -106,7 +107,7 @@ class SalesQuotationController extends Controller
             $lines[] = $line + ['position' => $i + 1, 'unit_cost_scaled' => $cost, 'unit_price_scaled' => $price, 'created_at' => now(), 'updated_at' => now()];
         }
         DB::transaction(function () use ($data, $lines, $request, $offerSnapshots) {
-            $rfq = SourcingRequest::findOrFail($data['rfq_id']);
+            $rfq = SourcingRequest::findOrFail((int) $data['rfq_id']);
             if (! in_array($rfq->status, ['open', 'sourcing', 'quoted'], true) || ! preg_match('/^[A-Z]{2}$/', (string) $rfq->country_code) || ! filter_var($rfq->contact_email, FILTER_VALIDATE_EMAIL) || ! trim((string) $rfq->company) || ! trim((string) $rfq->contact_name)) {
                 throw ValidationException::withMessages(['rfq_id' => 'Select an active RFQ with complete customer identity.']);
             }
