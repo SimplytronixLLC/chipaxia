@@ -33,7 +33,10 @@ jobs:
           node-version: '22'
 
       - name: Setup Application
-        run: composer setup
+        run: |
+          npm config set fetch-retries 5
+          npm config set fetch-retry-maxtimeout 120000
+          composer setup || composer setup
 
       - name: Run CI Checks
         run: composer ci:check
@@ -41,6 +44,7 @@ jobs:
       - name: Diagnose independent checks on MEDHORYN branch
         if: failure() && github.ref == 'refs/heads/feature/medhoryn-intelligence'
         run: |
+          set +e
           npm run types:check; frontend=$?
           composer lint:check; style=$?
           composer types:check; backend=$?
@@ -51,7 +55,7 @@ jobs:
       - name: Generate formatting correction patch
         if: failure() && github.ref == 'refs/heads/feature/medhoryn-intelligence'
         run: |
-          npx vp check --fix || true
+          npm run check -- --fix
           composer lint
           git diff --binary > /tmp/formatting.patch
 
