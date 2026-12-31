@@ -39,7 +39,7 @@ class SourcingLogController extends Controller
                 'unit_price' => $validated['unit_price'] ?? null,
                 'lead_time_days' => $validated['lead_time_days'] ?? null,
                 'notes' => $validated['notes'] ?? null,
-                'checked_by' => $request->user()?->email ?? $request->user()?->name ?? 'admin',
+                'checked_by' => $request->user()->email ?? $request->user()->name ?? 'admin',
             ]);
 
             if (
