@@ -19,6 +19,7 @@ class SupportNotificationOutboxService
             ]);
     }
 
+    /** @return list<int> */
     public function pendingIds(int $limit = 25): array
     {
         return DB::table('support_notification_outbox')
@@ -96,6 +97,7 @@ class SupportNotificationOutboxService
             ]);
     }
 
+    /** @return array{pending: int, processing: int, completed: int, failed: int, uncertain: int} */
     public function summary(): array
     {
         $counts = DB::table('support_notification_outbox')
