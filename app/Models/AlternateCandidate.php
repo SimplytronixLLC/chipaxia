@@ -34,11 +34,13 @@ class AlternateCandidate extends Model
         ];
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function originalPart(): BelongsTo
     {
         return $this->belongsTo(Part::class, 'original_part_id');
     }
 
+    /** @return BelongsTo<Part, $this> */
     public function candidatePart(): BelongsTo
     {
         return $this->belongsTo(Part::class, 'candidate_part_id');
