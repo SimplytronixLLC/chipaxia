@@ -12,6 +12,7 @@ use RuntimeException;
 
 class MouserAlternateSearch
 {
+    /** @return array{references: array<int, string>, products: list<array<string, mixed>>} */
     public function suggestions(Part $original): array
     {
         $references = [];
@@ -39,12 +40,14 @@ class MouserAlternateSearch
         return ['references' => array_unique($references), 'products' => $results];
     }
 
+    /** @return list<array<string, mixed>> */
     public function exactProducts(Part $part): array
     {
         return array_values(array_filter($this->lookup($part->part_number), fn ($row) => strcasecmp($row['ManufacturerPartNumber'] ?? '', $part->part_number) === 0
             && PartHarvester::makerKey($row['Manufacturer'] ?? '') === PartHarvester::makerKey($part->manufacturer)));
     }
 
+    /** @return list<array<string, mixed>> */
     private function lookup(string $reference): array
     {
         $key = (string) config('harvest.mouser_key');
@@ -65,7 +68,16 @@ class MouserAlternateSearch
                 if ($response->failed() || $response->json('Errors')) {
                     throw new RuntimeException('Mouser search failed.');
                 }
-                $rows = $response->json('SearchResults.Parts') ?? [];
+                $payload = $response->json('SearchResults.Parts') ?? [];
+                if (! is_array($payload) || ! array_is_list($payload)) {
+                    throw new RuntimeException('Invalid Mouser response.');
+                }
+                foreach ($payload as $row) {
+                    if (! is_array($row)) {
+                        throw new RuntimeException('Invalid Mouser product.');
+                    }
+                }
+                $rows = $payload;
             } catch (\Throwable) {
                 $error = 'Mouser search failed.';
             } finally {
