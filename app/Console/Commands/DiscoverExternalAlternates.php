@@ -98,7 +98,8 @@ class DiscoverExternalAlternates extends Command
                     continue;
                 }
                 $category = $original->category;
-                $specs = collect($product['Parameters'] ?? [])->filter(fn ($p) => filled($p['ParameterText'] ?? null) && filled($p['ValueText'] ?? null))->mapWithKeys(fn ($p) => [$p['ParameterText'] => $p['ValueText']])->all();
+                $parameters = $product['Parameters'] ?? [];
+                $specs = collect(is_array($parameters) ? $parameters : [])->filter(fn ($p) => filled($p['ParameterText'] ?? null) && filled($p['ValueText'] ?? null))->mapWithKeys(fn ($p) => [$p['ParameterText'] => $p['ValueText']])->all();
                 $part = new Part([
                     'part_number' => $mpn, 'manufacturer' => $maker, 'category' => $category,
                     'description' => Str::limit((string) ($product['Description']['ProductDescription'] ?? ''), 250, ''),
