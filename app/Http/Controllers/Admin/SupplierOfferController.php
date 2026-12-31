@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class SupplierOfferController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate(['rfq_id' => 'required|integer|exists:sourcing_requests,id']);
 
@@ -20,17 +20,17 @@ class SupplierOfferController extends Controller
             ->orderByDesc('id')->paginate(100))->header('Cache-Control', 'no-store');
     }
 
-    public function store(Request $request, SupplierOfferService $service)
+    public function store(Request $request, SupplierOfferService $service): \Illuminate\Http\JsonResponse
     {
         $offer = $service->save($request->all(), (int) $request->user()->id);
 
         return response()->json($offer)->header('Cache-Control', 'no-store');
     }
 
-    public function reconcile(int $offer, DolibarrClient $client, SupplierOfferSyncService $service)
+    public function reconcile(int $offer, DolibarrClient $client, SupplierOfferSyncService $service): \Illuminate\Http\JsonResponse
     {
         $row = DB::table('supplier_offer_records')->where('id', $offer)->first();
-        abort_unless($row, 404);
+        abort_unless($row !== null, 404);
         abort_unless(config('erp.enabled'), 503, 'ERP disabled.');
         try {
             if ($client->supplierOffer($row->external_key) === null) {
@@ -44,7 +44,7 @@ class SupplierOfferController extends Controller
             } finally {
                 config(['erp.writes_enabled' => $previous]);
             }
-            abort_unless($result->sync_status === 'synced', 409, 'Remote offer not verified.');
+            abort_unless($result instanceof \stdClass && $result->sync_status === 'synced', 409, 'Remote offer not verified.');
 
             return response()->json($result)->header('Cache-Control', 'no-store');
         } catch (\RuntimeException $e) {
