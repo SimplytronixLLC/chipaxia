@@ -9,6 +9,11 @@ final class RequirementBatchWriter
 {
     public function __construct(private ContactNormalizer $normalizer) {}
 
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     * @param  array<string, int>  $mapping
+     * @return array{added: int, duplicates: int, unmatched: int, invalid: int}
+     */
     public function write(int $importId, array $rows, array $mapping, string $sourceHash, int $firstRow): array
     {
         if (! isset($mapping['email'], $mapping['part_number']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250))) || ! preg_match('/^[a-f0-9]{64}$/', $sourceHash) || $firstRow < 1) {
