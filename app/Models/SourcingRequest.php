@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property \Carbon\CarbonInterface|null $needed_by */
 class SourcingRequest extends Model
 {
     protected $fillable = [
