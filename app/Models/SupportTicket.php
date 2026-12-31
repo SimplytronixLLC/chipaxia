@@ -53,26 +53,31 @@ class SupportTicket extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /** @return HasMany<SupportMessage, $this> */
     public function messages(): HasMany
     {
         return $this->hasMany(SupportMessage::class);
     }
 
+    /** @return HasMany<SupportMessage, $this> */
     public function publicMessages(): HasMany
     {
         return $this->messages()->where('is_internal', false);
     }
 
+    /** @return HasMany<SupportTicketEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(SupportTicketEvent::class);
