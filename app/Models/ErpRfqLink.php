@@ -22,6 +22,7 @@ class ErpRfqLink extends Model
         return ['synced_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<SourcingRequest, $this> */
     public function sourcingRequest(): BelongsTo
     {
         return $this->belongsTo(SourcingRequest::class);
