@@ -10,7 +10,7 @@ final class RequirementBatchWriter
 
     public function write(int $importId, array $rows, array $mapping, string $sourceHash, int $firstRow): array
     {
-        if (!isset($mapping['email'], $mapping['part_number']) || count($rows) > 50 || !preg_match('/^[a-f0-9]{64}$/', $sourceHash) || $firstRow < 1) {
+        if (!isset($mapping['email'], $mapping['part_number']) || count($rows) > max(1, min(500, (int) config('medhoryn.batch_size', 250))) || !preg_match('/^[a-f0-9]{64}$/', $sourceHash) || $firstRow < 1) {
             throw new InvalidArgumentException('Invalid historical requirement batch.');
         }
         return DB::transaction(function () use ($importId, $rows, $mapping, $sourceHash, $firstRow) {
