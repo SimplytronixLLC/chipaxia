@@ -129,7 +129,7 @@ class PartController extends Controller
         ]);
 
         // These columns are NOT NULL in the database.
-        $data['category'] = $data['category'] ?? $part?->category ?? 'Uncategorized';
+        $data['category'] = $data['category'] ?? $part->category ?? 'Uncategorized';
         $data['description'] = $data['description'] ?? '';
 
         return $data;
