@@ -23,7 +23,8 @@ final class ImportProcessor
             throw new RuntimeException('Missing private import file.');
         }
         $path = Storage::disk('local')->path($snapshot->storage_path);
-        if (! is_file($path) || ! hash_equals((string) $snapshot->source_hash, hash_file('sha256', $path))) {
+        $hash = is_file($path) ? hash_file('sha256', $path) : false;
+        if ($hash === false || ! hash_equals((string) $snapshot->source_hash, $hash)) {
             throw new RuntimeException('Import file missing or changed.');
         }
         $mapping = json_decode($snapshot->mapping, true, 512, JSON_THROW_ON_ERROR);
