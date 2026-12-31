@@ -113,6 +113,9 @@ class ExtractIcDatasheet extends Command
                     }
                 }
                 $text = file_get_contents($txt);
+                if ($text === false) {
+                    throw new \RuntimeException('Cannot read extracted text.');
+                }
                 $pages = array_values(array_filter(explode("\f", $text), fn ($page) => trim($page) !== ''));
                 $manifest = ['part_id' => $part->id, 'mpn' => $part->part_number, 'manufacturer' => $part->manufacturer, 'source_url' => $url, 'pdf_sha256' => hash_file('sha256', $pdf), 'text_sha256' => hash_file('sha256', $txt), 'nonempty_pages' => count($pages), 'page_limit' => 100, 'checked_at' => now()->toIso8601String()];
                 file_put_contents($dir.'/part-'.$part->id.'.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
@@ -139,7 +142,7 @@ class ExtractIcDatasheet extends Command
 
             return self::FAILURE;
         } catch (\Throwable $e) {
-            $this->error('Datasheet extraction failed: '.($e instanceof \RuntimeException && ! $e instanceof ConnectionException && ! $e instanceof \Symfony\Component\Process\Exception\RuntimeException ? $e->getMessage() : get_class($e)));
+            $this->error('Datasheet extraction failed: '.($e instanceof \RuntimeException && ! $e instanceof \Symfony\Component\Process\Exception\RuntimeException ? $e->getMessage() : get_class($e)));
 
             return self::FAILURE;
         }
