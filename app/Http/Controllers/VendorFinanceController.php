@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class VendorFinanceController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $admin = (bool) $request->user()->is_admin;
         abort_unless($admin || $request->user()->canUploadStock(), 403);
@@ -27,7 +29,7 @@ class VendorFinanceController extends Controller
         ]);
     }
 
-    public function record(Request $request)
+    public function record(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'vendor_order_id' => 'required|integer|exists:vendor_orders,id',
@@ -39,7 +41,7 @@ class VendorFinanceController extends Controller
         ]);
         DB::transaction(function () use ($data, $request) {
             $order = DB::table('vendor_orders')->where('id', $data['vendor_order_id'])->lockForUpdate()->first();
-            abort_unless($order, 404);
+            abort_unless($order !== null, 404);
             $existing = DB::table('vendor_finance_records')->where('invoice_reference', $data['invoice_reference'])->lockForUpdate()->first();
             $values = ['paid_cents' => $data['paid_cents'], 'due_date' => $data['due_date'] ?? null, 'verified_at' => now(), 'verified_by' => $request->user()->id, 'updated_at' => now()];
             if ($existing) {
