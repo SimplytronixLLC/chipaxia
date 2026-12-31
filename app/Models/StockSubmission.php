@@ -11,6 +11,7 @@ class StockSubmission extends Model
 
     protected $fillable = ['part_number', 'manufacturer', 'quantity', 'unit_price', 'date_code'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
