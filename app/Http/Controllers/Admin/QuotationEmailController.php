@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Erp\DolibarrClient;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 final class QuotationEmailController extends Controller
 {
-    public function send(Request $request, int $quotation, DolibarrClient $client)
+    public function send(Request $request, int $quotation, DolibarrClient $client): RedirectResponse
     {
         $data = $request->validate([
             'confirmed' => 'required|accepted', 'recipient' => 'required|email:rfc|max:254',
@@ -21,7 +22,7 @@ final class QuotationEmailController extends Controller
         abort_unless(config('erp.enabled') && config('erp.quotation_email_enabled', false), 503);
         abort_unless(config('mail.mailers.'.config('mail.default').'.transport') === 'smtp', 503);
         $snapshot = DB::table('sales_quotations')->where('id', $quotation)->first();
-        abort_unless($snapshot, 404);
+        abort_unless($snapshot !== null, 404);
         abort_unless($snapshot->status === 'approved' && $snapshot->erp_validation_status === 'validated'
             && $snapshot->erp_sync_status === 'synced' && $snapshot->erp_payload && $snapshot->external_key
             && $snapshot->valid_until >= now()->format('Y-m-d'), 409);
@@ -39,7 +40,7 @@ final class QuotationEmailController extends Controller
         }
         [$id,$bytes,$name] = DB::transaction(function () use ($request, $quotation, $data, $snapshot) {
             $q = DB::table('sales_quotations')->where('id', $quotation)->lockForUpdate()->first();
-            abort_unless($q, 404);
+            abort_unless($q !== null, 404);
             abort_unless($q->erp_payload === $snapshot->erp_payload && $q->external_key === $snapshot->external_key && $q->erp_reference === $snapshot->erp_reference && $q->erp_proposal_id === $snapshot->erp_proposal_id && $q->valid_until >= now()->format('Y-m-d'), 409);
             abort_unless($q->status === 'approved' && $q->erp_validation_status === 'validated'
                 && $q->external_key && preg_match('/^[a-f0-9-]{36}$/D', $q->external_key)
@@ -102,7 +103,7 @@ final class QuotationEmailController extends Controller
         $details = [];
         $parts = [];
         $inserted = false;
-        foreach ($blocks as $block) {
+        foreach ($blocks ?: [] as $block) {
             $lines = explode("\n", $block);
             $labels = ['Part Number', 'Manufacturer', 'Quantity', 'Date Code', 'Lead Time', 'Condition', 'Packaging', 'Unit Price', 'Line Subtotal', 'Tax', 'Line Total'];
             $values = [];
