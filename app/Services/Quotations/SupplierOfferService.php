@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class SupplierOfferService
 {
+    /** @param array<string, mixed> $input */
     public function save(array $input, int $actorId): object
     {
         $data = Validator::make($input, [
@@ -46,7 +47,7 @@ class SupplierOfferService
         $data['created_by'] = $actorId;
 
         return DB::transaction(function () use ($data) {
-            $rfq = SourcingRequest::query()->lockForUpdate()->findOrFail($data['sourcing_request_id']);
+            $rfq = SourcingRequest::query()->lockForUpdate()->findOrFail((int) $data['sourcing_request_id']);
             if (! in_array($rfq->status, ['open', 'sourcing', 'quoted'], true)) {
                 throw ValidationException::withMessages(['sourcing_request_id' => 'Select an active RFQ.']);
             }
