@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\Quotations\SupplierOfferService;
 use App\Support\Notify;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class VendorNetworkController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $user = $request->user();
         $approved = $user->canUploadStock();
@@ -32,7 +35,7 @@ class VendorNetworkController extends Controller
         return Inertia::render('Vendor/Index', ['approved' => $approved, 'requirements' => $requirements, 'offers' => $offers]);
     }
 
-    public function respond(Request $request, int $invitation)
+    public function respond(Request $request, int $invitation): RedirectResponse
     {
         abort_unless($request->user()->canUploadStock(), 403);
         $data = $request->validate([
@@ -46,7 +49,7 @@ class VendorNetworkController extends Controller
         DB::transaction(function () use ($request, $invitation, $data) {
             $v = DB::table('vendor_invitations')->where('id', $invitation)
                 ->where('user_id', $request->user()->id)->lockForUpdate()->first();
-            abort_unless($v, 404);
+            abort_unless($v !== null, 404);
             abort_unless($v->status === 'open', 409);
             $rfq = DB::table('sourcing_requests')->where('id', $v->sourcing_request_id)->lockForUpdate()->first();
             abort_unless($rfq && in_array($rfq->status, ['open', 'sourcing', 'quoted'], true), 409);
@@ -60,7 +63,7 @@ class VendorNetworkController extends Controller
         return back();
     }
 
-    public function adminIndex()
+    public function adminIndex(): Response
     {
         return Inertia::render('Vendor/Admin', [
             'links' => DB::table('vendor_erp_links')->select('user_id', 'supplier_reference')->get(),
@@ -71,7 +74,7 @@ class VendorNetworkController extends Controller
         ]);
     }
 
-    public function recommend(Request $request)
+    public function recommend(Request $request): JsonResponse
     {
         $data = $request->validate(['rfq_id' => 'required|integer|exists:sourcing_requests,id']);
         $rfq = DB::table('sourcing_requests')->where('id', $data['rfq_id'])->first();
@@ -108,14 +111,14 @@ class VendorNetworkController extends Controller
         return response()->json(['matches' => $combined->values()->take(50)->values(), 'basis' => 'Approved reported inventory and historical offers within 90 days; not current stock confirmation.'])->header('Cache-Control', 'no-store');
     }
 
-    public function invite(Request $request)
+    public function invite(Request $request): RedirectResponse
     {
         $data = $request->validate(['rfq_id' => 'required|integer|exists:sourcing_requests,id', 'vendor_ids' => 'required|array|min:1|max:100', 'vendor_ids.*' => 'required|integer|distinct|exists:users,id']);
         DB::transaction(function () use ($data, $request) {
             $rfq = DB::table('sourcing_requests')->where('id', $data['rfq_id'])->lockForUpdate()->first();
             abort_unless($rfq && in_array($rfq->status, ['open', 'sourcing', 'quoted'], true), 409);
             foreach ($data['vendor_ids'] as $id) {
-                $vendor = User::findOrFail($id);
+                $vendor = User::findOrFail((int) $id);
                 abort_unless($vendor->canUploadStock(), 422);
                 $inserted = DB::table('vendor_invitations')->insertOrIgnore(['user_id' => $id, 'sourcing_request_id' => $rfq->id, 'created_by' => $request->user()->id, 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
                 if ($inserted && $vendor->hasVerifiedEmail() && config('vendor.rfq_email_enabled')) {
@@ -133,15 +136,15 @@ class VendorNetworkController extends Controller
         return back();
     }
 
-    public function accept(Request $request, int $offer, SupplierOfferService $service)
+    public function accept(Request $request, int $offer, SupplierOfferService $service): RedirectResponse
     {
         $data = $request->validate(['supplier_reference' => 'required|string|max:150']);
         DB::transaction(function () use ($request, $offer, $service, $data) {
             $response = DB::table('vendor_responses')->where('id', $offer)->lockForUpdate()->first();
-            abort_unless($response, 404);
+            abort_unless($response !== null, 404);
             abort_unless($response->status === 'submitted', 409);
             $invitation = DB::table('vendor_invitations')->where('id', $response->vendor_invitation_id)->first();
-            $vendor = User::findOrFail($invitation->user_id);
+            $vendor = User::findOrFail((int) $invitation->user_id);
             abort_unless($vendor->canUploadStock(), 422);
             $mapping = DB::table('vendor_erp_links')->where('user_id', $vendor->id)->first();
             abort_unless($mapping && $mapping->supplier_reference === $data['supplier_reference'], 422, 'Vendor mapping must be confirmed.');
@@ -170,11 +173,11 @@ class VendorNetworkController extends Controller
         return back();
     }
 
-    public function linkSupplier(Request $request)
+    public function linkSupplier(Request $request): RedirectResponse
     {
         $data = $request->validate(['user_id' => 'required|integer|exists:users,id', 'supplier_reference' => 'required|string|max:150']);
         DB::transaction(function () use ($data, $request) {
-            $vendor = User::query()->lockForUpdate()->findOrFail($data['user_id']);
+            $vendor = User::query()->lockForUpdate()->findOrFail((int) $data['user_id']);
             abort_unless($vendor->canUploadStock(), 422);
             abort_unless(DB::table('erp_supplier_mappings')->where('supplier_reference', $data['supplier_reference'])->where('active', true)->exists(), 422);
             $existing = DB::table('vendor_erp_links')->where('user_id', $vendor->id)->first();
