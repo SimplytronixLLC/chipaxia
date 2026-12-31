@@ -7,6 +7,7 @@ use App\Jobs\SyncCustomerQuotation;
 use App\Services\Erp\CustomerQuotationSync;
 use App\Services\Quotations\QuotationPricing;
 use App\Services\Quotations\QuotationTax;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -14,7 +15,7 @@ use Illuminate\Support\Str;
 
 final class QuotationSyncController extends Controller
 {
-    public function store(Request $request, int $quotation)
+    public function store(Request $request, int $quotation): RedirectResponse
     {
         $request->validate(['confirmed' => 'required|accepted']);
         abort_unless(config('erp.enabled') && config('erp.writes_enabled'), 503);
@@ -22,7 +23,7 @@ final class QuotationSyncController extends Controller
             && (config('queue.connections.database.connection') ?: config('database.default')) === config('database.default'), 503);
         DB::transaction(function () use ($request, $quotation) {
             $q = DB::table('sales_quotations')->where('id', $quotation)->lockForUpdate()->first();
-            abort_unless($q, 404);
+            abort_unless($q !== null, 404);
             abort_unless($q->status === 'draft' && $q->currency === 'USD' && $q->tax_confirmed_at
                 && $q->external_key === null && $q->erp_sync_status === 'pending', 409);
             $rfq = DB::table('sourcing_requests')->where('id', $q->sourcing_request_id)->lockForUpdate()->first();
@@ -64,7 +65,7 @@ final class QuotationSyncController extends Controller
         return redirect()->route('admin.quotations.index');
     }
 
-    public function reconcile(int $quotation, CustomerQuotationSync $service)
+    public function reconcile(int $quotation, CustomerQuotationSync $service): RedirectResponse
     {
         abort_unless(config('erp.enabled'), 503);
         try {
