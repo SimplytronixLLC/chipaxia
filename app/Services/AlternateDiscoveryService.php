@@ -258,7 +258,7 @@ class AlternateDiscoveryService
     }
 
     /**
-     * @param  array{score: float, compatibility: string, matched: array<string, mixed>, different: array<string, mixed>, unknown: list<string>}  $comparison
+     * @param  array{score: float, compatibility: string, matched: array<string, mixed>, different: array<string, mixed>, unknown: array<int, string>}  $comparison
      */
     private function strongMatch(Part $original, array $comparison): bool
     {
@@ -272,7 +272,7 @@ class AlternateDiscoveryService
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     public function orderingVariants(Part $original, int $quantity = 100): array
     {
