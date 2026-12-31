@@ -4,6 +4,8 @@ namespace App\Services;
 
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
@@ -12,13 +14,15 @@ use Illuminate\Support\Facades\Schema;
 
 final class WorkerLifecycleSubscriber
 {
+    /** @var array<string, list<int>> */
     private array $commands = [];
 
+    /** @var array<int, int> */
     private array $jobs = [];
 
     public function __construct(private BackgroundWorkerMonitor $monitor) {}
 
-    public function subscribe($events): void
+    public function subscribe(Dispatcher $events): void
     {
         $events->listen(CommandStarting::class, [$this, 'commandStart']);
         $events->listen(CommandFinished::class, [$this, 'commandEnd']);
@@ -77,12 +81,12 @@ final class WorkerLifecycleSubscriber
         $this->finishJob($event->job, true);
     }
 
-    public function jobFailure($event): void
+    public function jobFailure(JobExceptionOccurred|JobFailed $event): void
     {
         $this->finishJob($event->job, false);
     }
 
-    private function finishJob($job, bool $success): void
+    private function finishJob(Job $job, bool $success): void
     {
         $key = spl_object_id($job);
         if (! isset($this->jobs[$key])) {
