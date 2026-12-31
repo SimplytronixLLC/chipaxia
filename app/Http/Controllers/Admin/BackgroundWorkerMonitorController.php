@@ -15,7 +15,11 @@ final class BackgroundWorkerMonitorController extends Controller
             return $run;
         });
         $imports = DB::table('medhoryn_imports')->select('id','status','processed','accepted','rejected','total_rows','requirements_added','requirements_unmatched','requirements_invalid','requirements_duplicates','failure_code','updated_at')->orderByDesc('id')->limit(30)->get();
+        $erp = DB::table('erp_rfq_sync_runs')->select('id','status','reason_code','started_at','finished_at','updated_at')->orderByDesc('id')->limit(30)->get();
+        $discovery = DB::table('ic_discovery_progress')->selectRaw('outcome, count(*) as total')->groupBy('outcome')->pluck('total','outcome');
         return response()->json([
+            'erp_runs'=>$erp,
+            'discovery_counts'=>$discovery,
             'as_of'=>now()->toIso8601String(),
             'runs'=>$runs,
             'imports'=>$imports,
