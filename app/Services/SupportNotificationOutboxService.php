@@ -19,7 +19,7 @@ class SupportNotificationOutboxService
             ]);
     }
 
-    /** @return list<int> */
+    /** @return array<int, int> */
     public function pendingIds(int $limit = 25): array
     {
         return DB::table('support_notification_outbox')
