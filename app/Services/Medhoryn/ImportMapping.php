@@ -7,6 +7,10 @@ use Illuminate\Validation\ValidationException;
 
 final class ImportMapping
 {
+    /**
+     * @param  array<string, mixed>  $mapping
+     * @return array<string, int>
+     */
     public function validate(array $mapping, int $columns): array
     {
         $allowed = ['email', 'name', 'company', 'part_number', 'manufacturer', 'quantity', 'requirement_date', 'target_price_usd', 'quoted_price_usd', 'currency', 'historical_status', 'remarks', 'source_reference'];
