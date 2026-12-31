@@ -1,0 +1,57 @@
+<?php
+namespace App\Services\Medhoryn;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+
+final class ImportProcessor
+{
+    public function __construct(private SpreadsheetReader $reader, private ContactBatchWriter $contacts, private RequirementBatchWriter $requirements) {}
+
+    public function step(int $id): bool
+    {
+        if (!config('medhoryn.enabled')) {
+            return false;
+        }
+        $snapshot = DB::table('medhoryn_imports')->where('id',$id)->first();
+        if (!$snapshot || !in_array($snapshot->status,['pending','processing'],true)) {
+            return false;
+        }
+        if (!$snapshot->storage_path || !str_starts_with($snapshot->storage_path,'medhoryn/imports/')) {
+            throw new RuntimeException('Missing private import file.');
+        }
+        $path = Storage::disk('local')->path($snapshot->storage_path);
+        if (!is_file($path) || !hash_equals((string)$snapshot->source_hash,hash_file('sha256',$path))) {
+            throw new RuntimeException('Import file missing or changed.');
+        }
+        $mapping = json_decode($snapshot->mapping,true,512,JSON_THROW_ON_ERROR);
+        $size = max(1,min(50,(int)config('medhoryn.batch_size',50)));
+        $result = $this->reader->read($path,(int)$snapshot->next_row,$size);
+        return DB::transaction(function () use ($id,$snapshot,$mapping,$result) {
+            $run = DB::table('medhoryn_imports')->where('id',$id)->lockForUpdate()->first();
+            if (!$run || !in_array($run->status,['pending','processing'],true) || $run->next_row !== $snapshot->next_row) {
+                return false;
+            }
+            $rows = $result['rows'];
+            if ($rows) {
+                $this->contacts->write($id,$rows,$mapping);
+                if (isset($mapping['part_number'])) {
+                    $counts = $this->requirements->write($id,$rows,$mapping,$run->source_hash,(int)$run->next_row);
+                }
+            }
+            $next = $run->next_row + count($rows);
+            $done = !$rows || $next > $result['total_rows'];
+            DB::table('medhoryn_imports')->where('id',$id)->update([
+                'next_row'=>$next,
+                'status'=>$done?'completed':'processing',
+                'requirements_added'=>$run->requirements_added+($counts['added']??0),
+                'requirements_unmatched'=>$run->requirements_unmatched+($counts['unmatched']??0),
+                'requirements_invalid'=>$run->requirements_invalid+($counts['invalid']??0),
+                'requirements_duplicates'=>$run->requirements_duplicates+($counts['duplicates']??0),
+                'updated_at'=>now(),
+            ]);
+            return true;
+        });
+    }
+}
