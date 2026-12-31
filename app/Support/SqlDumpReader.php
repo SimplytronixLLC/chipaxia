@@ -17,6 +17,9 @@ class SqlDumpReader
     public static function rows(string $path, string $table): Generator
     {
         $handle = fopen($path, 'r');
+        if ($handle === false) {
+            throw new RuntimeException('Could not open SQL dump.');
+        }
         $insert = '/^INSERT INTO `'.preg_quote($table, '/').'` \(([^)]*)\) VALUES/';
         $row = '/\G[\s,]*+\(((?:'.self::STRING."|[^()']++)*+)\)/s";
         $value = '/\G\s*+('.self::STRING."|[^,']*+)\s*+(?:,|$)/s";
