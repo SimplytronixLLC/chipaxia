@@ -14,7 +14,7 @@ final class MedhorynImportController extends Controller
     public function preview(Request $request, SpreadsheetReader $reader, ContactNormalizer $contacts, RequirementHeaderMapper $requirements): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:xls,xlsx,csv,txt', 'max:5120'],
+            'file' => ['required', 'file', 'mimes:xls,xlsx,csv,txt', 'max:51200'],
             'header_row' => ['required', 'integer', 'min:1', 'max:20'],
         ]);
         $file = $request->file('file');
