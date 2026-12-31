@@ -37,3 +37,27 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      - name: Diagnose independent checks on MEDHORYN branch
+        if: failure() && github.ref == 'refs/heads/feature/medhoryn-intelligence'
+        run: |
+          npm run types:check; frontend=$?
+          composer lint:check; style=$?
+          composer types:check; backend=$?
+          php artisan test; tests=$?
+          echo "Frontend types=$frontend PHP style=$style PHP types=$backend Tests=$tests"
+          test "$frontend$style$backend$tests" = "0000"
+
+      - name: Generate formatting correction patch
+        if: failure() && github.ref == 'refs/heads/feature/medhoryn-intelligence'
+        run: |
+          npx vp check --fix || true
+          composer lint
+          git diff --binary > /tmp/formatting.patch
+
+      - name: Upload formatting correction patch
+        if: failure() && github.ref == 'refs/heads/feature/medhoryn-intelligence'
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatting-correction
+          path: /tmp/formatting.patch
