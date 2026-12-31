@@ -118,6 +118,9 @@ class PartHarvester
         });
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function search(string $key, HarvestSearch $search, int $page): array
     {
         return $this->call($key, '/v1/search/keyword', ['SearchByKeywordRequest' => [
@@ -127,6 +130,10 @@ class PartHarvester
         ]])['SearchResults'] ?? [];
     }
 
+    /**
+     * @param array<string, mixed> $body
+     * @return array<mixed>
+     */
     private function call(string $key, string $path, array $body): array
     {
         $url = self::URL.$path.'?apiKey='.urlencode($key);
@@ -159,6 +166,9 @@ class PartHarvester
     }
 
     /** @return string|null The part number, if it was newly queued. */
+    /**
+     * @param array<string, mixed> $part
+     */
     private function queue(array $part, HarvestSearch $search): ?string
     {
         if ($search->category && ! str_contains(Str::lower((string) ($part['Category'] ?? '')), Str::lower($search->category))) {
