@@ -10,6 +10,9 @@ class CustomerMatch
 {
     public function __construct(private DolibarrClient $client) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     public function preview(SourcingRequest $rfq): array
     {
         $name = $this->normalize($rfq->company);
@@ -59,6 +62,9 @@ class CustomerMatch
         return ['status' => 'review', 'reason' => 'Scan limit reached; results incomplete', 'candidates' => $matches, 'scanned' => count($seen)];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function preflight(SourcingRequest $rfq): array
     {
         $company = $this->preview($rfq);
