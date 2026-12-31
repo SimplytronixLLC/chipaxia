@@ -17,6 +17,10 @@ use Throwable;
 
 class SupportTicketService
 {
+    /**
+     * @param array<string, mixed> $data
+     * @param array<\Illuminate\Http\UploadedFile> $files
+     */
     public function create(User $user, array $data, array $files = []): SupportTicket
     {
         Gate::forUser($user)->authorize(
@@ -98,6 +102,7 @@ class SupportTicketService
         }
     }
 
+    /** @param array<\Illuminate\Http\UploadedFile> $files */
     public function reply(
         SupportTicket $ticket,
         User $user,
@@ -358,6 +363,7 @@ class SupportTicketService
         });
     }
 
+    /** @param array<\App\Models\SupportAttachment> $attachments */
     private function cleanupAttachments(array $attachments): void
     {
         foreach ($attachments as $attachment) {
@@ -389,6 +395,7 @@ class SupportTicketService
         return $reply;
     }
 
+    /** @param array<string, mixed> $metadata */
     private function recordEvent(
         SupportTicket $ticket,
         User $actor,
