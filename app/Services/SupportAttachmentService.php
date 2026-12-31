@@ -32,6 +32,7 @@ class SupportAttachmentService
         'log' => ['text/plain'],
     ];
 
+    /** @return array<string, list<string>> */
     public static function rules(): array
     {
         return [
@@ -50,6 +51,7 @@ class SupportAttachmentService
         ];
     }
 
+    /** @param array<mixed> $files */
     public function validateFiles(array $files): void
     {
         Validator::make(
@@ -85,6 +87,10 @@ class SupportAttachmentService
         }
     }
 
+    /**
+     * @param array<UploadedFile> $files
+     * @return list<SupportAttachment>
+     */
     public function attach(
         SupportMessage $message,
         User $user,
