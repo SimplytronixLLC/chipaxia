@@ -19,6 +19,9 @@ final class QuotationTax
         return $rate;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function line(int $price, int $quantity, ?int $rate, bool $confirmed): array
     {
         if (! $confirmed || $rate === null || $rate < 0 || $rate > 10000) {
