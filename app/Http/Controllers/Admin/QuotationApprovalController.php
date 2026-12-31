@@ -4,19 +4,20 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Erp\DolibarrClient;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class QuotationApprovalController extends Controller
 {
-    public function approve(Request $request, int $quotation, DolibarrClient $client)
+    public function approve(Request $request, int $quotation, DolibarrClient $client): RedirectResponse
     {
         $request->validate(['confirmed' => 'required|accepted']);
         abort_unless(config('erp.enabled') && config('erp.writes_enabled'), 503);
         $q = DB::transaction(function () use ($request, $quotation) {
             $q = DB::table('sales_quotations')->where('id', $quotation)->lockForUpdate()->first();
-            abort_unless($q, 404);
+            abort_unless($q !== null, 404);
             abort_unless($q->status === 'draft' && $q->erp_sync_status === 'synced' && $q->tax_confirmed_at
                 && $q->erp_validation_status === 'pending' && $q->erp_payload && $q->external_key && $q->erp_proposal_id, 409);
             DB::table('sales_quotations')->where('id', $quotation)->update([
@@ -41,7 +42,7 @@ final class QuotationApprovalController extends Controller
         return redirect()->route('admin.quotations.index');
     }
 
-    public function reconcile(Request $request, int $quotation, DolibarrClient $client)
+    public function reconcile(Request $request, int $quotation, DolibarrClient $client): RedirectResponse
     {
         abort_unless(config('erp.enabled'), 503);
         try {
