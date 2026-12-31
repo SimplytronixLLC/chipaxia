@@ -8,6 +8,9 @@ class ErpHealthCheck
 {
     public function __construct(private DolibarrClient $client) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     public function check(): array
     {
         $result = [
