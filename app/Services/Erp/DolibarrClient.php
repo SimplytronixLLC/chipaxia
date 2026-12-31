@@ -10,11 +10,17 @@ use RuntimeException;
 
 class DolibarrClient
 {
+    /**
+     * @return array<array-key, mixed>
+     */
     public function status(): array
     {
         return $this->get('status');
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
     public function thirdParties(int $limit = 20, int $page = 0): array
     {
         return $this->get('thirdparties', [
@@ -23,6 +29,9 @@ class DolibarrClient
         ]);
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
     public function contacts(int $limit = 20, int $page = 0): array
     {
         return $this->get('contacts', [
@@ -44,6 +53,10 @@ class DolibarrClient
             'fournisseur' => 0,
         ]);
 
+        if (! is_int($id)) {
+            throw new RuntimeException('Invalid ERP identifier response.');
+        }
+
         return $id;
     }
 
@@ -53,14 +66,22 @@ class DolibarrClient
             throw new RuntimeException('Invalid contact identity.');
         }
 
-        return $this->request('POST', 'contacts', [
+        $id = $this->request('POST', 'contacts', [
             'socid' => $thirdPartyId,
             'lastname' => trim($name),
             'email' => trim($email),
             'phone_pro' => trim((string) $phone),
         ]);
+        if (! is_int($id)) {
+            throw new RuntimeException('Invalid ERP identifier response.');
+        }
+
+        return $id;
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
     public function countries(): array
     {
         return $this->get('setup/dictionary/countries', ['limit' => 1000]);
@@ -94,34 +115,72 @@ class DolibarrClient
         return $matches[0];
     }
 
+    /**
+     * @return array<array-key, mixed>|null
+     */
     public function supplierOffer(string $uuid): ?array
     {
         if (! preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)) {
             throw new RuntimeException('Invalid supplier offer UUID.');
         }
 
-        return $this->request('GET', $this->customPrefix().'/supplieroffers/'.$uuid);
+        $data = $this->request('GET', $this->customPrefix().'/supplieroffers/'.$uuid);
+        if (! is_array($data) && $data !== null) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<array-key, mixed>
+     */
     public function createSupplierOffer(array $payload): array
     {
-        return $this->request('POST', $this->customPrefix().'/supplieroffers', $payload);
+        $data = $this->request('POST', $this->customPrefix().'/supplieroffers', $payload);
+        if (! is_array($data)) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @return array<array-key, mixed>|null
+     */
     public function customerQuotation(string $uuid): ?array
     {
         if (! preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)) {
             throw new RuntimeException('Invalid quotation UUID.');
         }
 
-        return $this->request('GET', $this->customPrefix().'/customerquotations/'.$uuid);
+        $data = $this->request('GET', $this->customPrefix().'/customerquotations/'.$uuid);
+        if (! is_array($data) && $data !== null) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<array-key, mixed>
+     */
     public function createCustomerQuotation(array $payload): array
     {
-        return $this->request('POST', $this->customPrefix().'/customerquotations', $payload);
+        $data = $this->request('POST', $this->customPrefix().'/customerquotations', $payload);
+        if (! is_array($data)) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<array-key, mixed>
+     */
     public function validateCustomerQuotation(string $uuid, array $payload): array
     {
         if (! preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)
@@ -129,9 +188,18 @@ class DolibarrClient
             throw new RuntimeException('Invalid quotation identity.');
         }
 
-        return $this->request('POST', $this->customPrefix().'/customerquotations/'.$uuid.'/validate', $payload);
+        $data = $this->request('POST', $this->customPrefix().'/customerquotations/'.$uuid.'/validate', $payload);
+        if (! is_array($data)) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<array-key, mixed>
+     */
     public function quotationPdf(string $uuid, array $payload): array
     {
         if (! preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $uuid)
@@ -139,7 +207,12 @@ class DolibarrClient
             throw new RuntimeException('Invalid quotation identity.');
         }
 
-        return $this->request('POST', $this->customPrefix().'/customerquotations/'.$uuid.'/pdf', $payload);
+        $data = $this->request('POST', $this->customPrefix().'/customerquotations/'.$uuid.'/pdf', $payload);
+        if (! is_array($data)) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
     private function customPrefix(): string
@@ -152,11 +225,24 @@ class DolibarrClient
         return $prefix;
     }
 
+    /**
+     * @param array<string, mixed> $query
+     * @return array<array-key, mixed>
+     */
     private function get(string $endpoint, array $query = []): array
     {
-        return $this->request('GET', $endpoint, $query);
+        $data = $this->request('GET', $endpoint, $query);
+        if (! is_array($data)) {
+            throw new RuntimeException('Invalid ERP response type.');
+        }
+
+        return $data;
     }
 
+    /**
+     * @param array<string, mixed> $query
+     * @return array<array-key, mixed>|int|null
+     */
     private function request(string $method, string $endpoint, array $query = []): array|int|null
     {
         if ($method !== 'GET' && ! config('erp.writes_enabled', false)) {
@@ -172,7 +258,7 @@ class DolibarrClient
         if (! $parts || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment']) || trim($key) === ''
             || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true)
-            || (($parts['scheme'] ?? '') !== 'https' && ! app()->environment('local', 'testing'))) {
+            || ($parts['scheme'] !== 'https' && ! app()->environment('local', 'testing'))) {
             throw new RuntimeException('ERP connection configuration is invalid.');
         }
 
