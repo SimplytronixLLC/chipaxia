@@ -170,3 +170,5 @@ Route::middleware(['auth', 'verified', 'admin'])->get('/admin/medhoryn', [\App\H
 Route::middleware(['auth', 'verified', 'admin', 'throttle:5,1'])->post('/admin/medhoryn/import/preview', [\App\Http\Controllers\Admin\MedhorynImportController::class, 'preview'])->name('admin.medhoryn.import.preview');
 
 Route::middleware(['auth','verified','admin','throttle:5,1'])->post('/admin/medhoryn/import/confirm',[\App\Http\Controllers\Admin\MedhorynImportController::class,'confirm'])->name('admin.medhoryn.import.confirm');
+
+Route::middleware(['auth','verified','admin','throttle:30,1'])->get('/admin/background-workers/status',[\App\Http\Controllers\Admin\BackgroundWorkerMonitorController::class,'index'])->name('admin.background-workers.status');
