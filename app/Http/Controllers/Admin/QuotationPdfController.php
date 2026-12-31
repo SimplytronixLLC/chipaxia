@@ -10,23 +10,23 @@ use Illuminate\Support\Facades\Storage;
 
 final class QuotationPdfController extends Controller
 {
-    private function quote(int $id): object
+    private function quote(int $id): \stdClass
     {
         $q = DB::table('sales_quotations')->where('id', $id)->first();
-        abort_unless($q, 404);
+        abort_unless($q !== null, 404);
         abort_unless($q->status === 'approved' && $q->erp_validation_status === 'validated' && $q->external_key && $q->erp_payload, 409);
 
         return $q;
     }
 
-    private function path(object $q): string
+    private function path(\stdClass $q): string
     {
-        abort_unless(preg_match('/^[a-f0-9-]{36}$/D', $q->external_key), 409);
+        abort_unless(preg_match('/^[a-f0-9-]{36}$/D', $q->external_key) === 1, 409);
 
         return 'private-quotation-pdfs/'.$q->external_key.'.pdf';
     }
 
-    public function generate(Request $request, int $quotation, DolibarrClient $client)
+    public function generate(Request $request, int $quotation, DolibarrClient $client): \Illuminate\Http\RedirectResponse
     {
         $q = $this->quote($quotation);
         abort_unless(config('erp.enabled') && config('erp.writes_enabled'), 503);
@@ -50,7 +50,7 @@ final class QuotationPdfController extends Controller
         return redirect()->route('admin.quotations.index');
     }
 
-    public function show(Request $request, int $quotation)
+    public function show(Request $request, int $quotation): \Illuminate\Http\Response
     {
         $q = $this->quote($quotation);
         $disk = Storage::disk('local');
