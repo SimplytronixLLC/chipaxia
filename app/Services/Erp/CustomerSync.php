@@ -12,6 +12,7 @@ class CustomerSync
     public function __construct(private DolibarrClient $client, private CustomerMatch $match) {}
 
     // Internal operator-only entry point. Do not expose to public RFQ routes.
+    /** @return array<string, mixed> */
     public function approveNewContact(SourcingRequest $rfq, int $approvedCompanyId): array
     {
         if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
@@ -61,6 +62,7 @@ class CustomerSync
         });
     }
 
+    /** @return array<string, mixed> */
     public function createNew(SourcingRequest $rfq): array
     {
         if (! config('erp.enabled') || ! config('erp.writes_enabled')) {
@@ -107,7 +109,7 @@ class CustomerSync
                         || (int) $candidate['erp_thirdparty_id'] !== (int) $company['erp_id']) {
                         return ['status' => 'review'];
                     }
-                    $previous = SourcingRequest::find($candidate['sourcing_request_id']);
+                    $previous = SourcingRequest::find((int) $candidate['sourcing_request_id']);
                     if (! $previous || strtoupper((string) $previous->country_code) !== strtoupper((string) $rfq->country_code)) {
                         return ['status' => 'review'];
                     }
@@ -116,7 +118,7 @@ class CustomerSync
                     if ($sameEmail !== $sameContact) {
                         return ['status' => 'review'];
                     }
-                    if ($sameEmail && $sameContact) {
+                    if ($sameEmail) {
                         $trusted = true;
                     }
                 }
