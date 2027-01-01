@@ -30,6 +30,20 @@ final class MailCheckpoint
         return (int) $checkpoint->last_uid;
     }
 
+    public function snapshot(string $mailbox, string $folder, int $validity, int $end): int
+    {
+        $query = DB::table('medhoryn_mail_checkpoints')->where('mailbox', $mailbox)->where('folder', $folder)->where('uid_validity', $validity);
+        (clone $query)->whereNull('snapshot_uid')->update(['snapshot_uid' => $end, 'updated_at' => now()]);
+        return (int) $query->firstOrFail()->snapshot_uid;
+    }
+
+    public function complete(string $mailbox, string $folder, int $validity): void
+    {
+        DB::table('medhoryn_mail_checkpoints')->where('mailbox', $mailbox)->where('folder', $folder)
+            ->where('uid_validity', $validity)->whereNull('completed_at')->whereColumn('last_uid', '>=', 'snapshot_uid')
+            ->update(['completed_at' => now(), 'updated_at' => now()]);
+    }
+
     public function advance(string $mailbox, string $folder, int $validity, int $uid): void
     {
         DB::table('medhoryn_mail_checkpoints')->where('mailbox', $mailbox)->where('folder', $folder)
