@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 final class MedhorynEvaluateReplyModel extends Command
 {
-    protected $signature = 'medhoryn:evaluate-reply-model';
+    protected $signature = 'medhoryn:evaluate-reply-model {--persist}';
     protected $description = 'Evaluate local reply learning in shadow mode without activating a model';
 
     public function handle(LocalReplyModel $learner): int
@@ -45,7 +45,22 @@ final class MedhorynEvaluateReplyModel extends Command
             $metrics[$label]['abstained'] += (int) ($prediction === null);
         }
         $this->table(['Class', 'Total', 'Correct', 'Abstained'], collect($metrics)->map(fn ($m, $label) => [$label, $m['total'], $m['correct'], $m['abstained']])->values()->all());
-        $this->info('Shadow evaluation only. No model activated or persisted.');
+        if ($this->option('persist')) {
+            $payload = json_encode($model, JSON_THROW_ON_ERROR);
+            $report = json_encode($metrics, JSON_THROW_ON_ERROR);
+            DB::table('medhoryn_model_versions')->insertOrIgnore([
+                'fingerprint' => hash('sha256', $payload.':'.$report.':'.count($train).':'.count($holdout)),
+                'algorithm' => 'multinomial_nb_v1',
+                'status' => 'shadow',
+                'encrypted_model' => \Illuminate\Support\Facades\Crypt::encryptString($payload),
+                'metrics' => $report,
+                'training_count' => count($train),
+                'evaluation_count' => count($holdout),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->info('Shadow evaluation only. No model activated.');
         return self::SUCCESS;
     }
 }
