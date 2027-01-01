@@ -3,11 +3,11 @@
 namespace App\Services\Medhoryn;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 final class HistoricalAttachmentInventory
 {
-    public function __construct(private AttachmentRowExtractor $extractor) {}
-
     /** @param list<array{name: string, content: string}> $attachments */
     public function record(int $contactId, string $source, array $attachments): void
     {
@@ -30,13 +30,13 @@ final class HistoricalAttachmentInventory
             if ($record === null || $record->status !== 'extraction_pending') {
                 continue;
             }
-            try {
-                $status = DB::transaction(fn () => $this->extractor->extract((int) $record->id, $attachment['content']));
-            } catch (\Throwable) {
-                $status = 'extraction_failed';
+            $path = 'medhoryn/attachments/'.$fingerprint;
+            if (! Storage::disk('local')->put($path, $attachment['content'])) {
+                throw new RuntimeException('Private attachment storage failed.');
             }
             DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update([
-                'status' => $status,
+                'storage_path' => $path,
+                'status' => 'queued',
                 'updated_at' => now(),
             ]);
         }
