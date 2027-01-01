@@ -56,6 +56,7 @@ class SitemapController extends Controller
         return $this->response($xml);
     }
 
+    /** @return array<int, int> */
     private function pages(): array
     {
         return Cache::remember('seo:sitemap:nonempty-pages:v1', 900, function () {
