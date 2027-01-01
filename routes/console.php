@@ -211,3 +211,11 @@ Artisan::command('chipaxia:support-notifications {--limit=25}', function (Suppor
     $this->line(json_encode($processor->run((int) $this->option('limit')), JSON_THROW_ON_ERROR));
 })->purpose('Process durable support notification snapshots');
 Schedule::command('chipaxia:support-notifications')->everyMinute()->withoutOverlapping(60);
+
+// MEDHORYN jobs require explicit scheduler activation after hosting review.
+Schedule::command('medhoryn:process-imports')->everyFifteenMinutes()
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled'))->withoutOverlapping(15);
+Schedule::command('medhoryn:validate-domains')->hourlyAt(20)
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled'))->withoutOverlapping(15);
+Schedule::command('medhoryn:refresh-contacts')->hourlyAt(40)
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled'))->withoutOverlapping(15);
