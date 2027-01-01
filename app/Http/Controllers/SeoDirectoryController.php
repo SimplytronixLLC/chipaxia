@@ -26,7 +26,7 @@ class SeoDirectoryController extends Controller
             ->appends(array_filter(['q' => $q, 'sort' => $sort === 'az' ? '' : $sort]));
         $groups->through(fn ($group) => [
             'name' => $group->{$field},
-            'total' => (int) $group->total,
+            'total' => (int) $group->getAttribute('total'),
             'url' => str_contains($group->{$field}, '/') ? route('catalog.index', ['q' => $group->{$field}], false) : route('seo.directory.show', ['type' => $type, 'name' => $group->{$field}], false),
         ]);
 
