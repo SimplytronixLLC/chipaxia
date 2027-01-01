@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-type Review = { id: number; email: string; intent: string; occurred_at: string; contact_status: string };
+type Review = { id: number; email: string; intent: string; occurred_at: string; contact_status: string; evidence_excerpt: string | null };
 const rows = ref<Review[]>([]);
 const decisions = ref<Record<number, string>>({});
 const busy = ref(false);
@@ -48,6 +48,8 @@ async function decide(row: Review) {
             <div v-for="row in rows" :key="row.id" class="space-y-2 border-t pt-3">
                 <p class="break-all font-medium">{{ row.email }}</p>
                 <p class="text-sm">{{ row.intent.replaceAll('_', ' ') }} · {{ row.contact_status }} · {{ row.occurred_at }}</p>
+                <details v-if="row.evidence_excerpt" class="rounded border p-2 text-sm"><summary>Stored correspondence excerpt</summary><p class="mt-2 whitespace-pre-wrap break-words">{{ row.evidence_excerpt }}</p></details>
+                <p v-else class="text-xs">No stored excerpt. Verify in original mailbox.</p>
                 <div class="flex flex-wrap gap-2">
                     <select v-model="decisions[row.id]" :disabled="busy" :aria-label="'Decision for review '+row.id" class="rounded border p-2">
                         <option disabled value="">Select verified decision</option>
