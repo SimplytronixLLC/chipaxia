@@ -1,0 +1,45 @@
+name: MEDHORYN staging verification
+on:
+  push:
+    branches: [feature/medhoryn-production-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: medhoryn-staging-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ${{ github.workspace }}/database/ci.sqlite
+      MAIL_MAILER: array
+      MEDHORYN_ENABLED: 'false'
+      MEDHORYN_SCHEDULE_ENABLED: 'false'
+      MEDHORYN_HISTORICAL_SYNC_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, sqlite3, pdo_sqlite, zip, gd, intl, imap
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: cp .env.example .env && touch database/ci.sqlite
+      - run: composer install --no-interaction --prefer-dist
+      - run: php artisan key:generate
+      - run: php artisan migrate --force
+      - run: npm ci
+      - run: npm run build
+      - run: php artisan test
+      - run: vendor/bin/phpstan analyse --memory-limit=1G
+        if: ${{ !cancelled() }}
+      - run: npm run types:check
+        if: ${{ !cancelled() }}
+      - run: npm run check
+        if: ${{ !cancelled() }}
