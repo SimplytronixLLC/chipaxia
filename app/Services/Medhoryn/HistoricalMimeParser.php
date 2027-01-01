@@ -11,7 +11,8 @@ final class HistoricalMimeParser
      */
     public function parse(string $header, string $body): array
     {
-        if (strlen($header) + strlen($body) > 2097152) {
+        $limit = config('medhoryn.deferred_recovery_enabled') ? max(2097152, min(8388608, (int) config('medhoryn.deferred_message_max_bytes'))) : 2097152;
+        if (strlen($header) + strlen($body) > $limit) {
             throw new RuntimeException('MIME message exceeds processing limit.');
         }
         $result = ['text' => '', 'attachments' => []];
