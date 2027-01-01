@@ -2,6 +2,8 @@
 
 use App\Services\Medhoryn\HistoricalMimeParser;
 
+uses(\Tests\TestCase::class);
+
 it('decodes a plain text message', function () {
     $result = (new HistoricalMimeParser)->parse("Content-Type: text/plain\r\nContent-Transfer-Encoding: base64", base64_encode('RFQ 100 pieces'));
     expect(trim($result['text']))->toBe('RFQ 100 pieces')->and($result['attachments'])->toBe([]);
