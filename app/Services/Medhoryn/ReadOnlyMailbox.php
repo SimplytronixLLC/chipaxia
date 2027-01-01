@@ -58,4 +58,62 @@ final class ReadOnlyMailbox
             imap_close($connection);
         }
     }
+
+    /**
+     * Read a bounded UID window without changing message flags.
+     * @return array{uid_validity: int, next_uid: int, complete: bool, messages: list<array{uid: int, header: string, body: string}>}
+     */
+    public function readWindow(string $mailbox, string $folder, int $afterUid, int $limit = 20): array
+    {
+        $settings = $this->connectionSettings($mailbox, $folder);
+        if (! extension_loaded('imap') || $afterUid < 0 || $limit < 1 || $limit > 50) {
+            throw new RuntimeException('Invalid mailbox read configuration.');
+        }
+
+        $connection = @imap_open($settings['endpoint'], $settings['username'], $settings['password'], OP_READONLY, 1);
+        if ($connection === false) {
+            throw new RuntimeException('Read-only mailbox connection failed.');
+        }
+
+        try {
+            $status = @imap_status($connection, $settings['endpoint'], SA_UIDVALIDITY | SA_UIDNEXT);
+            if ($status === false || ! isset($status->uidvalidity, $status->uidnext)) {
+                throw new RuntimeException('Mailbox UID status unavailable.');
+            }
+
+            $last = min($afterUid + $limit, (int) $status->uidnext - 1);
+            $messages = [];
+            $cursor = $afterUid;
+            for ($uid = $afterUid + 1; $uid <= $last; $uid++) {
+                $sequence = imap_msgno($connection, $uid);
+                if ($sequence === 0) {
+                    $cursor = $uid;
+                    continue;
+                }
+                $overview = imap_fetch_overview($connection, (string) $uid, FT_UID);
+                if (! is_array($overview) || ! isset($overview[0]->size)) {
+                    throw new RuntimeException('Message metadata unavailable.');
+                }
+                if ((int) $overview[0]->size > 262144) {
+                    throw new RuntimeException('Oversized message requires attachment-aware processing.');
+                }
+                $header = imap_fetchheader($connection, $uid, FT_UID);
+                $body = imap_body($connection, $uid, FT_UID | FT_PEEK);
+                if ($header === false || $body === false) {
+                    throw new RuntimeException('Historical message read failed.');
+                }
+                $messages[] = ['uid' => $uid, 'header' => $header, 'body' => $body];
+                $cursor = $uid;
+            }
+
+            return [
+                'uid_validity' => (int) $status->uidvalidity,
+                'next_uid' => $cursor,
+                'complete' => $cursor >= (int) $status->uidnext - 1,
+                'messages' => $messages,
+            ];
+        } finally {
+            imap_close($connection);
+        }
+    }
 }
