@@ -34,7 +34,7 @@ final class ReadOnlyMailbox
 
     /**
      * Probe a mailbox without changing messages.
-     * @return array{uid_validity: int, messages: int}
+     * @return array{uid_validity: int, messages: int, snapshot_uid: int}
      */
     public function probe(string $mailbox, string $folder): array
     {
@@ -49,12 +49,12 @@ final class ReadOnlyMailbox
         }
 
         try {
-            $status = @imap_status($connection, $settings['endpoint'], SA_UIDVALIDITY | SA_MESSAGES);
-            if ($status === false || ! isset($status->uidvalidity, $status->messages)) {
+            $status = @imap_status($connection, $settings['endpoint'], SA_UIDVALIDITY | SA_MESSAGES | SA_UIDNEXT);
+            if ($status === false || ! isset($status->uidvalidity, $status->messages, $status->uidnext)) {
                 throw new RuntimeException('Mailbox status unavailable.');
             }
 
-            return ['uid_validity' => (int) $status->uidvalidity, 'messages' => (int) $status->messages];
+            return ['uid_validity' => (int) $status->uidvalidity, 'messages' => (int) $status->messages, 'snapshot_uid' => max(0, (int) $status->uidnext - 1)];
         } finally {
             imap_close($connection);
         }
@@ -64,7 +64,7 @@ final class ReadOnlyMailbox
      * Read a bounded UID window without changing message flags.
      * @return array{uid_validity: int, next_uid: int, complete: bool, messages: list<array{uid: int, header: string, body: string}>}
      */
-    public function readWindow(string $mailbox, string $folder, int $afterUid, int $limit = 20): array
+    public function readWindow(string $mailbox, string $folder, int $afterUid, int $limit = 20, ?int $snapshotUid = null): array
     {
         $settings = $this->connectionSettings($mailbox, $folder);
         if (! extension_loaded('imap') || $afterUid < 0 || $limit < 1 || $limit > 50) {
@@ -82,7 +82,8 @@ final class ReadOnlyMailbox
                 throw new RuntimeException('Mailbox UID status unavailable.');
             }
 
-            $last = min($afterUid + $limit, (int) $status->uidnext - 1);
+            $end = min($snapshotUid ?? PHP_INT_MAX, (int) $status->uidnext - 1);
+            $last = min($afterUid + $limit, $end);
             $messages = [];
             $cursor = $afterUid;
             $bytes = 0;
@@ -145,7 +146,7 @@ final class ReadOnlyMailbox
             return [
                 'uid_validity' => (int) $status->uidvalidity,
                 'next_uid' => $cursor,
-                'complete' => $cursor >= (int) $status->uidnext - 1,
+                'complete' => $cursor >= $end,
                 'messages' => $messages,
             ];
         } finally {
