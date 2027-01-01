@@ -31,6 +31,7 @@ final class HistoricalAttachmentInventory
                 continue;
             }
             $path = 'medhoryn/attachments/'.$fingerprint;
+            (new AttachmentStorageBudget)->assertCapacity(strlen($attachment['content']));
             if (! Storage::disk('local')->put($path, $attachment['content'])) {
                 throw new RuntimeException('Private attachment storage failed.');
             }
