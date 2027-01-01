@@ -8,6 +8,30 @@ const lastPage = ref(1);
 const busy = ref(false);
 const message = ref('');
 const loaded = ref(false);
+const editing = ref<Row | null>(null);
+const reason = ref('');
+function edit(row: Row) {
+    editing.value = { ...row };
+    reason.value = '';
+}
+async function saveCorrection() {
+    if (!editing.value || !reason.value.trim() || busy.value) return;
+    busy.value = true;
+    try {
+        const token = document.cookie.split('; ').find(item => item.startsWith('XSRF-TOKEN='))?.slice(11);
+        const row = editing.value;
+        const response = await fetch(endpoint + '/' + row.id, {
+            method: 'PATCH', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token ?? '') },
+            body: JSON.stringify({ part_number: row.part_number, manufacturer: row.manufacturer || null, quantity: row.quantity === null || String(row.quantity) === '' ? null : row.quantity, quoted_price_usd: row.quoted_price_usd || null, reason: reason.value }),
+        });
+        if (!response.ok || response.redirected) throw new Error('Correction rejected.');
+        editing.value = null;
+        message.value = 'Correction saved and catalogue match refreshed.';
+        await load(page.value);
+    } catch { message.value = 'Correction failed. Check values and reload before retrying.'; }
+    finally { busy.value = false; }
+}
 const endpoint = '/admin/medhoryn/requirements/review';
 async function load(target = 1) {
     busy.value = true;
@@ -52,15 +76,23 @@ async function decide(decision: 'approve' | 'reject') {
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead><tr><th>Select</th><th>Part</th><th>Manufacturer</th><th>Qty</th><th>USD/unit</th><th>Source</th><th>Match</th></tr></thead>
+                    <thead><tr><th>Select</th><th>Part</th><th>Manufacturer</th><th>Qty</th><th>USD/unit</th><th>Source</th><th>Match</th><th>Action</th></tr></thead>
                     <tbody>
                         <tr v-for="row in rows" :key="row.id" class="border-t">
                             <td class="p-2"><input v-model="selected" type="checkbox" :value="row.id" :disabled="busy" :aria-label="'Select requirement '+row.id" /></td>
-                            <td>{{ row.part_number }}</td><td>{{ row.manufacturer ?? 'Unknown' }}</td><td>{{ row.quantity ?? '—' }}</td><td>{{ row.quoted_price_usd ?? '—' }}</td><td>Contact {{ row.contact_id }} / attachment {{ row.attachment_id }}</td><td>{{ row.catalogue_match_status }}</td>
+                            <td>{{ row.part_number }}</td><td>{{ row.manufacturer ?? 'Unknown' }}</td><td>{{ row.quantity ?? '—' }}</td><td>{{ row.quoted_price_usd ?? '—' }}</td><td>Contact {{ row.contact_id }} / attachment {{ row.attachment_id }}</td><td>{{ row.catalogue_match_status }}</td><td><button type="button" class="underline" :disabled="busy" @click="edit(row)">Correct</button></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <form v-if="editing" class="grid gap-3 rounded border p-4 sm:grid-cols-2" @submit.prevent="saveCorrection">
+                <label>Part number<input v-model="editing.part_number" required maxlength="120" class="block w-full rounded border p-2" /></label>
+                <label>Manufacturer<input v-model="editing.manufacturer" maxlength="120" class="block w-full rounded border p-2" /></label>
+                <label>Quantity<input v-model.number="editing.quantity" type="number" min="1" max="9999999999" step="1" class="block w-full rounded border p-2" /></label>
+                <label>Quoted USD/unit<input v-model="editing.quoted_price_usd" inputmode="decimal" class="block w-full rounded border p-2" /></label>
+                <label class="sm:col-span-2">Correction reason<textarea v-model="reason" required maxlength="500" class="block w-full rounded border p-2" /></label>
+                <div class="flex gap-3 sm:col-span-2"><button class="rounded bg-amber-500 px-3 py-2" :disabled="busy || !reason.trim()">Save correction</button><button type="button" :disabled="busy" @click="editing = null">Cancel</button></div>
+            </form>
             <p v-if="!rows.length">No pending records on this page.</p>
             <div class="flex items-center gap-3">
                 <button type="button" :disabled="busy || page <= 1" @click="load(page-1)">Previous</button>
