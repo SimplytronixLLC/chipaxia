@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property array<string, mixed>|null $matched_specs
+ * @property array<string, mixed>|null $different_specs
+ * @property array<int, string>|null $unknown_specs
+ */
 class AlternateCandidate extends Model
 {
     protected $fillable = [
