@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'shadow_training_enabled' => env('MEDHORYN_SHADOW_TRAINING_ENABLED', false),
     'reply_excerpt_enabled' => env('MEDHORYN_REPLY_EXCERPT_ENABLED', false),
     'attachment_retention_days' => max(30, (int) env('MEDHORYN_ATTACHMENT_RETENTION_DAYS', 365)),
     'attachment_storage_limit_bytes' => (int) env('MEDHORYN_ATTACHMENT_STORAGE_LIMIT_BYTES', 536870912),
