@@ -27,7 +27,7 @@ final class MedhorynProcessPdf extends Command
             return self::SUCCESS;
         }
         try {
-            $record = DB::table('medhoryn_attachment_inventory')->where('status', 'pdf_queued')->orderBy('updated_at')->orderBy('id')->first();
+            $record = DB::table('medhoryn_attachment_inventory')->where('status', 'pdf_queued')->where(fn ($query) => $query->whereNull('retry_at')->orWhere('retry_at', '<=', now()))->orderBy('updated_at')->orderBy('id')->first();
             if ($record === null) {
                 return self::SUCCESS;
             }
@@ -62,19 +62,24 @@ final class MedhorynProcessPdf extends Command
                     ]);
                 }
                 $next = $first + $count;
+                $empty = (int) $record->pdf_empty_windows + ($text === '' ? 1 : 0);
                 DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update([
                     'pdf_page_count' => $total,
                     'pdf_next_page' => $next,
-                    'status' => $next <= $total ? 'pdf_queued' : 'pdf_text_review',
+                    'status' => $next <= $total ? 'pdf_queued' : ($empty > 0 ? 'pdf_ocr_review' : 'pdf_text_review'),
+                    'pdf_empty_windows' => $empty,
+                    'attempts' => 0,
+                    'retry_at' => null,
                     'updated_at' => now(),
                 ]);
                 });
                 return self::SUCCESS;
             } catch (\Throwable) {
-                $status = 'pdf_failed_review';
+                $attempts = (int) $record->attempts + 1;
+                $status = $attempts >= 3 ? 'pdf_failed_review' : 'pdf_queued';
             }
-            DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update(['status' => $status, 'updated_at' => now()]);
-            return $status === 'pdf_failed_review' ? self::FAILURE : self::SUCCESS;
+            DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update(['status' => $status, 'attempts' => $attempts, 'retry_at' => $attempts >= 3 ? null : now()->addMinutes(15 * $attempts), 'updated_at' => now()]);
+            return self::FAILURE;
         } finally {
             $lock->release();
         }
