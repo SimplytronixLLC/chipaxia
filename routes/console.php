@@ -235,3 +235,7 @@ Schedule::command('medhoryn:recover-deferred')->hourlyAt(12)
 Schedule::command('medhoryn:process-pdf')->hourlyAt(17)
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync') && config('medhoryn.pdf_extraction_enabled'))
     ->withoutOverlapping(15);
+
+Schedule::command('medhoryn:evaluate-reply-model --persist')->weeklyOn(0, '03:07')
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.reply_excerpt_enabled') && config('medhoryn.shadow_training_enabled'))
+    ->withoutOverlapping(60);
