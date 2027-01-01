@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'attachment_retention_days' => max(30, (int) env('MEDHORYN_ATTACHMENT_RETENTION_DAYS', 365)),
     'attachment_storage_limit_bytes' => (int) env('MEDHORYN_ATTACHMENT_STORAGE_LIMIT_BYTES', 536870912),
     'enabled' => env('MEDHORYN_ENABLED', false),
     'historical_sync' => env('MEDHORYN_HISTORICAL_SYNC_ENABLED', false),
