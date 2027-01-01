@@ -112,6 +112,10 @@ Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : All
             ['category' => 'Demo', 'description' => 'Demo part for testing. Not for sale.', 'lifecycle_status' => 'obsolete'],
         );
 
+        if (! isset($users[$handle])) {
+            throw new \RuntimeException('Missing demo supplier.');
+        }
+
         StockOffer::updateOrCreate(['lot_code' => "DEMO-LOT-{$n}"], [
             'part_id' => $part->id,
             'supplier_code' => $users[$handle]->supplier_code,
@@ -125,6 +129,9 @@ Artisan::command('chipaxia:demo {--remove : Delete the demo data} {--force : All
 
     // Waiting lines, so there is something to accept or reject.
     foreach ([5 => 'stockist', 6 => 'distributor'] as $n => $handle) {
+        if (! isset($users[$handle])) {
+            throw new \RuntimeException('Missing demo supplier.');
+        }
         $users[$handle]->stockSubmissions()->firstOrCreate(
             ['part_number' => "DEMO-PART-{$n}"],
             ['manufacturer' => $maker, 'quantity' => $n * 100, 'unit_price' => 1.25, 'date_code' => '2330'],
