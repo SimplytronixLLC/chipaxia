@@ -227,3 +227,7 @@ Schedule::command('medhoryn:process-attachments')->cron('5,20,35,50 * * * *')
 Schedule::command('medhoryn:run-mailbox-plan')->cron('10,25,40,55 * * * *')
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync'))
     ->withoutOverlapping(15);
+
+Schedule::command('medhoryn:recover-deferred')->hourlyAt(12)
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync') && config('medhoryn.deferred_recovery_enabled'))
+    ->withoutOverlapping(15);
