@@ -80,7 +80,7 @@ async function decide(decision: 'approve' | 'reject') {
                     <tbody>
                         <tr v-for="row in rows" :key="row.id" class="border-t">
                             <td class="p-2"><input v-model="selected" type="checkbox" :value="row.id" :disabled="busy" :aria-label="'Select requirement '+row.id" /></td>
-                            <td>{{ row.part_number }}</td><td>{{ row.manufacturer ?? 'Unknown' }}</td><td>{{ row.quantity ?? '—' }}</td><td>{{ row.quoted_price_usd ?? '—' }}</td><td>Contact {{ row.contact_id }} / attachment {{ row.attachment_id }}</td><td>{{ row.catalogue_match_status }}</td><td><button type="button" class="underline" :disabled="busy" @click="edit(row)">Correct</button></td>
+                            <td>{{ row.part_number }}</td><td>{{ row.manufacturer ?? 'Unknown' }}</td><td>{{ row.quantity ?? '—' }}</td><td>{{ row.quoted_price_usd ?? '—' }}</td><td>Contact {{ row.contact_id }} / <a class="underline" :href="'/admin/medhoryn/attachments/' + row.attachment_id + '/source'">Download source {{ row.attachment_id }}</a></td><td>{{ row.catalogue_match_status }}</td><td><button type="button" class="underline" :disabled="busy" @click="edit(row)">Correct</button></td>
                         </tr>
                     </tbody>
                 </table>
