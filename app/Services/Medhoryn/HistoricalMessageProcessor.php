@@ -36,6 +36,9 @@ final class HistoricalMessageProcessor
             $count = 0;
             foreach ($addresses as $email) {
                 $id = $this->recovery->recover($email);
+                if ($id !== null && $direction === 'inbound' && $date !== null) {
+                    app(ReplyReviewQueue::class)->stage($id, $identity, $subject.' '.$body, $date);
+                }
                 if ($id !== null && $this->recorder->record($id, $identity, $direction, $subject, $body, $date)) {
                     $this->inventory->record($id, $identity, $parsed['attachments']);
                     $count++;
