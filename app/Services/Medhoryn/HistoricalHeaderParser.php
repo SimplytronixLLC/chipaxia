@@ -13,7 +13,7 @@ final class HistoricalHeaderParser
             $parts = explode(':', $line, 2);
             if (count($parts) === 2) {
                 $key = strtolower(trim($parts[0]));
-                if (in_array($key, ['from', 'to', 'subject', 'date', 'message-id', 'content-type', 'content-transfer-encoding'], true)) {
+                if (in_array($key, ['from', 'to', 'cc', 'subject', 'date', 'message-id', 'content-type', 'content-transfer-encoding'], true)) {
                     $fields[$key] = trim($parts[1]);
                 }
             }
