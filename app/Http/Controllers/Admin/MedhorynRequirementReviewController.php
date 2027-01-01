@@ -86,6 +86,8 @@ final class MedhorynRequirementReviewController extends Controller
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
         abort_unless($disk->exists($path), 404);
         abort_unless($disk->size($path) === (int) $attachment->bytes, 409);
+        $digest = hash_file('sha256', $disk->path($path));
+        abort_unless(is_string($attachment->content_sha256) && is_string($digest) && hash_equals($attachment->content_sha256, $digest), 409);
         $extension = strtolower(pathinfo((string) $attachment->filename, PATHINFO_EXTENSION));
         abort_unless(in_array($extension, ['pdf', 'csv', 'xls', 'xlsx'], true), 404);
         return $disk->download($path, 'historical-attachment-'.$id.'.'.$extension, [
