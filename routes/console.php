@@ -219,3 +219,7 @@ Schedule::command('medhoryn:validate-domains')->hourlyAt(20)
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled'))->withoutOverlapping(15);
 Schedule::command('medhoryn:refresh-contacts')->hourlyAt(40)
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled'))->withoutOverlapping(15);
+
+Schedule::command('medhoryn:process-attachments')->cron('5,20,35,50 * * * *')
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync'))
+    ->withoutOverlapping(15);
