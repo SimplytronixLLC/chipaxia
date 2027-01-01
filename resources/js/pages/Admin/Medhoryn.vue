@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
+import MedhorynReplyReview from '@/components/MedhorynReplyReview.vue';
 import MedhorynRequirementReview from '@/components/MedhorynRequirementReview.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 defineProps<{
@@ -348,5 +349,6 @@ async function inspectFile() {
             </p>
         </section>
         <MedhorynRequirementReview />
+        <MedhorynReplyReview />
     </AdminLayout>
 </template>
