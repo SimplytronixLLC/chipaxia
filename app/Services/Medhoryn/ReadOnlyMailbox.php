@@ -121,7 +121,18 @@ final class ReadOnlyMailbox
                 }
                 $actualBytes = strlen($header) + strlen($body);
                 if ($actualBytes > 2097152) {
-                    throw new RuntimeException('Message exceeds MIME processing limit.');
+                    DB::table('medhoryn_deferred_messages')->insertOrIgnore([
+                        'mailbox' => $mailbox,
+                        'folder' => $folder,
+                        'uid_validity' => (int) $status->uidvalidity,
+                        'uid' => $uid,
+                        'bytes' => $actualBytes,
+                        'status' => 'oversized_review',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $cursor = $uid;
+                    continue;
                 }
                 if ($messages !== [] && $bytes + $actualBytes > 4194304) {
                     break;
