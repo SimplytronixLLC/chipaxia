@@ -56,6 +56,8 @@ final class LocalReplyModel
         }
         arsort($scores);
         $values = array_values($scores);
-        return $values[0] - $values[1] >= log(3) ? array_key_first($scores) : null;
+        $winner = array_key_first($scores);
+
+        return is_string($winner) && $values[0] - $values[1] >= log(3) ? $winner : null;
     }
 }
