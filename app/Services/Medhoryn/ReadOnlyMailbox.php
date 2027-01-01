@@ -92,6 +92,38 @@ final class ReadOnlyMailbox
         }
     }
 
+    /** @return array{header: string, body: string} */
+    public function readDeferred(string $mailbox, string $folder, int $validity, int $uid): array
+    {
+        $settings = $this->connectionSettings($mailbox, $folder);
+        if (! config('medhoryn.deferred_recovery_enabled') || ! extension_loaded('imap') || $uid < 1 || $validity < 1) {
+            throw new RuntimeException('Deferred recovery unavailable.');
+        }
+        $limit = max(2097152, min(8388608, (int) config('medhoryn.deferred_message_max_bytes')));
+        $connection = @imap_open($settings['endpoint'], $settings['username'], $settings['password'], OP_READONLY, 1);
+        if ($connection === false) {
+            throw new RuntimeException('Read-only mailbox connection failed.');
+        }
+        try {
+            $status = @imap_status($connection, $settings['endpoint'], SA_UIDVALIDITY);
+            if ($status === false || (int) ($status->uidvalidity ?? 0) !== $validity) {
+                throw new RuntimeException('Mailbox UID validity changed.');
+            }
+            $overview = imap_fetch_overview($connection, (string) $uid, FT_UID);
+            if (! is_array($overview) || ! isset($overview[0]->size) || (int) $overview[0]->size > $limit) {
+                throw new RuntimeException('Deferred message unavailable or exceeds configured limit.');
+            }
+            $header = imap_fetchheader($connection, $uid, FT_UID);
+            $body = imap_body($connection, $uid, FT_UID | FT_PEEK);
+            if ($header === false || $body === false || strlen($header) + strlen($body) > $limit) {
+                throw new RuntimeException('Deferred message read failed or exceeded limit.');
+            }
+            return ['header' => $header, 'body' => $body];
+        } finally {
+            imap_close($connection);
+        }
+    }
+
     /**
      * Read a bounded UID window without changing message flags.
      * @return array{uid_validity: int, next_uid: int, complete: bool, messages: list<array{uid: int, header: string, body: string}>}
