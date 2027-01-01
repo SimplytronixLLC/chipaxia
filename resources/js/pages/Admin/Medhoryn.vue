@@ -107,11 +107,24 @@ async function confirmImport() {
         busy.value = false;
     }
 }
-function chooseFile(event: Event) {
-    file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+function selectFile(selected: File | null) {
+    if (busy.value) return;
+    error.value = '';
+    file.value = null;
+    if (selected && !/\.(xlsx|xls|csv)$/i.test(selected.name)) {
+        error.value = 'Choose an XLSX, XLS or CSV file. ZIP import is not available yet.';
+    } else {
+        file.value = selected;
+    }
     preview.value = null;
     authorized.value = false;
     success.value = '';
+}
+function chooseFile(event: Event) {
+    selectFile((event.target as HTMLInputElement).files?.[0] ?? null);
+}
+function dropFile(event: DragEvent) {
+    selectFile(event.dataTransfer?.files[0] ?? null);
 }
 async function inspectFile() {
     if (!file.value || busy.value) return;
@@ -200,14 +213,31 @@ async function inspectFile() {
                 class="mt-3 flex flex-wrap items-end gap-3"
                 @submit.prevent="inspectFile"
             >
-                <label class="text-sm"
-                    >Spreadsheet<input
-                        class="mt-1 block max-w-full"
-                        type="file"
-                        accept=".xls,.xlsx,.csv"
-                        :disabled="busy"
-                        @change="chooseFile"
-                /></label>
+                <div
+                    class="w-full rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center"
+                    @dragover.prevent
+                    @drop.prevent="dropFile"
+                >
+                    <p class="font-semibold">Drop a spreadsheet here</p>
+                    <p class="mt-1 text-sm text-slate-600">
+                        XLSX, XLS or CSV · One file at a time
+                    </p>
+                    <label
+                        class="mt-3 inline-block cursor-pointer rounded bg-slate-800 px-4 py-2 text-sm font-semibold text-white focus-within:ring-2 focus-within:ring-amber-500"
+                    >
+                        Browse files
+                        <input
+                            class="sr-only"
+                            type="file"
+                            accept=".xls,.xlsx,.csv"
+                            :disabled="busy"
+                            @change="chooseFile"
+                        />
+                    </label>
+                    <p v-if="file" class="mt-3 break-all text-sm">
+                        {{ file.name }}
+                    </p>
+                </div>
                 <label class="text-sm"
                     >Header row<input
                         v-model.number="headerRow"
