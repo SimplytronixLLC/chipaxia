@@ -223,3 +223,7 @@ Schedule::command('medhoryn:refresh-contacts')->hourlyAt(40)
 Schedule::command('medhoryn:process-attachments')->cron('5,20,35,50 * * * *')
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync'))
     ->withoutOverlapping(15);
+
+Schedule::command('medhoryn:run-mailbox-plan')->cron('10,25,40,55 * * * *')
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.historical_sync'))
+    ->withoutOverlapping(15);
