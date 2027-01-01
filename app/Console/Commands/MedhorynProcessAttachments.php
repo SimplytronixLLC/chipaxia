@@ -42,6 +42,9 @@ final class MedhorynProcessAttachments extends Command
                 if (! is_string($content) || strlen($content) !== (int) $record->bytes || strlen($content) > $limit) {
                     throw new RuntimeException('Attachment unavailable or exceeds limit.');
                 }
+                if (! is_string($record->content_sha256) || ! hash_equals($record->content_sha256, hash('sha256', $content))) {
+                    throw new RuntimeException('Attachment digest missing or mismatched.');
+                }
                 DB::transaction(function () use ($record, $extractor, $content) {
                     $status = $extractor->extract((int) $record->id, $content, (int) $record->next_row);
                     DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update([
