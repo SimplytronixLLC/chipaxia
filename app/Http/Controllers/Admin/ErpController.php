@@ -532,7 +532,7 @@ class ErpController extends Controller
         if (! $parts || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment'])
             || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true)
-            || (($parts['scheme'] ?? '') !== 'https' && ! app()->environment('local', 'testing'))
+            || ($parts['scheme'] !== 'https' && ! app()->environment('local', 'testing'))
             || ! str_ends_with($url, '/api/index.php')) {
             return null;
         }
