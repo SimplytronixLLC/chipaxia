@@ -247,7 +247,11 @@ onUnmounted(() => {
                                 <span>Attachment #{{ a.id }}</span>
                                 <span>{{ a.status }}</span>
                             </div>
-                            <p class="text-xs">Next row checkpoint: {{ a.next_row }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
+                            <template v-if="a.status.startsWith('pdf_')">
+                                <p class="text-xs">PDF pages: {{ Math.max(0, (a.pdf_next_page ?? 1) - 1) }} / {{ a.pdf_page_count ?? 'Pending' }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
+                                <progress v-if="a.pdf_page_count > 0" class="w-full" :value="Math.min(a.pdf_page_count, Math.max(0, a.pdf_next_page - 1))" :max="a.pdf_page_count" aria-label="PDF extraction progress" />
+                            </template>
+                            <p v-else class="text-xs">Next row checkpoint: {{ a.next_row }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
                             <p v-if="a.attempts" class="text-xs text-amber-700 dark:text-amber-400">
                                 Attempts: {{ a.attempts }} · {{ a.retry_at ? 'Retry ' + a.retry_at : 'No automatic retry' }}
                             </p>
