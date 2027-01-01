@@ -36,6 +36,7 @@ final class HistoricalAttachmentInventory
             }
             DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update([
                 'storage_path' => $path,
+                'content_sha256' => hash('sha256', $attachment['content']),
                 'status' => $extension === 'pdf' ? 'pdf_queued' : 'queued',
                 'updated_at' => now(),
             ]);
