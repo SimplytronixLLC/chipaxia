@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
+import MedhorynRequirementReview from '@/components/MedhorynRequirementReview.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 defineProps<{
     stats: {
@@ -346,5 +347,6 @@ async function inspectFile() {
                 automated sending active.
             </p>
         </section>
+        <MedhorynRequirementReview />
     </AdminLayout>
 </template>
