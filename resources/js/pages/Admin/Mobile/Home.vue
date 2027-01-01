@@ -221,6 +221,19 @@ onUnmounted(() => {
                                 {{ i.requirements_duplicates }} duplicates
                             </p>
                         </div>
+                        <h3 class="font-semibold">Historical mailbox recovery</h3>
+                        <div v-for="(count, status) in workers.mail_scan_counts ?? {}" :key="status" class="flex justify-between text-sm">
+                            <span>{{ status }}</span><span>{{ count }}</span>
+                        </div>
+                        <div v-for="m in workers.mail_scan_progress ?? []" :key="m.id" class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+                            <p class="text-sm">Folder scan #{{ m.id }} · {{ m.completed_at ? 'Scan complete' : 'Pending' }}</p>
+                            <progress v-if="m.snapshot_uid !== null" class="w-full" :value="m.last_uid" :max="Math.max(1, m.snapshot_uid)"></progress>
+                            <p class="text-xs">UID checkpoint {{ m.last_uid }} / {{ m.snapshot_uid ?? 'Unknown' }}</p>
+                        </div>
+                        <h3 class="font-semibold">Deferred messages</h3>
+                        <div v-for="(count, status) in workers.deferred_message_counts ?? {}" :key="status" class="flex justify-between text-sm">
+                            <span>{{ status }}</span><span>{{ count }}</span>
+                        </div>
                         <h3 class="font-semibold">MEDHORYN attachments</h3>
                         <div class="grid grid-cols-2 gap-3">
                             <div v-for="s in ['queued', 'extracted_review', 'mapping_review', 'extraction_failed']" :key="s">
