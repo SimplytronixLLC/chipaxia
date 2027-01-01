@@ -37,6 +37,10 @@ final class MedhorynProcessPdf extends Command
                     throw new RuntimeException('Invalid PDF path.');
                 }
                 $disk = Storage::disk('local');
+                $digest = hash_file('sha256', $disk->path($path));
+                if (! is_string($record->content_sha256) || ! is_string($digest) || ! hash_equals($record->content_sha256, $digest)) {
+                    throw new RuntimeException('PDF digest missing or mismatched.');
+                }
                 $total = (int) ($record->pdf_page_count ?? $counter->count($disk->path($path)));
                 $first = (int) $record->pdf_next_page;
                 $count = min(20, $total - $first + 1);
