@@ -34,7 +34,7 @@ final class HistoricalMimeParser
             if (! preg_match('/boundary\\s*=\\s*(?:"([^"]+)"|([^;\\s]+))/i', $contentType, $boundary)) {
                 throw new RuntimeException('Missing MIME boundary.');
             }
-            $marker = $boundary[1] !== '' ? $boundary[1] : ($boundary[2] ?? '');
+            $marker = $boundary[1] !== '' ? $boundary[1] : $boundary[2];
             $parts = preg_split('/^--'.preg_quote($marker, '/').'(?:--)?[ \\t]*\\r?$/m', $body) ?: [];
             if (count($parts) > 52) {
                 throw new RuntimeException('Too many MIME sections.');
@@ -58,7 +58,7 @@ final class HistoricalMimeParser
             $body = quoted_printable_decode($body);
         }
         if (preg_match('/(?:filename|name)\\s*=\\s*(?:"([^"]+)"|([^;\\s]+))/i', $header, $name)) {
-            $filename = basename(str_replace('\\\\', '/', $name[1] !== '' ? $name[1] : ($name[2] ?? '')));
+            $filename = basename(str_replace('\\\\', '/', $name[1] !== '' ? $name[1] : $name[2]));
             if (count($result['attachments']) >= 10) {
                 throw new RuntimeException('Too many attachments.');
             }
