@@ -221,6 +221,24 @@ onUnmounted(() => {
                                 {{ i.requirements_duplicates }} duplicates
                             </p>
                         </div>
+                        <h3 class="font-semibold">MEDHORYN attachments</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div v-for="s in ['queued', 'extracted_review', 'mapping_review', 'extraction_failed']" :key="s">
+                                <div class="text-xl font-semibold tabular-nums">{{ workers.attachment_counts?.[s] ?? 0 }}</div>
+                                <div class="text-xs">{{ s.replaceAll('_', ' ') }}</div>
+                            </div>
+                        </div>
+                        <p v-if="!workers.attachments?.length" class="text-sm">No attachments recorded.</p>
+                        <div v-for="a in workers.attachments ?? []" :key="a.id" class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+                            <div class="flex justify-between gap-2 text-sm">
+                                <span>Attachment #{{ a.id }}</span>
+                                <span>{{ a.status }}</span>
+                            </div>
+                            <p class="text-xs">Next row checkpoint: {{ a.next_row }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
+                            <p v-if="a.attempts" class="text-xs text-amber-700 dark:text-amber-400">
+                                Attempts: {{ a.attempts }} · {{ a.retry_at ? 'Retry ' + a.retry_at : 'No automatic retry' }}
+                            </p>
+                        </div>
                         <h3 class="font-semibold">IC discovery outcomes</h3>
                         <div
                             v-for="(v, k) in workers.discovery_counts"
