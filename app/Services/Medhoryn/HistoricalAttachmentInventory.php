@@ -23,7 +23,7 @@ final class HistoricalAttachmentInventory
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            if (! in_array($extension, ['csv', 'xls', 'xlsx'], true)) {
+            if (! in_array($extension, ['csv', 'xls', 'xlsx', 'pdf'], true)) {
                 continue;
             }
             $record = DB::table('medhoryn_attachment_inventory')->where('fingerprint', $fingerprint)->first();
@@ -36,7 +36,7 @@ final class HistoricalAttachmentInventory
             }
             DB::table('medhoryn_attachment_inventory')->where('id', $record->id)->update([
                 'storage_path' => $path,
-                'status' => 'queued',
+                'status' => $extension === 'pdf' ? 'pdf_queued' : 'queued',
                 'updated_at' => now(),
             ]);
         }
