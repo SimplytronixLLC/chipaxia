@@ -38,7 +38,8 @@ final class MedhorynProcessAttachments extends Command
                     throw new RuntimeException('Invalid attachment path.');
                 }
                 $content = Storage::disk('local')->get($path);
-                if (! is_string($content) || strlen($content) !== (int) $record->bytes || strlen($content) > 2097152) {
+                $limit = config('medhoryn.deferred_recovery_enabled') ? max(2097152, min(8388608, (int) config('medhoryn.deferred_message_max_bytes'))) : 2097152;
+                if (! is_string($content) || strlen($content) !== (int) $record->bytes || strlen($content) > $limit) {
                     throw new RuntimeException('Attachment unavailable or exceeds limit.');
                 }
                 DB::transaction(function () use ($record, $extractor, $content) {
