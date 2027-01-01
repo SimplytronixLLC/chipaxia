@@ -33,12 +33,16 @@ final class AttachmentRowExtractor
                 }
                 $manufacturer = $this->cell($row, $mapping['manufacturer'] ?? null);
                 $quantity = $this->cell($row, $mapping['quantity'] ?? null);
+                $currency = strtoupper($this->cell($row, $mapping['currency'] ?? null));
+                $usd = $currency === 'USD' || $currency === '';
                 DB::table('medhoryn_attachment_rows')->insertOrIgnore([
                     'attachment_id' => $attachmentId,
                     'row_number' => $index + 2,
                     'part_number' => $part,
                     'manufacturer' => $manufacturer === '' ? null : mb_substr($manufacturer, 0, 120),
                     'quantity' => preg_match('/^[0-9]{1,10}$/D', $quantity) ? (int) $quantity : null,
+                    'target_price_usd' => $usd ? $this->price($this->cell($row, $mapping['target_price_usd'] ?? null)) : null,
+                    'quoted_price_usd' => $usd ? $this->price($this->cell($row, $mapping['quoted_price_usd'] ?? null)) : null,
                     'status' => 'review_required',
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -49,6 +53,11 @@ final class AttachmentRowExtractor
         } finally {
             unlink($path);
         }
+    }
+
+    private function price(string $value): ?string
+    {
+        return preg_match('/^[0-9]{1,12}(?:\\.[0-9]{1,6})?$/D', $value) ? $value : null;
     }
 
     /** @param array<int, mixed> $row */
