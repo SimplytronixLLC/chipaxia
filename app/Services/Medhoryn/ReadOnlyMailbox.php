@@ -84,6 +84,7 @@ final class ReadOnlyMailbox
             $last = min($afterUid + $limit, (int) $status->uidnext - 1);
             $messages = [];
             $cursor = $afterUid;
+            $bytes = 0;
             for ($uid = $afterUid + 1; $uid <= $last; $uid++) {
                 $sequence = imap_msgno($connection, $uid);
                 if ($sequence === 0) {
@@ -94,14 +95,29 @@ final class ReadOnlyMailbox
                 if (! is_array($overview) || ! isset($overview[0]->size)) {
                     throw new RuntimeException('Message metadata unavailable.');
                 }
-                if ((int) $overview[0]->size > 262144) {
+                $size = (int) $overview[0]->size;
+                if ($size > 2097152) {
+                    if ($messages !== []) {
+                        break;
+                    }
                     throw new RuntimeException('Oversized message requires attachment-aware processing.');
+                }
+                if ($messages !== [] && $bytes + $size > 4194304) {
+                    break;
                 }
                 $header = imap_fetchheader($connection, $uid, FT_UID);
                 $body = imap_body($connection, $uid, FT_UID | FT_PEEK);
                 if ($header === false || $body === false) {
                     throw new RuntimeException('Historical message read failed.');
                 }
+                $actualBytes = strlen($header) + strlen($body);
+                if ($actualBytes > 2097152) {
+                    throw new RuntimeException('Message exceeds MIME processing limit.');
+                }
+                if ($messages !== [] && $bytes + $actualBytes > 4194304) {
+                    break;
+                }
+                $bytes += $actualBytes;
                 $messages[] = ['uid' => $uid, 'header' => $header, 'body' => $body];
                 $cursor = $uid;
             }
