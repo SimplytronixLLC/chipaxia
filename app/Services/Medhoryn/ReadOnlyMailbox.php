@@ -3,6 +3,7 @@
 namespace App\Services\Medhoryn;
 
 use RuntimeException;
+use Illuminate\Support\Facades\DB;
 
 final class ReadOnlyMailbox
 {
@@ -97,10 +98,18 @@ final class ReadOnlyMailbox
                 }
                 $size = (int) $overview[0]->size;
                 if ($size > 2097152) {
-                    if ($messages !== []) {
-                        break;
-                    }
-                    throw new RuntimeException('Oversized message requires attachment-aware processing.');
+                    DB::table('medhoryn_deferred_messages')->insertOrIgnore([
+                        'mailbox' => $mailbox,
+                        'folder' => $folder,
+                        'uid_validity' => (int) $status->uidvalidity,
+                        'uid' => $uid,
+                        'bytes' => $size,
+                        'status' => 'oversized_review',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $cursor = $uid;
+                    continue;
                 }
                 if ($messages !== [] && $bytes + $size > 4194304) {
                     break;
