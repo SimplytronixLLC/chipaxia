@@ -296,7 +296,7 @@ class SupportTicketService
                     ->whereNotNull('email_verified_at')
                     ->exists();
 
-                if (! $valid) {
+                if ($adminId < 0 || ! $valid) {
                     throw ValidationException::withMessages([
                         'assigned_to' => 'Select a verified administrator.',
                     ]);
