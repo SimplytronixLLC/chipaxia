@@ -29,6 +29,7 @@ final class VendorStockFile
         return '';
     }
 
+    /** @return array<mixed> */
     public function read(string $path, string $extension): array
     {
         if ($extension === 'xlsx') {
