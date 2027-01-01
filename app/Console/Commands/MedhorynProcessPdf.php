@@ -46,6 +46,8 @@ final class MedhorynProcessPdf extends Command
                         'row_number' => $index + 1,
                         'source_line' => $candidate['line'],
                         'part_number' => $candidate['part_number'],
+                        'quantity' => $candidate['quantity'],
+                        'quoted_price_usd' => $candidate['quoted_price_usd'],
                         'candidate_part_id' => $candidate['candidate_part_id'],
                         'catalogue_match_status' => 'candidate_review',
                         'status' => 'review_required',
