@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Medhoryn\LocalPdfTextExtractor;
+use App\Services\Medhoryn\PdfCatalogueCandidates;
 use App\Services\Medhoryn\PdfExtractionReadiness;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -15,7 +16,7 @@ final class MedhorynProcessPdf extends Command
     protected $signature = 'medhoryn:process-pdf';
     protected $description = 'Extract one historical PDF for review';
 
-    public function handle(LocalPdfTextExtractor $extractor, PdfExtractionReadiness $readiness): int
+    public function handle(LocalPdfTextExtractor $extractor, PdfExtractionReadiness $readiness, PdfCatalogueCandidates $candidates): int
     {
         if (! config('medhoryn.enabled') || ! config('medhoryn.historical_sync') || ! config('medhoryn.pdf_extraction_enabled') || ! $readiness->check()['ready']) {
             return self::SUCCESS;
@@ -38,6 +39,18 @@ final class MedhorynProcessPdf extends Command
                 $text = $extractor->extract($disk->path($path));
                 if (! $disk->put($path.'.txt', $text)) {
                     throw new RuntimeException('PDF review storage failed.');
+                }
+                foreach ($candidates->find($text) as $candidate) {
+                    DB::table('medhoryn_attachment_rows')->insertOrIgnore([
+                        'attachment_id' => $record->id,
+                        'row_number' => $candidate['line'],
+                        'part_number' => $candidate['part_number'],
+                        'candidate_part_id' => $candidate['candidate_part_id'],
+                        'catalogue_match_status' => 'candidate_review',
+                        'status' => 'review_required',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
                 }
                 $status = $text === '' ? 'pdf_ocr_review' : 'pdf_text_review';
             } catch (\Throwable) {
