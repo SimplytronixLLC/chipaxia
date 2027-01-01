@@ -221,46 +221,175 @@ onUnmounted(() => {
                                 {{ i.requirements_duplicates }} duplicates
                             </p>
                         </div>
-                        <h3 class="font-semibold">Historical mailbox recovery</h3>
-                        <div v-for="(count, status) in workers.mail_scan_counts ?? {}" :key="status" class="flex justify-between text-sm">
+                        <h3 class="font-semibold">
+                            Historical mailbox recovery
+                        </h3>
+                        <div
+                            v-for="(
+                                count, status
+                            ) in workers.mail_scan_counts ?? {}"
+                            :key="status"
+                            class="flex justify-between text-sm"
+                        >
                             <span>{{ status }}</span><span>{{ count }}</span>
                         </div>
-                        <div v-for="m in workers.mail_scan_progress ?? []" :key="m.id" class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
-                            <p class="text-sm">Folder scan #{{ m.id }} · {{ m.completed_at ? 'Scan complete' : 'Pending' }}</p>
-                            <progress v-if="m.snapshot_uid !== null" class="w-full" :value="m.last_uid" :max="Math.max(1, m.snapshot_uid)"></progress>
-                            <p class="text-xs">UID checkpoint {{ m.last_uid }} / {{ m.snapshot_uid ?? 'Unknown' }}</p>
+                        <div
+                            v-for="m in workers.mail_scan_progress ?? []"
+                            :key="m.id"
+                            class="border-t border-zinc-200 pt-3 dark:border-zinc-700"
+                        >
+                            <p class="text-sm">
+                                Folder scan #{{ m.id }} ·
+                                {{
+                                    m.completed_at ? 'Scan complete' : 'Pending'
+                                }}
+                            </p>
+                            <progress
+                                v-if="m.snapshot_uid !== null"
+                                class="w-full"
+                                :value="m.last_uid"
+                                :max="Math.max(1, m.snapshot_uid)"
+                            ></progress>
+                            <p class="text-xs">
+                                UID checkpoint {{ m.last_uid }} /
+                                {{ m.snapshot_uid ?? 'Unknown' }}
+                            </p>
                         </div>
                         <h3 class="font-semibold">Deferred messages</h3>
-                        <div v-for="(count, status) in workers.deferred_message_counts ?? {}" :key="status" class="flex justify-between text-sm">
+                        <div
+                            v-for="(
+                                count, status
+                            ) in workers.deferred_message_counts ?? {}"
+                            :key="status"
+                            class="flex justify-between text-sm"
+                        >
                             <span>{{ status }}</span><span>{{ count }}</span>
                         </div>
                         <h3 class="font-semibold">MEDHORYN attachments</h3>
-                        <div v-if="workers.attachment_storage" class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
-                            <div class="flex justify-between text-sm"><span>Registered source storage</span><span>{{ (workers.attachment_storage.registered_bytes / 1048576).toFixed(1) }} / {{ (workers.attachment_storage.limit_bytes / 1048576).toFixed(1) }} MiB</span></div>
-                            <progress class="w-full" :value="Math.min(workers.attachment_storage.registered_bytes, workers.attachment_storage.limit_bytes)" :max="workers.attachment_storage.limit_bytes" aria-label="Registered attachment storage usage" />
-                            <p class="text-xs">{{ workers.attachment_storage.registered_files }} registered files</p>
-                            <p v-if="workers.attachment_storage.registered_bytes >= workers.attachment_storage.limit_bytes * 0.8" role="status" class="text-sm text-amber-700 dark:text-amber-400">Source storage budget at or above 80%. Review capacity before further recovery.</p>
-                            <p class="text-xs text-zinc-500">Excludes extracted text, temporary files and unregistered files.</p>
+                        <div
+                            v-if="workers.attachment_storage"
+                            class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
+                        >
+                            <div class="flex justify-between text-sm">
+                                <span>Registered source storage</span
+                                ><span
+                                    >{{
+                                        (
+                                            workers.attachment_storage
+                                                .registered_bytes / 1048576
+                                        ).toFixed(1)
+                                    }}
+                                    /
+                                    {{
+                                        (
+                                            workers.attachment_storage
+                                                .limit_bytes / 1048576
+                                        ).toFixed(1)
+                                    }}
+                                    MiB</span
+                                >
+                            </div>
+                            <progress
+                                class="w-full"
+                                :value="
+                                    Math.min(
+                                        workers.attachment_storage
+                                            .registered_bytes,
+                                        workers.attachment_storage.limit_bytes,
+                                    )
+                                "
+                                :max="workers.attachment_storage.limit_bytes"
+                                aria-label="Registered attachment storage usage"
+                            />
+                            <p class="text-xs">
+                                {{
+                                    workers.attachment_storage.registered_files
+                                }}
+                                registered files
+                            </p>
+                            <p
+                                v-if="
+                                    workers.attachment_storage
+                                        .registered_bytes >=
+                                    workers.attachment_storage.limit_bytes * 0.8
+                                "
+                                role="status"
+                                class="text-sm text-amber-700 dark:text-amber-400"
+                            >
+                                Source storage budget at or above 80%. Review
+                                capacity before further recovery.
+                            </p>
+                            <p class="text-xs text-zinc-500">
+                                Excludes extracted text, temporary files and
+                                unregistered files.
+                            </p>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
-                            <div v-for="s in ['queued', 'extracted_review', 'mapping_review', 'extraction_failed']" :key="s">
-                                <div class="text-xl font-semibold tabular-nums">{{ workers.attachment_counts?.[s] ?? 0 }}</div>
-                                <div class="text-xs">{{ s.replaceAll('_', ' ') }}</div>
+                            <div
+                                v-for="s in [
+                                    'queued',
+                                    'extracted_review',
+                                    'mapping_review',
+                                    'extraction_failed',
+                                ]"
+                                :key="s"
+                            >
+                                <div class="text-xl font-semibold tabular-nums">
+                                    {{ workers.attachment_counts?.[s] ?? 0 }}
+                                </div>
+                                <div class="text-xs">
+                                    {{ s.replaceAll('_', ' ') }}
+                                </div>
                             </div>
                         </div>
-                        <p v-if="!workers.attachments?.length" class="text-sm">No attachments recorded.</p>
-                        <div v-for="a in workers.attachments ?? []" :key="a.id" class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+                        <p v-if="!workers.attachments?.length" class="text-sm">
+                            No attachments recorded.
+                        </p>
+                        <div
+                            v-for="a in workers.attachments ?? []"
+                            :key="a.id"
+                            class="border-t border-zinc-200 pt-3 dark:border-zinc-700"
+                        >
                             <div class="flex justify-between gap-2 text-sm">
                                 <span>Attachment #{{ a.id }}</span>
                                 <span>{{ a.status }}</span>
                             </div>
                             <template v-if="a.status.startsWith('pdf_')">
-                                <p class="text-xs">PDF pages: {{ Math.max(0, (a.pdf_next_page ?? 1) - 1) }} / {{ a.pdf_page_count ?? 'Pending' }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
-                                <progress v-if="a.pdf_page_count > 0" class="w-full" :value="Math.min(a.pdf_page_count, Math.max(0, a.pdf_next_page - 1))" :max="a.pdf_page_count" aria-label="PDF extraction progress" />
+                                <p class="text-xs">
+                                    PDF pages:
+                                    {{
+                                        Math.max(0, (a.pdf_next_page ?? 1) - 1)
+                                    }}
+                                    / {{ a.pdf_page_count ?? 'Pending' }} ·
+                                    {{ Math.ceil(a.bytes / 1024) }} KiB
+                                </p>
+                                <progress
+                                    v-if="a.pdf_page_count > 0"
+                                    class="w-full"
+                                    :value="
+                                        Math.min(
+                                            a.pdf_page_count,
+                                            Math.max(0, a.pdf_next_page - 1),
+                                        )
+                                    "
+                                    :max="a.pdf_page_count"
+                                    aria-label="PDF extraction progress"
+                                />
                             </template>
-                            <p v-else class="text-xs">Next row checkpoint: {{ a.next_row }} · {{ Math.ceil(a.bytes / 1024) }} KiB</p>
-                            <p v-if="a.attempts" class="text-xs text-amber-700 dark:text-amber-400">
-                                Attempts: {{ a.attempts }} · {{ a.retry_at ? 'Retry ' + a.retry_at : 'No automatic retry' }}
+                            <p v-else class="text-xs">
+                                Next row checkpoint: {{ a.next_row }} ·
+                                {{ Math.ceil(a.bytes / 1024) }} KiB
+                            </p>
+                            <p
+                                v-if="a.attempts"
+                                class="text-xs text-amber-700 dark:text-amber-400"
+                            >
+                                Attempts: {{ a.attempts }} ·
+                                {{
+                                    a.retry_at
+                                        ? 'Retry ' + a.retry_at
+                                        : 'No automatic retry'
+                                }}
                             </p>
                         </div>
                         <h3 class="font-semibold">IC discovery outcomes</h3>
