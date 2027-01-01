@@ -11,6 +11,8 @@ final class HistoricalMessageProcessor
         private HistoricalHeaderParser $parser,
         private HistoricalContactRecovery $recovery,
         private HistoricalMessageRecorder $recorder,
+        private HistoricalMimeParser $mime,
+        private HistoricalAttachmentInventory $inventory,
     ) {}
 
     public function process(string $source, string $header, string $body, string $direction): int
@@ -26,20 +28,16 @@ final class HistoricalMessageProcessor
             }
         }
         $subject = $fields['subject'] ?? '';
-        $encoding = strtolower($fields['content-transfer-encoding'] ?? '');
-        if ($encoding === 'base64') {
-            $body = base64_decode($body, true) ?: '';
-        } elseif ($encoding === 'quoted-printable') {
-            $body = quoted_printable_decode($body);
-        }
-        $body = substr(strip_tags($body), 0, 65536);
+        $parsed = $this->mime->parse($header, $body);
+        $body = $parsed['text'];
         $identity = $fields['message-id'] ?? $source;
 
-        return DB::transaction(function () use ($addresses, $identity, $direction, $subject, $body, $date) {
+        return DB::transaction(function () use ($addresses, $identity, $direction, $subject, $body, $date, $parsed) {
             $count = 0;
             foreach ($addresses as $email) {
                 $id = $this->recovery->recover($email);
                 if ($id !== null && $this->recorder->record($id, $identity, $direction, $subject, $body, $date)) {
+                    $this->inventory->record($id, $identity, $parsed['attachments']);
                     $count++;
                 }
             }
