@@ -30,6 +30,7 @@ final class BackgroundWorkerMonitorController extends Controller
             'mail_scan_counts' => DB::table('medhoryn_mail_scan_plan')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'deferred_message_counts' => DB::table('medhoryn_deferred_messages')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'mail_scan_progress' => DB::table('medhoryn_mail_checkpoints')->select('id', 'last_uid', 'snapshot_uid', 'completed_at', 'updated_at')->orderByDesc('updated_at')->limit(30)->get(),
+            'attachment_storage' => (new \App\Services\Medhoryn\AttachmentStorageBudget)->usage(),
             'attachments' => DB::table('medhoryn_attachment_inventory')->select('id', 'status', 'bytes', 'next_row', 'pdf_page_count', 'pdf_next_page', 'attempts', 'retry_at', 'updated_at')->orderByDesc('id')->limit(30)->get(),
             'attachment_counts' => DB::table('medhoryn_attachment_inventory')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'counts' => DB::table('background_worker_runs')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
