@@ -52,7 +52,7 @@ class SourcingRequestController extends Controller
         foreach (\ResourceBundle::getLocales('') ?: [] as $locale) {
             $code = \Locale::getRegion($locale);
             if (preg_match('/^[A-Z]{2}$/', $code) && ! in_array($code, ['ZZ', 'XA', 'XB', 'EU', 'UN'], true)) {
-                $countries[$code] = \Locale::getDisplayRegion('en_'.$code, 'en');
+                $countries[$code] = \Locale::getDisplayRegion('en_'.$code, 'en') ?: $code;
             }
         }
         asort($countries);
