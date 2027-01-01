@@ -32,6 +32,38 @@ final class ReadOnlyMailbox
         ];
     }
 
+    /** @return list<array{folder: string, selectable: bool, supported: bool}> */
+    public function folders(string $mailbox): array
+    {
+        $settings = $this->connectionSettings($mailbox, 'INBOX');
+        if (! extension_loaded('imap')) {
+            throw new RuntimeException('PHP IMAP extension is unavailable.');
+        }
+        $root = '{mail.simplytronix.com:993/imap/ssl/validate-cert}';
+        $connection = @imap_open($settings['endpoint'], $settings['username'], $settings['password'], OP_READONLY, 1);
+        if ($connection === false) {
+            throw new RuntimeException('Read-only mailbox connection failed.');
+        }
+        try {
+            $folders = imap_getmailboxes($connection, $root, '*');
+            if ($folders === false) {
+                throw new RuntimeException('Mailbox folder listing unavailable.');
+            }
+            $result = [];
+            foreach ($folders as $folder) {
+                $name = preg_replace('/^\\{[^}]+\\}/', '', (string) $folder->name) ?? '';
+                $result[] = [
+                    'folder' => $name,
+                    'selectable' => ((int) $folder->attributes & LATT_NOSELECT) === 0,
+                    'supported' => preg_match('/^[A-Za-z0-9 ._\\/-]{1,100}$/D', $name) === 1,
+                ];
+            }
+            return $result;
+        } finally {
+            imap_close($connection);
+        }
+    }
+
     /**
      * Probe a mailbox without changing messages.
      * @return array{uid_validity: int, messages: int, snapshot_uid: int}
