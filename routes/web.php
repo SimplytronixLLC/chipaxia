@@ -196,3 +196,6 @@ Route::middleware(['auth', 'verified', 'admin', 'throttle:5,1'])->post('/admin/m
 Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->patch('/admin/medhoryn/requirements/review/{id}', [\App\Http\Controllers\Admin\MedhorynRequirementReviewController::class, 'correct'])->whereNumber('id');
 
 Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->get('/admin/medhoryn/attachments/{id}/source', [\App\Http\Controllers\Admin\MedhorynRequirementReviewController::class, 'source'])->whereNumber('id');
+
+Route::middleware(['auth', 'verified', 'admin', 'throttle:30,1'])->get('/admin/medhoryn/replies/review', [\App\Http\Controllers\Admin\MedhorynReplyReviewController::class, 'index']);
+Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/replies/review/{id}', [\App\Http\Controllers\Admin\MedhorynReplyReviewController::class, 'decide'])->whereNumber('id');
