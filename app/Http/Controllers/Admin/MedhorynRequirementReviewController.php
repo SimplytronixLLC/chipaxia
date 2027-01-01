@@ -43,4 +43,37 @@ final class MedhorynRequirementReviewController extends Controller
         }
         return response()->json(['completed' => $completed, 'failed' => $failed]);
     }
+
+    public function correct(Request $request, int $id, \App\Services\Medhoryn\HistoricalCatalogueMatcher $matcher): JsonResponse
+    {
+        abort_unless(config('medhoryn.enabled'), 403);
+        $data = $request->validate([
+            'part_number' => ['required', 'string', 'max:120'],
+            'manufacturer' => ['nullable', 'string', 'max:120'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:9999999999'],
+            'quoted_price_usd' => ['nullable', 'numeric', 'min:0', 'max:999999999999', 'decimal:0,6'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+        $reviewer = $request->user();
+        abort_if($reviewer === null, 403);
+        DB::transaction(function () use ($id, $data, $reviewer, $matcher) {
+            $row = DB::table('medhoryn_attachment_rows')->where('id', $id)->lockForUpdate()->firstOrFail();
+            abort_unless($row->status === 'review_required', 409);
+            $fields = array_intersect_key($data, array_flip(['part_number', 'manufacturer', 'quantity', 'quoted_price_usd']));
+            $match = $matcher->match($data['part_number'], $data['manufacturer'] ?? $row->manufacturer);
+            DB::table('medhoryn_attachment_rows')->where('id', $id)->update($fields + [
+                'candidate_part_id' => $match['part_id'],
+                'catalogue_match_status' => $match['status'],
+                'updated_at' => now(),
+            ]);
+            DB::table('medhoryn_audit_events')->insert([
+                'user_id' => $reviewer->getAuthIdentifier(),
+                'event' => 'historical_requirement_corrected',
+                'metadata' => json_encode(['row_id' => $id, 'before' => array_intersect_key((array) $row, $fields), 'after' => $fields, 'reason' => $data['reason']], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+        return response()->json(['corrected' => $id]);
+    }
 }
