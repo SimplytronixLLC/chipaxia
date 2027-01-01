@@ -33,7 +33,7 @@ final class MedhorynScanMailbox extends Command
         $run = null;
         $counts = ['messages' => 0, 'records' => 0];
         try {
-            $run = $monitor->start('medhoryn.mailbox', 20);
+            $run = $monitor->start('medhoryn.mailbox');
             $status = $reader->probe($mailbox, $folder);
             $validity = $status['uid_validity'];
             $cursor = $checkpoint->cursor($mailbox, $folder, $validity);
@@ -47,6 +47,8 @@ final class MedhorynScanMailbox extends Command
                 $monitor->progress($run, ++$counts['messages'], $counts);
             }
             $checkpoint->advance($mailbox, $folder, $validity, $window['next_uid']);
+            $counts['uid_positions'] = max(0, $window['next_uid'] - $cursor);
+            $monitor->progress($run, $counts['messages'], $counts);
             $monitor->finish($run, true, $counts);
             $this->info($window['complete'] ? 'Mailbox window complete; current end reached.' : 'Mailbox window complete.');
 
