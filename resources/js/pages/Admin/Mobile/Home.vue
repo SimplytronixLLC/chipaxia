@@ -235,6 +235,13 @@ onUnmounted(() => {
                             <span>{{ status }}</span><span>{{ count }}</span>
                         </div>
                         <h3 class="font-semibold">MEDHORYN attachments</h3>
+                        <div v-if="workers.attachment_storage" class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                            <div class="flex justify-between text-sm"><span>Registered source storage</span><span>{{ (workers.attachment_storage.registered_bytes / 1048576).toFixed(1) }} / {{ (workers.attachment_storage.limit_bytes / 1048576).toFixed(1) }} MiB</span></div>
+                            <progress class="w-full" :value="Math.min(workers.attachment_storage.registered_bytes, workers.attachment_storage.limit_bytes)" :max="workers.attachment_storage.limit_bytes" aria-label="Registered attachment storage usage" />
+                            <p class="text-xs">{{ workers.attachment_storage.registered_files }} registered files</p>
+                            <p v-if="workers.attachment_storage.registered_bytes >= workers.attachment_storage.limit_bytes * 0.8" role="status" class="text-sm text-amber-700 dark:text-amber-400">Source storage budget at or above 80%. Review capacity before further recovery.</p>
+                            <p class="text-xs text-zinc-500">Excludes extracted text, temporary files and unregistered files.</p>
+                        </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div v-for="s in ['queued', 'extracted_review', 'mapping_review', 'extraction_failed']" :key="s">
                                 <div class="text-xl font-semibold tabular-nums">{{ workers.attachment_counts?.[s] ?? 0 }}</div>
