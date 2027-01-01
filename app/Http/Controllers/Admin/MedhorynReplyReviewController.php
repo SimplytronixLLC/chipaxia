@@ -17,7 +17,7 @@ final class MedhorynReplyReviewController extends Controller
         return response()->json(DB::table('medhoryn_reply_reviews as r')
             ->join('medhoryn_contacts as c', 'c.id', '=', 'r.contact_id')
             ->where('r.status', 'pending')
-            ->select('r.id', 'r.contact_id', 'r.intent', 'r.occurred_at', 'c.email', 'c.status as contact_status')
+            ->select('r.id', 'r.contact_id', 'r.intent', 'r.occurred_at', 'r.evidence_excerpt', 'c.email', 'c.status as contact_status')
             ->orderByRaw("CASE WHEN r.intent = 'suppression_review' THEN 0 ELSE 1 END")
             ->orderBy('r.id')->paginate(50))->header('Cache-Control', 'private, no-store');
     }
