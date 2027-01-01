@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Services\BackgroundWorkerMonitor;
 use App\Services\Medhoryn\HistoricalMessageProcessor;
+use App\Services\Medhoryn\HistoricalDirectionDetector;
+use Illuminate\Support\Facades\DB;
 use App\Services\Medhoryn\MailCheckpoint;
 use App\Services\Medhoryn\ReadOnlyMailbox;
 use Illuminate\Console\Command;
@@ -15,7 +17,7 @@ final class MedhorynScanMailbox extends Command
 
     protected $description = 'Process one authorized historical mailbox window';
 
-    public function handle(ReadOnlyMailbox $reader, MailCheckpoint $checkpoint, HistoricalMessageProcessor $processor, BackgroundWorkerMonitor $monitor): int
+    public function handle(ReadOnlyMailbox $reader, MailCheckpoint $checkpoint, HistoricalMessageProcessor $processor, BackgroundWorkerMonitor $monitor, HistoricalDirectionDetector $detector): int
     {
         if (! config('medhoryn.enabled') || ! config('medhoryn.historical_sync')) {
             return self::FAILURE;
@@ -23,7 +25,7 @@ final class MedhorynScanMailbox extends Command
         $mailbox = (string) $this->argument('mailbox');
         $folder = (string) $this->argument('folder');
         $direction = (string) $this->option('direction');
-        if (! in_array($direction, ['inbound', 'outbound'], true)) {
+        if (! in_array($direction, ['inbound', 'outbound', 'auto'], true)) {
             return self::FAILURE;
         }
         $lock = Cache::lock('medhoryn:mailbox-scan', 600);
@@ -49,7 +51,19 @@ final class MedhorynScanMailbox extends Command
                 throw new \RuntimeException('Mailbox UID validity changed.');
             }
             foreach ($window['messages'] as $message) {
-                $counts['records'] += $processor->process($mailbox.':'.$folder.':'.$validity.':'.$message['uid'], $message['header'], $message['body'], $direction);
+                $actualDirection = $direction === 'auto' ? $detector->detect($message['header']) : $direction;
+                if ($actualDirection === 'direction_review') {
+                    DB::table('medhoryn_deferred_messages')->insertOrIgnore([
+                        'mailbox' => $mailbox, 'folder' => $folder, 'uid_validity' => $validity,
+                        'uid' => $message['uid'], 'bytes' => strlen($message['header']) + strlen($message['body']),
+                        'status' => 'direction_review', 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    $counts['direction_review'] = ($counts['direction_review'] ?? 0) + 1;
+                    $checkpoint->advance($mailbox, $folder, $validity, $message['uid']);
+                    $monitor->progress($run, $counts['messages'], $counts);
+                    continue;
+                }
+                $counts['records'] += $processor->process($mailbox.':'.$folder.':'.$validity.':'.$message['uid'], $message['header'], $message['body'], $actualDirection);
                 $checkpoint->advance($mailbox, $folder, $validity, $message['uid']);
                 $monitor->progress($run, ++$counts['messages'], $counts);
             }
