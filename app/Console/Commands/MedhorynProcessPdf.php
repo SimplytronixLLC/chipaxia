@@ -40,10 +40,11 @@ final class MedhorynProcessPdf extends Command
                 if (! $disk->put($path.'.txt', $text)) {
                     throw new RuntimeException('PDF review storage failed.');
                 }
-                foreach ($candidates->find($text) as $candidate) {
+                foreach ($candidates->find($text) as $index => $candidate) {
                     DB::table('medhoryn_attachment_rows')->insertOrIgnore([
                         'attachment_id' => $record->id,
-                        'row_number' => $candidate['line'],
+                        'row_number' => $index + 1,
+                        'source_line' => $candidate['line'],
                         'part_number' => $candidate['part_number'],
                         'candidate_part_id' => $candidate['candidate_part_id'],
                         'catalogue_match_status' => 'candidate_review',
