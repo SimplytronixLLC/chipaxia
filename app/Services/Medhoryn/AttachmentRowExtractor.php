@@ -43,6 +43,8 @@ final class AttachmentRowExtractor
                     'quantity' => preg_match('/^[0-9]{1,10}$/D', $quantity) ? (int) $quantity : null,
                     'target_price_usd' => $usd ? $this->price($this->cell($row, $mapping['target_price_usd'] ?? null)) : null,
                     'quoted_price_usd' => $usd ? $this->price($this->cell($row, $mapping['quoted_price_usd'] ?? null)) : null,
+                    'requirement_date' => $this->date($this->cell($row, $mapping['requirement_date'] ?? null)),
+                    'source_reference' => mb_substr($this->cell($row, $mapping['source_reference'] ?? null), 0, 191) ?: null,
                     'status' => 'review_required',
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -53,6 +55,15 @@ final class AttachmentRowExtractor
         } finally {
             unlink($path);
         }
+    }
+
+    private function date(string $value): ?string
+    {
+        if (! preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $value, $parts)) {
+            return null;
+        }
+
+        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) ? $value : null;
     }
 
     private function price(string $value): ?string
