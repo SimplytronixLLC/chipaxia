@@ -14,6 +14,7 @@ final class SpreadsheetReader
         if ($start < 1 || $count < 1 || $count > 500) {
             throw new InvalidArgumentException('Invalid row window.');
         }
+        (new SpreadsheetArchiveGuard)->inspect($path);
         $type = IOFactory::identify($path, ['Csv', 'Xlsx', 'Xls']);
         $reader = IOFactory::createReader($type);
         $reader->setReadDataOnly(true);
