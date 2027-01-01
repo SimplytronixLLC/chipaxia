@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'attachment_storage_limit_bytes' => (int) env('MEDHORYN_ATTACHMENT_STORAGE_LIMIT_BYTES', 536870912),
     'enabled' => env('MEDHORYN_ENABLED', false),
     'historical_sync' => env('MEDHORYN_HISTORICAL_SYNC_ENABLED', false),
     'schedule_enabled' => env('MEDHORYN_SCHEDULE_ENABLED', false),
