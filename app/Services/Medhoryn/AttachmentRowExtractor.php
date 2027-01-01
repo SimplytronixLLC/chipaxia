@@ -7,7 +7,7 @@ use RuntimeException;
 
 final class AttachmentRowExtractor
 {
-    public function __construct(private SpreadsheetReader $reader, private RequirementHeaderMapper $mapper) {}
+    public function __construct(private SpreadsheetReader $reader, private RequirementHeaderMapper $mapper, private HistoricalCatalogueMatcher $matcher) {}
 
     public function extract(int $attachmentId, string $content): string
     {
@@ -35,6 +35,7 @@ final class AttachmentRowExtractor
                 $quantity = $this->cell($row, $mapping['quantity'] ?? null);
                 $currency = strtoupper($this->cell($row, $mapping['currency'] ?? null));
                 $usd = $currency === 'USD' || $currency === '';
+                $candidate = $this->matcher->match($part, $manufacturer === '' ? null : $manufacturer);
                 DB::table('medhoryn_attachment_rows')->insertOrIgnore([
                     'attachment_id' => $attachmentId,
                     'row_number' => $index + 2,
@@ -45,6 +46,8 @@ final class AttachmentRowExtractor
                     'quoted_price_usd' => $usd ? $this->price($this->cell($row, $mapping['quoted_price_usd'] ?? null)) : null,
                     'requirement_date' => $this->date($this->cell($row, $mapping['requirement_date'] ?? null)),
                     'source_reference' => mb_substr($this->cell($row, $mapping['source_reference'] ?? null), 0, 191) ?: null,
+                    'candidate_part_id' => $candidate['part_id'],
+                    'catalogue_match_status' => $candidate['status'],
                     'status' => 'review_required',
                     'created_at' => now(),
                     'updated_at' => now(),
