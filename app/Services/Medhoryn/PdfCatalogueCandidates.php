@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PdfCatalogueCandidates
 {
-    /** @return list<array{part_number: string, line: int, candidate_part_id: int, quantity: int|null, quoted_price_usd: string|null}> */
+    /** @return list<array{part_number: string, line: int, candidate_part_id: int, manufacturer: string|null, quantity: int|null, quoted_price_usd: string|null}> */
     public function find(string $text): array
     {
         $tokens = [];
@@ -25,14 +25,22 @@ final class PdfCatalogueCandidates
         }
         $result = [];
         foreach (array_chunk(array_keys($tokens), 100) as $batch) {
-            $parts = DB::table('parts')->whereIn('part_number', $batch)->select('id', 'part_number')->get()->groupBy(fn ($part) => strtoupper((string) $part->part_number));
+            $parts = DB::table('parts')->whereIn('part_number', $batch)->select('id', 'part_number', 'manufacturer')->get()->groupBy(fn ($part) => strtoupper((string) $part->part_number));
             foreach ($parts as $key => $matches) {
-                if ($matches->count() !== 1 || ! isset($tokens[$key])) {
+                if (! isset($tokens[$key])) {
                     continue;
                 }
-                $part = $matches->first();
                 foreach ($tokens[$key] as $line) {
-                    $result[] = ['part_number' => (string) $part->part_number, 'line' => $line, 'candidate_part_id' => (int) $part->id, 'quantity' => null, 'quoted_price_usd' => null];
+                    $manufacturer = null;
+                    if (preg_match('/\b(?:manufacturer|mfr)\s*[:=]\s*([^;|\r\n]{1,120}?)(?=\s+(?:qty|quantity|unit price|quoted price)\s*[:=]|[;|]|$)/i', $lines[$line - 1], $label) === 1) {
+                        $manufacturer = trim($label[1]);
+                    }
+                    $eligible = $manufacturer === null ? $matches : $matches->filter(fn ($part) => strcasecmp(trim((string) $part->manufacturer), $manufacturer) === 0);
+                    if ($eligible->count() !== 1) {
+                        continue;
+                    }
+                    $part = $eligible->first();
+                    $result[] = ['part_number' => (string) $part->part_number, 'line' => $line, 'candidate_part_id' => (int) $part->id, 'manufacturer' => $manufacturer, 'quantity' => null, 'quoted_price_usd' => null];
                 }
             }
         }
