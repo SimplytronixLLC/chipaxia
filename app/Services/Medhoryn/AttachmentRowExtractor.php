@@ -9,8 +9,11 @@ final class AttachmentRowExtractor
 {
     public function __construct(private SpreadsheetReader $reader, private RequirementHeaderMapper $mapper, private HistoricalCatalogueMatcher $matcher) {}
 
-    public function extract(int $attachmentId, string $content): string
+    public function extract(int $attachmentId, string $content, int $start = 2): string
     {
+        if ($start < 2 || $start > 10002) {
+            throw new RuntimeException('Invalid attachment row cursor.');
+        }
         $path = tempnam(sys_get_temp_dir(), 'medhoryn-');
         if ($path === false) {
             throw new RuntimeException('Temporary attachment storage unavailable.');
@@ -19,9 +22,9 @@ final class AttachmentRowExtractor
             if (file_put_contents($path, $content) !== strlen($content)) {
                 throw new RuntimeException('Temporary attachment write failed.');
             }
-            $sheet = $this->reader->read($path, 1, 101);
+            $header = $this->reader->read($path, 1, 1)['rows'][0] ?? [];
+            $sheet = $this->reader->read($path, $start, 100);
             $rows = $sheet['rows'];
-            $header = array_shift($rows) ?? [];
             $mapping = $this->mapper->map($header);
             if (! isset($mapping['part_number'])) {
                 return 'mapping_review';
@@ -38,7 +41,7 @@ final class AttachmentRowExtractor
                 $candidate = $this->matcher->match($part, $manufacturer === '' ? null : $manufacturer);
                 DB::table('medhoryn_attachment_rows')->insertOrIgnore([
                     'attachment_id' => $attachmentId,
-                    'row_number' => $index + 2,
+                    'row_number' => $index + $start,
                     'part_number' => $part,
                     'manufacturer' => $manufacturer === '' ? null : mb_substr($manufacturer, 0, 120),
                     'quantity' => preg_match('/^[0-9]{1,10}$/D', $quantity) ? (int) $quantity : null,
@@ -54,7 +57,7 @@ final class AttachmentRowExtractor
                 ]);
             }
 
-            return $sheet['total_rows'] > 101 ? 'partial_review' : 'extracted_review';
+            return $sheet['total_rows'] >= $start + 100 ? 'partial_review' : 'extracted_review';
         } finally {
             unlink($path);
         }
