@@ -76,4 +76,22 @@ final class MedhorynRequirementReviewController extends Controller
         });
         return response()->json(['corrected' => $id]);
     }
+
+    public function source(int $id): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_unless(config('medhoryn.enabled'), 403);
+        $attachment = DB::table('medhoryn_attachment_inventory')->where('id', $id)->firstOrFail();
+        $path = (string) $attachment->storage_path;
+        abort_unless(preg_match('#^medhoryn/attachments/[a-f0-9]{64}$#D', $path) === 1, 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        abort_unless($disk->size($path) === (int) $attachment->bytes, 409);
+        $extension = strtolower(pathinfo((string) $attachment->filename, PATHINFO_EXTENSION));
+        abort_unless(in_array($extension, ['pdf', 'csv', 'xls', 'xlsx'], true), 404);
+        return $disk->download($path, 'historical-attachment-'.$id.'.'.$extension, [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 }
