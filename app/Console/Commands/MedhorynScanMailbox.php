@@ -37,7 +37,14 @@ final class MedhorynScanMailbox extends Command
             $status = $reader->probe($mailbox, $folder);
             $validity = $status['uid_validity'];
             $cursor = $checkpoint->cursor($mailbox, $folder, $validity);
-            $window = $reader->readWindow($mailbox, $folder, $cursor);
+            $end = $checkpoint->snapshot($mailbox, $folder, $validity, $status['snapshot_uid']);
+            if ($cursor >= $end) {
+                $checkpoint->complete($mailbox, $folder, $validity);
+                $monitor->finish($run, true, $counts);
+                $this->info('Historical folder snapshot already complete.');
+                return self::SUCCESS;
+            }
+            $window = $reader->readWindow($mailbox, $folder, $cursor, 20, $end);
             if ($window['uid_validity'] !== $validity) {
                 throw new \RuntimeException('Mailbox UID validity changed.');
             }
@@ -47,6 +54,9 @@ final class MedhorynScanMailbox extends Command
                 $monitor->progress($run, ++$counts['messages'], $counts);
             }
             $checkpoint->advance($mailbox, $folder, $validity, $window['next_uid']);
+            if ($window['next_uid'] >= $end) {
+                $checkpoint->complete($mailbox, $folder, $validity);
+            }
             $counts['uid_positions'] = max(0, $window['next_uid'] - $cursor);
             $monitor->progress($run, $counts['messages'], $counts);
             $monitor->finish($run, true, $counts);
