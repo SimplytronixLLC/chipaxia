@@ -30,8 +30,10 @@ final class ImportProcessor
         $mapping = json_decode($snapshot->mapping, true, 512, JSON_THROW_ON_ERROR);
         $size = max(1, min(500, (int) config('medhoryn.batch_size', 250)));
         $result = $this->reader->read($path, (int) $snapshot->next_row, $size);
+        $headerRow = (int) $snapshot->next_row - (int) $snapshot->processed - 1;
+        $headers = $this->reader->read($path, $headerRow, 1)['rows'][0];
 
-        return DB::transaction(function () use ($id, $snapshot, $mapping, $result) {
+        return DB::transaction(function () use ($id, $snapshot, $mapping, $result, $headers) {
             $run = DB::table('medhoryn_imports')->where('id', $id)->lockForUpdate()->first();
             if (! $run || ! in_array($run->status, ['pending', 'processing'], true) || $run->next_row !== $snapshot->next_row) {
                 return false;
@@ -39,6 +41,17 @@ final class ImportProcessor
             $rows = $result['rows'];
             if ($rows) {
                 $this->contacts->write($id, $rows, $mapping);
+                foreach ($rows as $offset => $row) {
+                    $identity = (new ContactNormalizer)->normalize((string) ($row[$mapping['email']] ?? ''));
+                    $contactId = $identity ? DB::table('medhoryn_contacts')->where('email', $identity['email'])->value('id') : null;
+                    DB::table('medhoryn_source_rows')->insertOrIgnore([
+                        'import_id' => $id,
+                        'contact_id' => $contactId,
+                        'row_number' => (int) $run->next_row + $offset,
+                        'payload' => json_encode(['headers' => $headers, 'values' => $row], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'created_at' => now(),
+                    ]);
+                }
                 if (isset($mapping['part_number'])) {
                     $counts = $this->requirements->write($id, $rows, $mapping, $run->source_hash, (int) $run->next_row);
                 }
