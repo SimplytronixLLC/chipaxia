@@ -27,6 +27,8 @@ final class BackgroundWorkerMonitorController extends Controller
             'as_of' => now()->toIso8601String(),
             'runs' => $runs,
             'imports' => $imports,
+            'attachments' => DB::table('medhoryn_attachment_inventory')->select('id', 'status', 'bytes', 'next_row', 'attempts', 'retry_at', 'updated_at')->orderByDesc('id')->limit(30)->get(),
+            'attachment_counts' => DB::table('medhoryn_attachment_inventory')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'counts' => DB::table('background_worker_runs')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
         ])->header('Cache-Control', 'private, no-store');
     }
