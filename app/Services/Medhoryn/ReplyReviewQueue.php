@@ -23,6 +23,7 @@ final class ReplyReviewQueue
             'contact_id' => $contactId,
             'source_fingerprint' => hash('sha256', $contactId.':'.$source),
             'intent' => $intent,
+            'evidence_excerpt' => config('medhoryn.reply_excerpt_enabled', false) ? mb_substr($text, 0, 2000) : null,
             'status' => 'pending',
             'occurred_at' => $occurredAt,
             'created_at' => now(),
