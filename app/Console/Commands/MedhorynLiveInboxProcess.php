@@ -44,10 +44,11 @@ final class MedhorynLiveInboxProcess extends Command
                             return 'manual_review';
                         }
                         $source = 'live:'.$row->mailbox.':'.$row->uid_validity.':'.$row->uid;
-                        $inbound->process($source, $message['sender'], $message['body']);
-                        DB::table('medhoryn_live_messages')->where('id', $id)->update(['status' => 'staged', 'updated_at' => now()]);
+                        $result = $inbound->process($source, $message['sender'], $message['body']);
+                        $status = in_array($result['status'], ['staged', 'duplicate'], true) ? 'staged' : 'manual_review';
+                        DB::table('medhoryn_live_messages')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
 
-                        return 'staged';
+                        return $status;
                     });
                     if ($status !== null) {
                         $counts[$status]++;

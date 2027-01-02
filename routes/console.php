@@ -239,3 +239,8 @@ Schedule::command('medhoryn:process-pdf')->hourlyAt(17)
 Schedule::command('medhoryn:evaluate-reply-model --persist')->weeklyOn(0, '03:07')
     ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn.reply_excerpt_enabled') && config('medhoryn.shadow_training_enabled'))
     ->withoutOverlapping(60);
+
+// Review-only core cycle, separately opt-in.
+Schedule::command('medhoryn:core-cycle')->everyFifteenMinutes()
+    ->when(fn () => config('medhoryn.enabled') && config('medhoryn.schedule_enabled') && config('medhoryn_live.core_schedule') && !config('medhoryn.outreach'))
+    ->withoutOverlapping(15);

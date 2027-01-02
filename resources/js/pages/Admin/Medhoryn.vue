@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import MedhorynRfqReview from '@/components/MedhorynRfqReview.vue';
 import MedhorynOperations from '@/components/MedhorynOperations.vue';
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import MedhorynReplyReview from '@/components/MedhorynReplyReview.vue';
 import MedhorynRequirementReview from '@/components/MedhorynRequirementReview.vue';
@@ -24,6 +24,14 @@ defineProps<{
     }[];
     batchSize: number;
 }>();
+let poll: ReturnType<typeof setInterval> | undefined;
+let refreshing = false;
+onMounted(() => { poll = setInterval(() => {
+    if (document.hidden || busy.value || refreshing) return;
+    refreshing = true;
+    router.reload({ only: ['stats', 'imports', 'operations'], onFinish: () => { refreshing = false; } });
+}, 15000); });
+onUnmounted(() => { if (poll) clearInterval(poll); });
 const file = ref<File | null>(null);
 const headerRow = ref(1);
 const busy = ref(false);
@@ -187,6 +195,7 @@ async function inspectFile() {
                 Foundation &amp; Memory Ãƒâ€šÃ‚Â· Historical sync and outreach disabled.
             </p>
         </section>
+        <p class="text-sm">Worker: {{ operations.worker ?? 'Not run' }}</p>
         <MedhorynOperations :data="operations" />
         <MedhorynRfqReview />
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

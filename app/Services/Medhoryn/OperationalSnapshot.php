@@ -13,7 +13,7 @@ final class OperationalSnapshot
         $enabled = (bool) config('medhoryn.enabled');
         $outreach = (bool) config('medhoryn.outreach');
         $safe = $enabled && !$outreach;
-        return ['metrics'=>$metrics,'enabled'=>$enabled,'outreach'=>$outreach,
+        return ['metrics'=>$metrics,'worker'=>\Illuminate\Support\Facades\Cache::get('medhoryn:core-status'),'enabled'=>$enabled,'outreach'=>$outreach,
             'learning'=>app(LearningReadiness::class)->run(),
             'adaptive'=>$safe ? app(AdaptiveDecision::class)->run(0,25)['profiles'] : [],
             'recovery'=>$safe ? app(ContactRecovery::class)->run(0,25)['profiles'] : [],

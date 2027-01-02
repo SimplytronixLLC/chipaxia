@@ -60,9 +60,14 @@ final class MedhorynLiveInboxSync extends Command
                 if (!is_array($row)) throw new RuntimeException('Unexpected fetch response');
                 $size = $row['RFC822.SIZE'] ?? null;
                 $raw = $row['BODY[]<0>'] ?? $row['BODY[]'] ?? null;
-                if (!is_numeric($size) || !is_string($raw) || (int)$size !== strlen($raw) || strlen($raw)>2097152) throw new RuntimeException('Message requires manual review');
+                if (!is_numeric($size) || (int)$size < 1) throw new RuntimeException('Invalid message size');
                 $current = array_change_key_case($protocol->folderStatus('INBOX')->validatedData(), CASE_UPPER);
                 if ((int)($current['UIDVALIDITY']??0)!==$validity) throw new RuntimeException('UIDVALIDITY changed');
+                if ((int)$size > 2097152) {
+                    $store->deferOversized($validity,$uid);
+                    continue;
+                }
+                if (!is_string($raw) || (int)$size !== strlen($raw)) throw new RuntimeException('Incomplete message');
                 $store->store($validity,$uid,$raw);
                 ++$count;
             }

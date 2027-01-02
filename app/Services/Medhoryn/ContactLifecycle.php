@@ -32,6 +32,10 @@ final class ContactLifecycle
                 'updated_at' => now(),
             ]);
 
+            if (in_array($status, ['unsubscribed', 'bounced', 'departed'], true) && \Illuminate\Support\Facades\Schema::hasTable('medhoryn_outreach_drafts')) {
+                DB::table('medhoryn_outreach_drafts')->where('contact_id', $id)->update(['status' => 'blocked', 'updated_at' => now()]);
+            }
+
             return $status;
         });
     }
