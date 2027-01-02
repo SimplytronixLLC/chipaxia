@@ -10,19 +10,28 @@ use Illuminate\Support\Facades\DB;
 
 final class MedhorynCoreCycle extends Command
 {
-    protected $signature = 'medhoryn:core-cycle';
+    protected $signature = 'medhoryn:core-cycle {--batch= : Contacts per execution (1-250)}';
     protected $description = 'Run a bounded review-only intelligence cycle';
 
     public function handle(OutreachPreparation $drafts, AdaptiveDecision $adaptive, ContactRecovery $recovery): int
     {
         if (!config('medhoryn.enabled') || config('medhoryn.outreach')) return self::FAILURE;
+        $limit = filter_var($this->option('batch') ?? config('medhoryn_core.batch_size', 100), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 250]]);
+        if ($limit === false) {
+            $this->error('Batch size must be between 1 and 250.');
+            return self::FAILURE;
+        }
         $lock = Cache::lock('medhoryn:core-cycle', 900);
         if (!$lock->get()) return self::FAILURE;
         try {
-            $cursor = (int) Cache::get('medhoryn:core-cursor', 0);
-            $result = $drafts->run($cursor, 25);
-            $decisions = $adaptive->run($cursor, 25);
-            $replacements = $recovery->run($cursor, 25);
+            $result = DB::transaction(function () use ($drafts, $adaptive, $recovery, $limit) {
+            DB::table('medhoryn_core_checkpoints')->insertOrIgnore(['worker'=>'core','cursor'=>0,'completed_scans'=>0,'created_at'=>now(),'updated_at'=>now()]);
+            $checkpoint = DB::table('medhoryn_core_checkpoints')->where('worker','core')->lockForUpdate()->first();
+            $cursor = (int) $checkpoint->cursor;
+            if ($cursor > 0 && !DB::table('medhoryn_contacts')->where('id','>',$cursor)->exists()) $cursor = 0;
+            $result = $drafts->run($cursor, $limit);
+            $decisions = $adaptive->run($cursor, $limit);
+            $replacements = $recovery->run($cursor, $limit);
             $peers = array_column($replacements['profiles'], null, 'contact_id');
             foreach ($decisions['profiles'] as $decision) {
                 $id = $decision['contact_id'];
@@ -40,7 +49,16 @@ final class MedhorynCoreCycle extends Command
                 });
             }
             $next = (int) $result['next_after_id'];
-            Cache::forever('medhoryn:core-cursor', $next > $cursor ? $next : 0);
+            $complete = !DB::table('medhoryn_contacts')->where('id','>',$next)->exists();
+            $newCursor = $complete ? 0 : $next;
+            DB::table('medhoryn_core_checkpoints')->where('worker','core')->update([
+                'cursor'=>$newCursor,
+                'completed_scans'=>(int) $checkpoint->completed_scans + ($complete && $result['profiles'] > 0 ? 1 : 0),
+                'updated_at'=>now(),
+            ]);
+            return $result + ['cursor'=>$newCursor,'scan_complete'=>$complete,'batch_size'=>$limit];
+            });
+            Cache::forever('medhoryn:core-cursor', $result['cursor']);
             Cache::put('medhoryn:core-status', ['status'=>'complete','counts'=>$result,'at'=>now()->toIso8601String()], 86400);
             $this->line(json_encode($result, JSON_THROW_ON_ERROR));
             return self::SUCCESS;
