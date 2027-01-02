@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class QuotationSyncController extends Controller
 {
@@ -24,13 +25,25 @@ final class QuotationSyncController extends Controller
         DB::transaction(function () use ($request, $quotation) {
             $q = DB::table('sales_quotations')->where('id', $quotation)->lockForUpdate()->first();
             abort_unless($q !== null, 404);
-            abort_unless($q->status === 'draft' && $q->currency === 'USD' && $q->tax_confirmed_at
-                && $q->external_key === null && $q->erp_sync_status === 'pending', 409);
+            if (! ($q->status === 'draft' && $q->currency === 'USD' && $q->tax_confirmed_at
+                && $q->external_key === null && $q->erp_sync_status === 'pending')) {
+                throw ValidationException::withMessages([
+                    'erp' => 'Quotation is not ready, tax is unconfirmed, or ERP synchronization has already been requested.',
+                ]);
+            }
             $rfq = DB::table('sourcing_requests')->where('id', $q->sourcing_request_id)->lockForUpdate()->first();
             $link = DB::table('erp_rfq_links')->where('sourcing_request_id', $q->sourcing_request_id)->lockForUpdate()->first();
-            abort_unless($rfq && $link && $link->status === 'synced' && $link->erp_thirdparty_id && $link->erp_contact_id, 409);
-            abort_unless($q->customer_company === $rfq->company && $q->customer_email === $rfq->contact_email
-                && $q->customer_name === $rfq->contact_name && $q->country_code === $rfq->country_code, 409);
+            if (! $rfq || ! $link || $link->status !== 'synced' || ! $link->erp_thirdparty_id || ! $link->erp_contact_id) {
+                throw ValidationException::withMessages([
+                    'erp' => 'ERP customer synchronization is incomplete. Check ERP Integration and retry when the customer and contact are synchronized.',
+                ]);
+            }
+            if (! ($q->customer_company === $rfq->company && $q->customer_email === $rfq->contact_email
+                && $q->customer_name === $rfq->contact_name && $q->country_code === $rfq->country_code)) {
+                throw ValidationException::withMessages([
+                    'erp' => 'Customer details have changed since quotation creation. Review the RFQ and quotation before proceeding.',
+                ]);
+            }
             $uuid = (string) Str::uuid();
             $payload = ['quote_uuid' => $uuid, 'rfq_reference' => $rfq->reference, 'currency' => 'USD',
                 'customer_id' => (int) $link->erp_thirdparty_id, 'contact_id' => (int) $link->erp_contact_id,
@@ -39,7 +52,11 @@ final class QuotationSyncController extends Controller
             $money = static fn (int $n): string => intdiv($n, 100).'.'.str_pad((string) ($n % 100), 2, '0', STR_PAD_LEFT);
             $net = $tax = 0;
             $lines = DB::table('sales_quotation_lines')->where('sales_quotation_id', $quotation)->orderBy('position')->lockForUpdate()->get();
-            abort_unless($lines->count() >= 1 && $lines->count() <= 100, 409);
+            if ($lines->count() < 1 || $lines->count() > 100) {
+                throw ValidationException::withMessages([
+                    'erp' => 'A quotation must contain between 1 and 100 product lines.',
+                ]);
+            }
             foreach ($lines as $l) {
                 $rate = $l->tax_rate_basis_points === null ? null : (int) $l->tax_rate_basis_points;
                 $t = QuotationTax::line((int) $l->unit_price_scaled, (int) $l->quantity, $rate, true);

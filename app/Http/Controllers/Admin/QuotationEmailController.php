@@ -160,6 +160,6 @@ final class QuotationEmailController extends Controller
             $html .= $part ?? $table;
         }
 
-        return $html.'</td></tr><tr><td align="center" bgcolor="#12304c" style="padding:16px;color:#ffffff;font-size:11px;line-height:1.6"><strong>CHIPAXIA</strong><br><a style="color:#ffffff" href="https://chipaxia.com">www.chipaxia.com</a><br><a style="color:#ffffff" href="mailto:info@chipaxia.com">info@chipaxia.com</a> | +1 302-613-4473<br>1007 N Orange St, Wilmington, DE 19801, USA</td></tr></table></td></tr></table>';
+        return $html.'</td></tr><tr><td align="center" bgcolor="#12304c" style="padding:16px;color:#ffffff;font-size:11px;line-height:1.6"><strong>CHIPAXIA</strong><br><a style="color:#ffffff" href="https://chipaxia.com">www.chipaxia.com</a><br><a style="color:#ffffff" href="mailto:rfq@simplytronix.com">rfq@simplytronix.com</a> | +1 302-613-4473<br>1007 N Orange St, Wilmington, DE 19801, USA</td></tr></table></td></tr></table>';
     }
 }

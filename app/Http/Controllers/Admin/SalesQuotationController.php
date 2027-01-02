@@ -30,6 +30,34 @@ class SalesQuotationController extends Controller
                 $quote->email_enabled = (bool) config('erp.quotation_email_enabled', false);
                 $quote->rfq_reference = $quote->erp_payload ? (json_decode($quote->erp_payload, true)['rfq_reference'] ?? null) : null;
                 $quote->rfq_reference ??= DB::table('sourcing_requests')->where('id', $quote->sourcing_request_id)->value('reference');
+                $link = DB::table('erp_rfq_links')
+                    ->where('sourcing_request_id', $quote->sourcing_request_id)
+                    ->first();
+
+                $rfq = DB::table('sourcing_requests')
+                    ->where('id', $quote->sourcing_request_id)
+                    ->first();
+
+                $quote->erp_customer_ready = (bool) (
+                    $rfq && $link
+                    && $link->status === 'synced'
+                    && $link->erp_thirdparty_id
+                    && $link->erp_contact_id
+                    && $quote->customer_company === $rfq->company
+                    && $quote->customer_email === $rfq->contact_email
+                    && $quote->customer_name === $rfq->contact_name
+                    && $quote->country_code === $rfq->country_code
+                );
+
+                $quote->erp_queue_enabled = (bool) (
+                    config('erp.enabled')
+                    && config('erp.writes_enabled')
+                    && config('queue.connections.database.driver') === 'database'
+                    && (config('queue.connections.database.connection') ?: config('database.default')) === config('database.default')
+                );
+
+                $quote->erp_customer_status = $link->status ?? 'missing';
+
                 unset($quote->erp_payload);
 
                 return $quote;
