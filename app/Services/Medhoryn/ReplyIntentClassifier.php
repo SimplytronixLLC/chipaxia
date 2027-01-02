@@ -14,7 +14,7 @@ final class ReplyIntentClassifier
             'departure_review' => '/\\b(no longer (with|works)|left the company)\\b/u',
             'rfq_review' => '/\\b(rfq|request for quotation|please quote|request for quote)\\b/u',
             'quotation_review' => '/\\b(unit price|lead time|quotation)\\b/u',
-            'negative_review' => '/\\b(not interested|no requirement|no demand)\\b/u',
+            'negative_review' => '/\\b(not interested|no requirements?|no demand)\\b/u',
         ];
         foreach ($rules as $intent => $pattern) {
             if (preg_match($pattern, $text) === 1) {
