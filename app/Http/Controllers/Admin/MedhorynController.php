@@ -19,6 +19,7 @@ final class MedhorynController extends Controller
                 'imports' => DB::table('medhoryn_imports')->count(),
             ],
             'imports' => DB::table('medhoryn_imports')->latest('id')->limit(10)->get(['id', 'status', 'processed', 'accepted', 'rejected', 'created_at']),
+            'operations' => app(\App\Services\Medhoryn\OperationalSnapshot::class)->run(),
             'batchSize' => (int) config('medhoryn.batch_size'),
         ]);
     }

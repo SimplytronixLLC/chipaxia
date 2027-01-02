@@ -199,3 +199,7 @@ Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->get('/admin/m
 
 Route::middleware(['auth', 'verified', 'admin', 'throttle:30,1'])->get('/admin/medhoryn/replies/review', [\App\Http\Controllers\Admin\MedhorynReplyReviewController::class, 'index']);
 Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/replies/review/{id}', [\App\Http\Controllers\Admin\MedhorynReplyReviewController::class, 'decide'])->whereNumber('id');
+
+Route::middleware(['auth', 'verified', 'admin', 'throttle:30,1'])->get('/admin/medhoryn/rfq-review', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'index']);
+Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/rfq-review/{id}/approve', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'approve'])->whereNumber('id');
+Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/rfq-review/{id}/reject', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'reject'])->whereNumber('id');

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import MedhorynRfqReview from '@/components/MedhorynRfqReview.vue';
+import MedhorynOperations from '@/components/MedhorynOperations.vue';
 import { ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import MedhorynReplyReview from '@/components/MedhorynReplyReview.vue';
 import MedhorynRequirementReview from '@/components/MedhorynRequirementReview.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 defineProps<{
+    operations: Record<string, unknown>;
     stats: {
         contacts: number;
         unverified: number;
@@ -166,7 +169,7 @@ async function inspectFile() {
 }
 </script>
 <template>
-    <Head title="MEDHORYN — Chipaxia" />
+    <Head title="MEDHORYN ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Chipaxia" />
     <AdminLayout>
         <template #title>MEDHORYN Intelligence</template>
         <section
@@ -181,9 +184,11 @@ async function inspectFile() {
                 Intelligence. Engineered to Evolve.
             </h2>
             <p class="mt-2 text-sm text-slate-600">
-                Foundation &amp; Memory · Historical sync and outreach disabled.
+                Foundation &amp; Memory Ãƒâ€šÃ‚Â· Historical sync and outreach disabled.
             </p>
         </section>
+        <MedhorynOperations :data="operations" />
+        <MedhorynRfqReview />
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div
                 v-for="metric in [
@@ -220,7 +225,7 @@ async function inspectFile() {
                 >
                     <p class="font-semibold">Drop a spreadsheet here</p>
                     <p class="mt-1 text-sm text-slate-600">
-                        XLSX, XLS or CSV · One file at a time
+                        XLSX, XLS or CSV Ãƒâ€šÃ‚Â· One file at a time
                     </p>
                     <label
                         class="mt-3 inline-block cursor-pointer rounded bg-slate-800 px-4 py-2 text-sm font-semibold text-white focus-within:ring-2 focus-within:ring-amber-500"
@@ -252,7 +257,7 @@ async function inspectFile() {
                     class="rounded bg-amber-500 px-4 py-2 text-sm font-semibold disabled:opacity-50"
                     :disabled="!file || busy"
                 >
-                    {{ busy ? 'Reading…' : 'Preview' }}
+                    {{ busy ? 'ReadingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Preview' }}
                 </button>
             </form>
             <p v-if="error" role="alert" class="mt-3 text-sm text-red-700">
@@ -281,7 +286,7 @@ async function inspectFile() {
                                 :key="index"
                                 :value="index"
                             >
-                                {{ index + 1 }} — {{ header }}
+                                {{ index + 1 }} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {{ header }}
                             </option>
                         </select>
                     </label>
@@ -378,7 +383,8 @@ async function inspectFile() {
                 automated sending active.
             </p>
         </section>
-        <MedhorynRequirementReview />
-        <MedhorynReplyReview />
+        <details class="mt-4 rounded-xl border border-slate-200 bg-white p-4"><summary class="cursor-pointer font-semibold">Historical requirement review</summary><MedhorynRequirementReview /></details>
+        
+        <details class="mt-4 rounded-xl border border-slate-200 bg-white p-4"><summary class="cursor-pointer font-semibold">Reply review</summary><MedhorynReplyReview /></details>
     </AdminLayout>
 </template>
