@@ -203,3 +203,5 @@ Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/
 Route::middleware(['auth', 'verified', 'admin', 'throttle:30,1'])->get('/admin/medhoryn/rfq-review', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'index']);
 Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/rfq-review/{id}/approve', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'approve'])->whereNumber('id');
 Route::middleware(['auth', 'verified', 'admin', 'throttle:10,1'])->post('/admin/medhoryn/rfq-review/{id}/reject', [\App\Http\Controllers\Admin\MedhorynRfqController::class, 'reject'])->whereNumber('id');
+Route::middleware(['auth','verified','admin','throttle:30,1'])->get('/admin/medhoryn/commercial', [\App\Http\Controllers\Admin\MedhorynCommercialController::class,'index']);
+Route::middleware(['auth','verified','admin','throttle:10,1'])->post('/admin/medhoryn/commercial/{id}', [\App\Http\Controllers\Admin\MedhorynCommercialController::class,'decide'])->whereNumber('id');

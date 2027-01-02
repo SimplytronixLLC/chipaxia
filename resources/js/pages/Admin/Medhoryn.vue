@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MedhorynCommercial from "@/components/MedhorynCommercial.vue";
 import MedhorynRfqReview from '@/components/MedhorynRfqReview.vue';
 import MedhorynOperations from '@/components/MedhorynOperations.vue';
 import { ref, watch, onMounted, onUnmounted } from 'vue';
@@ -198,6 +199,7 @@ async function inspectFile() {
         <p class="text-sm">Worker: {{ operations.worker ?? 'Not run' }}</p>
         <MedhorynOperations :data="operations" />
         <MedhorynRfqReview />
+        <MedhorynCommercial />
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div
                 v-for="metric in [
