@@ -34,6 +34,7 @@ final class MedhorynCommercialCycle extends Command
                     $expired = !$d->review_due_at || \Illuminate\Support\Carbon::parse($d->review_due_at)->lte(now());
                     if (!$blocked && !$expired) return 'valid';
                     DB::table('medhoryn_outreach_drafts')->where('id',$d->id)->update(['status'=>$blocked?'blocked':'pending_review','review_due_at'=>null,'updated_at'=>now()]);
+                    DB::table('medhoryn_audit_events')->insert(['user_id'=>null,'event'=>'commercial_automatic_review','metadata'=>json_encode(['draft_id'=>$d->id,'reason'=>$blocked?'blocked':'expired'],JSON_THROW_ON_ERROR),'created_at'=>now(),'updated_at'=>now()]);
                     return $blocked?'blocked':'expired';
                 });
                 $counts['reviewed']++;
