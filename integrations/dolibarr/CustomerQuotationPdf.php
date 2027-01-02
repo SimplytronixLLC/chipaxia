@@ -31,6 +31,7 @@ final class CustomerQuotationPdf
             : false;
 
         // Center company logo.
+        $logoRendered = false;
         if (
             $logo
             && str_starts_with($logo, $root.DIRECTORY_SEPARATOR)
@@ -46,7 +47,7 @@ final class CustomerQuotationPdf
 
             if ($dimensions && $dimensions[0] > 0 && $dimensions[1] > 0) {
                 $scale = min(
-                    45 / $dimensions[0],
+                    60 / $dimensions[0],
                     20 / $dimensions[1]
                 );
 
@@ -64,6 +65,7 @@ final class CustomerQuotationPdf
                 );
 
                 $pdf->SetXY(12, 12 + $logoHeight + 3);
+                $logoRendered = true;
             }
         }
 
@@ -114,24 +116,25 @@ final class CustomerQuotationPdf
 
         // Centered company header.
         $html = '<div style="text-align:center;">'
-            .'<span style="font-size:20pt;font-weight:bold;color:#075985;">'
-            .$e(strtoupper($mysoc->name ?? 'CHIPAXIA'))
-            .'</span><br>'
-            .'<span style="font-size:9pt;color:#334155;">'
+            .($logoRendered ? '' :
+                '<span style="font-size:20pt;font-weight:bold;color:#B65309;">'
+                .$e(strtoupper($mysoc->name ?? 'CHIPAXIA'))
+                .'</span><br>')
+            .'<span style="font-size:9pt;color:#242424;">'
             .$e(implode(', ', $companyAddress))
             .'<br>'
             .$e(implode(' | ', $companyContact))
             .'<br>'
             .'<a href="'.$e($website).'" '
-            .'style="color:#075985;text-decoration:none;">'
+            .'style="color:#B65309;text-decoration:none;">'
              .$e($websiteLabel)
             .'</a>'
             .'</span>'
             .'</div>';
 
         // Quotation heading.
-        $html .= '<hr style="color:#075985;">'
-            .'<h1 style="text-align:center;color:#075985;font-size:16pt;">'
+        $html .= '<hr style="color:#F58220;">'
+            .'<h1 style="text-align:center;color:#242424;font-size:16pt;">'
             .'QUOTATION'
             .'</h1>';
 
@@ -139,13 +142,13 @@ final class CustomerQuotationPdf
         $html .= '<table cellpadding="4">'
             .'<tr>'
             .'<td width="55%">'
-            .'<b style="color:#075985;">PREPARED FOR</b><br>'
+            .'<b style="color:#B65309;">PREPARED FOR</b><br>'
             .'<b>'.$e($customer->name ?? '').'</b><br>'
             .($contactDetails ? nl2br($e(implode("\n", $contactDetails))).'<br>' : '')
             .nl2br($e(implode("\n", $address)))
             .'</td>'
             .'<td width="45%" align="right" style="text-align:right;">'
-        .'<b style="color:#075985;">QUOTATION DETAILS</b><br>'
+        .'<b style="color:#B65309;">QUOTATION DETAILS</b><br>'
             .'<b>'.$e($saved['proposal_reference']).'</b><br>'
             .'RFQ: '.$e($saved['rfq_reference'])
             .($issued !== ''
@@ -160,7 +163,7 @@ final class CustomerQuotationPdf
         // Product table.
         $html .= '<table border="1" cellpadding="4" cellspacing="0">'
             .'<thead>'
-            .'<tr style="background-color:#075985;color:#ffffff;">';
+            .'<tr style="background-color:#242424;color:#ffffff;">';
 
         $headers = [
             'Part number' => 13,
@@ -188,7 +191,7 @@ final class CustomerQuotationPdf
 
         foreach ($saved['lines'] as $i => $line) {
 
-            $background = $i % 2 ? '#ffffff' : '#eef5f9';
+            $background = $i % 2 ? '#ffffff' : '#FFF5EB';
 
             $html .= '<tr nobr="true" '
                 .'style="background-color:'.$background.';">';
@@ -229,7 +232,7 @@ final class CustomerQuotationPdf
         $html .= '<table cellpadding="5" nobr="true">'
             .'<tr>'
             .'<td width="60%">'
-            .'<b style="color:#075985;">COMMERCIAL TERMS</b><br>'
+            .'<b style="color:#B65309;">COMMERCIAL TERMS</b><br>'
             .nl2br($e($saved['public_terms']))
             .'</td>'
             .'<td width="40%">'
@@ -246,7 +249,7 @@ final class CustomerQuotationPdf
             .$money($saved['tax'])
             .'</td>'
             .'</tr>'
-            .'<tr style="background-color:#075985;color:#ffffff;">'
+            .'<tr style="background-color:#242424;color:#ffffff;">'
             .'<td><b>TOTAL USD</b></td>'
             .'<td align="right"><b>'
             .$money($saved['gross'])
@@ -258,11 +261,11 @@ final class CustomerQuotationPdf
             .'</table>';
 
         // Centered closing information.
-        $html .= '<br><hr style="color:#cbd5e1;">'
-            .'<p style="text-align:center;font-size:8pt;color:#64748b;">'
+        $html .= '<br><hr style="color:#F58220;">'
+            .'<p style="text-align:center;font-size:8pt;color:#595959;">'
             .'Availability is subject to final confirmation at the time of order.'
             .'<br>'
-            .'<a href="'.$e($website).'" style="color:#075985;">'
+            .'<a href="'.$e($website).'" style="color:#B65309;">'
              .$e($websiteLabel)
             .'</a>'
             .'</p>';
