@@ -75,7 +75,7 @@ function previewEmail(q:typeof props.quotations[number]){
     });
     const rfq=q.rfq_reference;
     emailDrafts.value[q.id]={subject:'Quotation '+q.erp_reference+' | Chipaxia',
-        body:['Dear '+q.customer_name+',','Thank you for your enquiry. Please find our quotation details below.','Quotation Reference: '+q.erp_reference+(rfq?'\nRFQ Reference: '+rfq:'')+'\nCurrency: USD',...lines,'Subtotal: '+usd(subtotal)+'\nTotal Tax: '+usd(tax)+'\nGrand Total: '+usd(subtotal+tax),'Payment Terms: '+(q.payment_terms||'Not specified')+'\nDelivery Terms: '+(q.delivery_terms||'Not specified')+'\nValid Until: '+q.valid_until,'Please find the official quotation PDF attached for your reference. Availability is subject to final confirmation at order. Kindly confirm your acceptance or share your purchase order to proceed.','Best regards,\nChipaxia Sales Team\ninfo@chipaxia.com'].join('\n\n'),confirmed:false,pdf_sha256:q.pdf_sha256};
+        body:['Dear '+q.customer_name+',','Thank you for your enquiry. Please find our quotation details below.','Quotation Reference: '+q.erp_reference+(rfq?'\nRFQ Reference: '+rfq:'')+'\nCurrency: USD',...lines,'Subtotal: '+usd(subtotal)+'\nTotal Tax: '+usd(tax)+'\nGrand Total: '+usd(subtotal+tax),'Payment Terms: '+(q.payment_terms||'Not specified')+'\nDelivery Terms: '+(q.delivery_terms||'Not specified')+'\nValid Until: '+q.valid_until,'Please find the official quotation PDF attached for your reference. Availability is subject to final confirmation at order. Kindly confirm your acceptance or share your purchase order to proceed.','Best regards,\nChipaxia Sales Team\nrfq@simplytronix.com'].join('\n\n'),confirmed:false,pdf_sha256:q.pdf_sha256};
 }
 function sendQuotationEmail(q:typeof props.quotations[number]){
     const d=emailDrafts.value[q.id];
@@ -379,7 +379,7 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 </template>
 </div>
 </div>
-<div class="bg-[#12304c] p-4 text-center text-[11px] leading-relaxed text-white"><strong>CHIPAXIA</strong><div>www.chipaxia.com</div><div>info@chipaxia.com | +1 302-613-4473</div><div>1007 N Orange St, Wilmington, DE 19801, USA</div></div>
+<div class="bg-[#12304c] p-4 text-center text-[11px] leading-relaxed text-white"><strong>CHIPAXIA</strong><div>www.chipaxia.com</div><div>rfq@simplytronix.com | +1 302-613-4473</div><div>1007 N Orange St, Wilmington, DE 19801, USA</div></div>
 </div>
 <details class="rounded border p-2"><summary class="cursor-pointer">Edit email message</summary>
 <label class="block">Message<textarea v-model="emailDrafts[q.id].body" @input="emailDrafts[q.id].confirmed=false" rows="10" class="block w-full rounded border p-2" maxlength="12000"/></label>
