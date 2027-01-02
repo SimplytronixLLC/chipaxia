@@ -9,7 +9,7 @@ type TaxLine = {id:number;part_number:string;manufacturer:string;date_code:strin
 type Rfq = {id:number;reference:string;company:string;contact_name:string;contact_email:string;country_code:string|null;part_number:string;manufacturer:string|null;quantity:number};
 type Offer = {external_key?:string; saved_id?:number; sync_status?:string; erp_reference?:string|null; sync_error?:string|null; recovering?:boolean; recovery_message?:string; saved_context?:string; saving?:boolean; save_error?:string;supplier_reference:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;cost:string};
 type Line = {offers:Offer[];selected_offer:number|null;part_number:string;manufacturer:string;quantity:number;date_code:string;lead_time:string;part_condition:string;packaging?:string|null;supplier_reference:string;cost:string;price:string};
-const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;sourcing_request_id:number;rfq_reference:string|null;payment_terms:string|null;delivery_terms:string|null;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_validation_status:string;pdf_ready:boolean;pdf_sha256:string|null;email_status:string|null;email_enabled:boolean;customer_name:string;customer_email:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
+const props=defineProps<{rfqs:Rfq[];suppliers:{supplier_reference:string;supplier_name:string;erp_supplier_code:string;active:boolean|number}[];quotations:{id:number;customer_company:string;sourcing_request_id:number;rfq_reference:string|null;payment_terms:string|null;delivery_terms:string|null;currency:string;status:string;valid_until:string;tax_confirmed_at:string|null;external_key:string|null;erp_sync_status:string;erp_customer_ready:boolean;erp_queue_enabled:boolean;erp_customer_status:string;erp_validation_status:string;pdf_ready:boolean;pdf_sha256:string|null;email_status:string|null;email_enabled:boolean;customer_name:string;customer_email:string;erp_reference:string|null;lines:TaxLine[]}[]}>();
 const showCreate=ref(false);
 const quoteSearch=ref('');
 const quoteFilter=ref('all');
@@ -36,7 +36,7 @@ function quoteStage(q:typeof props.quotations[number]){
     if(q.status==='approved')return 'Approved';
     if(q.erp_sync_status==='synced')return 'Awaiting approval';
     if(q.external_key)return 'ERP processing';
-    return q.tax_confirmed_at?'Ready to sync':'Confirm tax';
+    return !q.tax_confirmed_at?'Confirm tax':!q.erp_queue_enabled?'ERP unavailable':!q.erp_customer_ready?'Customer not ready':'Ready to sync';
 }
 const taxRates=ref<Record<number,string>>({});
 const taxChecks=ref<Record<number,boolean>>({});
@@ -96,7 +96,7 @@ function quotationAction(id:number,action:string){
 }
 const syncChecks=ref<Record<number,boolean>>({});
 function syncQuotation(q:typeof props.quotations[number], reconcile=false){
-    if(syncBusy.value!==null||taxBusy.value!==null||(!reconcile&&!syncChecks.value[q.id]))return;
+    if(syncBusy.value!==null||taxBusy.value!==null||(!reconcile&&(!syncChecks.value[q.id]||!q.erp_customer_ready||!q.erp_queue_enabled)))return;
     syncBusy.value=q.id;syncError.value[q.id]='';
     router.post('/admin/quotations/'+q.id+(reconcile?'/reconcile':'/sync'),{confirmed:true},{
         preserveScroll:true,onError:e=>{syncError.value[q.id]=Object.values(e).join(' ');},
@@ -172,7 +172,7 @@ async function refreshOfferStatuses(){
 }
 let quotationRefreshing=false;
 function refreshQuotationStatuses(){
-    if(document.hidden || quotationRefreshing || syncBusy.value!==null || taxBusy.value!==null || Object.keys(emailDrafts.value).length || !props.quotations.some(q=>q.external_key && q.erp_sync_status==='pending')) return;
+    if(document.hidden || quotationRefreshing || syncBusy.value!==null || taxBusy.value!==null || Object.keys(emailDrafts.value).length || !props.quotations.some(q=>q.status==='draft' && q.erp_sync_status==='pending' && (q.external_key || !q.erp_customer_ready || !q.erp_queue_enabled))) return;
     quotationRefreshing=true;
     router.reload({only:['quotations'],onFinish:()=>{quotationRefreshing=false;}});
 }
@@ -327,8 +327,18 @@ const fields=[{key:'part_number',label:'Part number'},{key:'manufacturer',label:
 <p v-if="taxError[q.id]" class="text-red-700">{{taxError[q.id]}}</p>
 </div>
 <div v-if="q.status==='draft' && q.tax_confirmed_at && !q.external_key && q.erp_sync_status==='pending' && persistedTax(q)" class="space-y-2 py-2">
-<label class="block"><input v-model="syncChecks[q.id]" type="checkbox"/> Freeze confirmed pricing and tax for ERP draft creation.</label>
-<button type="button" :disabled="!syncChecks[q.id] || syncBusy!==null || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q)">Queue ERP draft</button>
+<p v-if="!q.erp_queue_enabled" class="rounded border border-amber-200 bg-amber-50 p-2 text-amber-800">
+    ERP queue is currently unavailable.
+</p>
+<p v-else-if="!q.erp_customer_ready" class="rounded border border-amber-200 bg-amber-50 p-2 text-amber-800">
+    ERP customer is not ready ({{q.erp_customer_status}}).
+    Status refreshes automatically. Check ERP Integration if synchronization requires review.
+</p>
+<p v-else class="text-emerald-700">
+    ERP customer and contact are ready.
+</p>
+<label class="block"><input v-model="syncChecks[q.id]" :disabled="!q.erp_customer_ready || !q.erp_queue_enabled" type="checkbox"/> Freeze confirmed pricing and tax for ERP draft creation.</label>
+<button type="button" :disabled="!q.erp_customer_ready || !q.erp_queue_enabled || !syncChecks[q.id] || syncBusy!==null || taxBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q)">Queue ERP draft</button>
 </div>
 <button v-if="q.status==='draft' && q.external_key && q.erp_sync_status==='write_uncertain'" type="button" :disabled="syncBusy!==null" class="rounded border px-3 py-1 disabled:opacity-40" @click="syncQuotation(q,true)">Reconcile ERP (read only)</button>
 <div v-if="q.status==='draft' && q.erp_sync_status==='synced' && q.erp_validation_status==='pending'" class="space-y-2 py-2">
