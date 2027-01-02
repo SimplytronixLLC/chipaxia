@@ -85,7 +85,7 @@ final class CustomerQuotationPdf
         // Company contact details.
         $companyContact = array_filter([
             $mysoc->phone ?? '',
-            $mysoc->email ?? ''
+            'rfq@simplytronix.com'
         ]);
 
         $website = trim((string)($mysoc->url ?? ''));
